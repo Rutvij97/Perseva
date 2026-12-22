@@ -1,7 +1,7 @@
 {
   "name": "perseva-mobile",
   "private": true,
-  "version": "0.1.163",
+  "version": "0.1.164",
   "description": "The Perseva phone app: pairs with your server and opens it.",
   "type": "module",
   "scripts": {
@@ -17,5 +17,9 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3"
+  },
+  "overrides": {
+    "plist": "6.0.1",
+    "tar": "8.1.12"
   }
 }
