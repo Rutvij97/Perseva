@@ -1,0 +1,104 @@
+# Publishes a version: pushing the tag v<version> builds the server package and the Android app from that commit,
+# checks them, and attaches them to a GitHub release with their checksums. Installed servers and apps find the release
+# from the `repository` in package.json (shared/release-source.ts) and offer it as an update.
+#
+# The Android app is signed for release when the repository holds the four ANDROID_* secrets; without them it is a debug
+# build, which a phone installs only over another debug build. The Mac app is built and attached by hand
+# (docs/releasing.md): it needs a Mac, and this project has no Apple developer identity to sign it with in CI.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+# The jobs that install and run packages only read the repository; publishing alone may write to it.
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: The tag is the version in package.json
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test:electron
+      - run: pnpm test:mobile
+      - name: The server's and the app's tests
+        run: pnpm vitest run --exclude 'scripts/testing/**'
+        env:
+          OMB_VITEST_WORKERS: 3
+      - name: The built server starts and answers
+        run: pnpm test:packaged-server
+      - name: Build the server package
+        # The server built and started by the step above is the one packaged: what is published is what was checked.
+        run: pnpm exec vite build && node scripts/build-npm-package.mjs && cd release/npm && npm pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server
+          path: release/npm/perseva-*.tgz
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install the app's packages
+        working-directory: mobile
+        run: npm ci && npx cap sync android
+      - name: Build the app
+        working-directory: mobile/android
+        # The signing key is given to this step only, never to the package installs before it.
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PERSEVA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PERSEVA_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PERSEVA_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            PERSEVA_ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon testDebugUnitTest assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Perseva-android.apk"
+          else
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Perseva-android.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: ${{ runner.temp }}/Perseva-android.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [server, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "Perseva ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

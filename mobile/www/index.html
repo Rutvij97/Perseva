@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'" />
+    <title>Perseva</title>
+    <link rel="stylesheet" href="shell.css" />
+  </head>
+  <body>
+    <main id="app" aria-live="polite">
+      <img class="mark" src="logo.png" alt="" width="88" height="88" />
+
+      <section id="connecting" hidden>
+        <h1 id="connecting-title">Opening Perseva…</h1>
+        <p id="connecting-detail" class="quiet"></p>
+        <div class="spinner" role="progressbar" aria-label="Connecting"></div>
+        <button type="button" class="link" id="connecting-change">Use another server</button>
+      </section>
+
+      <section id="welcome" hidden>
+        <h1>Connect to your Perseva</h1>
+        <p class="quiet">In Perseva on your server, open <strong>Settings → Computer</strong> and, under <strong>This server</strong>, choose <strong>Create code</strong>. Scan the code it shows.</p>
+        <button type="button" class="primary" id="scan">Scan the code</button>
+        <button type="button" class="secondary" id="show-typed">Type the address and code</button>
+        <p id="welcome-problem" class="problem" role="alert" hidden></p>
+      </section>
+
+      <section id="typed" hidden>
+        <h1>Type the address and code</h1>
+        <form id="typed-form" novalidate>
+          <label for="address">Server address</label>
+          <input id="address" name="address" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="bots.example.com" required />
+          <label for="code">Pairing code</label>
+          <input id="code" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="The code Perseva shows" required />
+          <p id="typed-problem" class="problem" role="alert" hidden></p>
+          <button type="submit" class="primary" id="typed-submit">Connect</button>
+          <button type="button" class="secondary" id="typed-back">Back</button>
+        </form>
+      </section>
+
+      <section id="trouble" hidden>
+        <h1 id="trouble-title"></h1>
+        <p id="trouble-detail" class="quiet"></p>
+        <button type="button" class="primary" id="trouble-retry">Try again</button>
+        <button type="button" class="secondary" id="trouble-change">Use another server</button>
+      </section>
+    </main>
+    <script type="module" src="shell.js"></script>
+  </body>
+</html>

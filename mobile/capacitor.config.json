@@ -1,0 +1,13 @@
+{
+  "appId": "com.perseva.mobile",
+  "appName": "Perseva",
+  "loggingBehavior": "none",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "errorPath": "unreachable.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

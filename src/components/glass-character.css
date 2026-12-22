@@ -1,0 +1,188 @@
+/* Copyright (c) 2026 the Perseva authors. */
+/* Every motion is scaled by the character's temperament: --gc-amp is how far it moves, --gc-tempo how fast. */
+.gc { --gc-amp: 1; --gc-tempo: 1; --gc-heart: 0.8; overflow: visible; }
+.gc-stage, .gc-pose, .gc-body, .gc-face-move { transform-box: view-box; transform-origin: 100px 104px; }
+.gc-pose, .gc-face { transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.gc-heart, .gc-eye, .gc-brow, .gc-mouth, .gc-oh, .gc-tongue, .gc-question, .gc-check, .gc-idea, .gc-sweat, .gc-tear, .gc-dot, .gc-key,
+.gc-confetti, .gc-z, .gc-steam, .gc-wave, .gc-ground, .gc-lens { transform-box: fill-box; transform-origin: center; }
+.gc-sheen { transform-box: view-box; transform-origin: 100px 100px; transform: rotate(18deg); }
+.gc-heart { opacity: var(--gc-heart); animation: gc-heart-breathe calc(5.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-eye { animation: gc-blink calc(4.8s / var(--gc-tempo)) infinite; }
+.gc-eye-r { animation-delay: 0.05s; }
+
+/* What it wears has a little life of its own. */
+.gc-wear-root { transform-box: fill-box; transform-origin: 30% 100%; }
+.gc-wear-halo, .gc-wear-ping { transform-box: fill-box; transform-origin: center; }
+.gc-wear-sway { animation: gc-wear-sway calc(2.4s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-wear-halo { animation: gc-wear-halo calc(1.8s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-wear-ping { animation: gc-wear-ping calc(1.8s / var(--gc-tempo)) ease-out infinite; }
+@keyframes gc-wear-sway { 0%, 100% { transform: rotate(calc(-4deg * var(--gc-amp))); } 50% { transform: rotate(calc(6deg * var(--gc-amp))); } }
+@keyframes gc-wear-halo { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.6; } }
+@keyframes gc-wear-ping { 0% { opacity: 0; transform: translateX(-5px) scale(0.7); } 40% { opacity: 0.8; } 100% { opacity: 0; transform: translateX(6px) scale(1.1); } }
+
+.gc-glint { transform-box: fill-box; transform-origin: center; }
+
+@keyframes gc-blink { 0%, 91%, 100% { transform: scaleY(1); } 94.5% { transform: scaleY(0.08); } }
+@keyframes gc-heart-breathe { 0%, 100% { transform: scale(0.94); opacity: calc(var(--gc-heart) * 0.8); } 50% { transform: scale(1.1); opacity: var(--gc-heart); } }
+@keyframes gc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(-4px * var(--gc-amp))); } }
+@keyframes gc-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(calc(1 + 0.014 * var(--gc-amp)), calc(1 - 0.014 * var(--gc-amp))); } }
+@keyframes gc-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.2; } 50% { transform: scaleX(0.92); opacity: 0.15; } }
+
+/* Resting: afloat and breathing, and every so often a look around the room. */
+.gc-resting .gc-stage { animation: gc-float calc(5.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-resting .gc-body { animation: gc-breathe calc(5.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-resting .gc-ground { animation: gc-shadow calc(5.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-resting .gc-face-move { animation: gc-glance calc(10.4s / var(--gc-tempo)) ease-in-out infinite; }
+@keyframes gc-glance { 0%, 38%, 62%, 100% { transform: translate(0, 0); } 42%, 49% { transform: translate(calc(-7px * var(--gc-amp)), -1px); } 53%, 59% { transform: translate(calc(7px * var(--gc-amp)), -1px); } }
+
+/* Listening: leaning in, nodding along, each word landing as light. */
+.gc-listening .gc-stage { animation: gc-nod-along calc(1.9s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-listening .gc-heart { animation: gc-heart-hear calc(1.9s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-listening .gc-brow { animation: gc-brow-lift calc(1.9s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-listening .gc-oh { animation: gc-oh-follow calc(1.9s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-wave { opacity: 0; animation: gc-wave calc(1.9s / var(--gc-tempo)) ease-out infinite; }
+.gc-wave-1 { animation-delay: calc(0.18s / var(--gc-tempo)); } .gc-wave-2 { animation-delay: calc(0.36s / var(--gc-tempo)); }
+@keyframes gc-nod-along { 0%, 100% { transform: translate(2px, 0) scale(1.02); } 22% { transform: translate(3px, calc(4px * var(--gc-amp))) scale(1.03, 1.0); } 44% { transform: translate(2px, 0) scale(1.02); } 66% { transform: translate(3px, calc(3px * var(--gc-amp))) scale(1.03, 1.0); } }
+@keyframes gc-heart-hear { 0%, 100% { transform: scale(0.92); opacity: 0.55; } 22% { transform: scale(1.16); opacity: 1; } 44% { transform: scale(0.98); opacity: 0.7; } 66% { transform: scale(1.2); opacity: 1; } 84% { transform: scale(0.96); opacity: 0.65; } }
+@keyframes gc-brow-lift { 0%, 100% { transform: translateY(0); } 22%, 66% { transform: translateY(-3px); } }
+@keyframes gc-oh-follow { 0%, 100% { transform: scale(0.8, 0.6); } 22%, 66% { transform: scale(1, 1); } }
+@keyframes gc-wave { 0% { opacity: 0; transform: translateX(10px); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translateX(-12px); } }
+
+/* Thinking: eyes up and away, turning it over, a thought gathering, and then: the idea. */
+.gc-thinking .gc-stage { animation: gc-ponder calc(5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-thinking .gc-heart { animation: gc-heart-turn calc(5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-thinking .gc-face-move { animation: gc-eyes-ponder calc(5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-thinking .gc-brow-r { animation: gc-brow-idea calc(5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-dot { opacity: 0; animation: gc-thought calc(5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-dot-1 { animation-delay: calc(0.35s / var(--gc-tempo)); } .gc-dot-2 { animation-delay: calc(0.7s / var(--gc-tempo)); }
+.gc-idea { opacity: 0; animation: gc-idea calc(5s / var(--gc-tempo)) cubic-bezier(0.3, 1.6, 0.5, 1) infinite; }
+@keyframes gc-ponder { 0%, 100% { transform: rotate(-1.5deg); } 30% { transform: rotate(calc(2deg * var(--gc-amp))) translateY(-1px); } 60% { transform: rotate(-1.5deg); } 70% { transform: rotate(0deg) translateY(calc(-7px * var(--gc-amp))) scale(1.03); } 82% { transform: rotate(0deg) translateY(0); } }
+@keyframes gc-heart-turn { 0%, 100% { transform: translate(0, 0); } 15% { transform: translate(36px, -34px); } 32% { transform: translate(74px, -8px); } 48% { transform: translate(36px, 10px); } 62% { transform: translate(0, 0) scale(1); } 72% { transform: translate(26px, -20px) scale(1.7); } }
+@keyframes gc-eyes-ponder { 0%, 100% { transform: translate(0, 0); } 28% { transform: translate(6px, 0); } 52% { transform: translate(-2px, 1px); } 68%, 84% { transform: translate(7px, 6px); } }
+@keyframes gc-brow-idea { 0%, 62%, 100% { transform: translateY(0); } 70%, 84% { transform: translateY(-5px); } }
+@keyframes gc-thought { 0%, 6% { opacity: 0; transform: scale(0.3); } 16%, 56% { opacity: 1; transform: scale(1); } 64%, 100% { opacity: 0; transform: scale(0.6) translateY(-6px); } }
+@keyframes gc-idea { 0%, 62% { opacity: 0; transform: scale(0.2) rotate(-20deg); } 70% { opacity: 1; transform: scale(1.25) rotate(6deg); } 76%, 88% { opacity: 1; transform: scale(1) rotate(0deg); } 96%, 100% { opacity: 0; transform: scale(0.8); } }
+
+/* Searching: reading line by line through a glass, stopping where something catches. */
+.gc-searching .gc-eyes { animation: gc-read calc(3.2s / var(--gc-tempo)) cubic-bezier(0.7, 0, 0.3, 1) infinite; }
+.gc-searching .gc-heart { animation: gc-heart-follow calc(3.2s / var(--gc-tempo)) cubic-bezier(0.7, 0, 0.3, 1) infinite; }
+.gc-searching .gc-stage { animation: gc-peer calc(3.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-lens { animation: gc-lens calc(3.2s / var(--gc-tempo)) cubic-bezier(0.7, 0, 0.3, 1) infinite; }
+.gc-scan { animation: gc-scan calc(3.2s / var(--gc-tempo)) cubic-bezier(0.7, 0, 0.3, 1) infinite; opacity: 0.5; }
+@keyframes gc-read { 0%, 12% { transform: translateX(calc(-8px * var(--gc-amp))); } 30%, 46% { transform: translateX(0); } 62%, 80% { transform: translateX(calc(8px * var(--gc-amp))); } 100% { transform: translateX(calc(-8px * var(--gc-amp))); } }
+@keyframes gc-lens { 0%, 12% { transform: translate(66px, 90px) rotate(-6deg); } 30%, 46% { transform: translate(96px, 86px) rotate(0deg) scale(1.08); } 62%, 80% { transform: translate(126px, 90px) rotate(6deg); } 100% { transform: translate(66px, 90px) rotate(-6deg); } }
+@keyframes gc-heart-follow { 0%, 12%, 100% { transform: translateX(-6px); } 30%, 46% { transform: translateX(30px); } 62%, 80% { transform: translateX(64px); } }
+@keyframes gc-peer { 0%, 100% { transform: translate(-2px, 0) rotate(-1.5deg); } 38% { transform: translate(0, 2px) scale(1.02); } 70% { transform: translate(2px, 0) rotate(1.5deg); } }
+@keyframes gc-scan { 0%, 12% { transform: translateX(0); } 62%, 80% { transform: translateX(270px); } 100% { transform: translateX(0); } }
+
+/* Working: head down, tongue out, keys going, a look up now and then to check. */
+.gc-working .gc-stage { animation: gc-beat calc(0.56s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-working .gc-heart { animation: gc-heart-beat calc(1.12s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-working .gc-face-move { animation: gc-eyes-work calc(4.48s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-working .gc-tongue { animation: gc-tongue calc(1.12s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-key { animation: gc-key calc(1.12s / var(--gc-tempo)) ease-out infinite; }
+.gc-key-1 { animation-delay: calc(0.28s / var(--gc-tempo)); } .gc-key-2 { animation-delay: calc(0.56s / var(--gc-tempo)); }
+.gc-key-3 { animation-delay: calc(0.14s / var(--gc-tempo)); } .gc-key-4 { animation-delay: calc(0.7s / var(--gc-tempo)); }
+@keyframes gc-beat { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(calc(2.6px * var(--gc-amp))) scale(1.014, 0.982); } }
+@keyframes gc-heart-beat { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.14); opacity: 1; } }
+@keyframes gc-eyes-work { 0%, 100% { transform: translate(-5px, 0); } 12% { transform: translate(5px, 0); } 24% { transform: translate(-5px, 0); } 36% { transform: translate(5px, 0); } 48% { transform: translate(-3px, 0); } 58%, 70% { transform: translate(2px, -9px); } 82% { transform: translate(4px, 0); } }
+@keyframes gc-tongue { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-2px) rotate(-6deg); } }
+@keyframes gc-key { 0%, 100% { transform: translateY(0); opacity: 0.35; } 18% { transform: translateY(4px); opacity: 1; } 40% { transform: translateY(0); opacity: 0.5; } }
+
+/* Straining: braced, shaking harder and harder, the light gone hot, steam and sweat, then one breath out. */
+.gc-straining .gc-stage { animation: gc-build calc(2.4s / var(--gc-tempo)) linear infinite; }
+.gc-straining .gc-body { animation: gc-brace calc(2.4s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-straining .gc-heart { animation: gc-heart-hot calc(0.5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-straining .gc-brow { animation: gc-brow-press calc(0.5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-sweat { animation: gc-sweat-0 calc(1.2s / var(--gc-tempo)) ease-out infinite; }
+.gc-sweat-1 { animation-name: gc-sweat-1; animation-delay: calc(0.6s / var(--gc-tempo)); }
+.gc-steam { opacity: 0; animation: gc-steam calc(1.6s / var(--gc-tempo)) ease-out infinite; }
+.gc-steam-1 { animation-delay: calc(0.8s / var(--gc-tempo)); }
+@keyframes gc-build {
+  0% { transform: translate(0, 0); } 6% { transform: translate(-0.6px, 0); } 12% { transform: translate(0.6px, 0); } 18% { transform: translate(-1px, 0.4px); } 24% { transform: translate(1px, 0); }
+  30% { transform: translate(-1.6px, 0.4px); } 36% { transform: translate(1.6px, 0); } 42% { transform: translate(-2.2px, 0.6px); } 48% { transform: translate(2.2px, 0); } 54% { transform: translate(-2.8px, 0.6px); }
+  60% { transform: translate(2.8px, 0); } 66% { transform: translate(-3.2px, 0.8px); } 72% { transform: translate(3.2px, 0); } 78% { transform: translate(-3.2px, 0.8px); } 84% { transform: translate(0, 0); } 100% { transform: translate(0, 0); }
+}
+@keyframes gc-brace { 0% { transform: scale(1.02, 0.975); } 78% { transform: scale(calc(1.02 + 0.05 * var(--gc-amp)), calc(0.975 - 0.05 * var(--gc-amp))); } 88% { transform: scale(0.99, 1.02); } 100% { transform: scale(1.02, 0.975); } }
+@keyframes gc-heart-hot { 0%, 100% { transform: scale(1.1); opacity: 0.8; } 50% { transform: scale(1.4); opacity: 1; } }
+@keyframes gc-brow-press { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes gc-sweat-0 { 0% { transform: translate(150px, 40px) scale(0.3); opacity: 0; } 20% { opacity: 1; transform: translate(162px, 26px) scale(1) rotate(30deg); } 100% { transform: translate(196px, 44px) scale(0.8) rotate(60deg); opacity: 0; } }
+@keyframes gc-sweat-1 { 0% { transform: translate(36px, 44px) scale(0.3); opacity: 0; } 20% { opacity: 1; transform: translate(22px, 30px) scale(1) rotate(-30deg); } 100% { transform: translate(-10px, 48px) scale(0.8) rotate(-60deg); opacity: 0; } }
+@keyframes gc-steam { 0% { opacity: 0; transform: translateY(10px) scale(0.4); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-22px) scale(1.3); } }
+
+/* Asking: a little hop to catch your eye, head cocked, the question out in the open. */
+.gc-asking .gc-stage { animation: gc-hop calc(3s / var(--gc-tempo)) cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+.gc-asking .gc-heart { animation: gc-heart-ask calc(1.5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-asking .gc-brow-r { animation: gc-brow-lift calc(3s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-asking .gc-ground { animation: gc-shadow-hop calc(3s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-question { animation: gc-question calc(3s / var(--gc-tempo)) cubic-bezier(0.3, 1.6, 0.5, 1) infinite; }
+@keyframes gc-hop { 0%, 30%, 100% { transform: translateY(0) scale(1, 1); } 6% { transform: translateY(2px) scale(1.04, 0.95); } 15% { transform: translateY(calc(-11px * var(--gc-amp))) scale(0.98, 1.03); } 24% { transform: translateY(1px) scale(1.03, 0.97); } 60% { transform: translateY(-2px) scale(1.02); } }
+@keyframes gc-shadow-hop { 0%, 30%, 100% { transform: scaleX(1); opacity: 0.2; } 15% { transform: scaleX(0.8); opacity: 0.12; } }
+@keyframes gc-heart-ask { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+@keyframes gc-question { 0%, 10% { transform: scale(0) rotate(-25deg); opacity: 0; } 20% { transform: scale(1.3) rotate(10deg); opacity: 1; } 28% { transform: scale(1) rotate(6deg); opacity: 1; } 55% { transform: scale(1.06) rotate(-4deg) translateY(-4px); opacity: 1; } 82% { transform: scale(1) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(6deg); opacity: 1; } }
+
+/* Done: eyes smile shut, a satisfied nod, a tick, light crossing the glass. */
+.gc-done .gc-stage { animation: gc-nod calc(2.8s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-done .gc-heart { animation: gc-heart-glad calc(2.8s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-done .gc-eye { animation: none; }
+.gc-check { animation: gc-check calc(2.8s / var(--gc-tempo)) cubic-bezier(0.3, 1.7, 0.5, 1) infinite; }
+.gc-sheen { animation: gc-sheen calc(2.8s / var(--gc-tempo)) ease-in-out infinite; }
+@keyframes gc-nod { 0%, 40%, 100% { transform: translateY(0) scale(1, 1); } 10% { transform: translateY(calc(6px * var(--gc-amp))) scale(1.03, 0.96); } 20% { transform: translateY(-2px) scale(0.99, 1.015); } 29% { transform: translateY(calc(3px * var(--gc-amp))); } }
+@keyframes gc-heart-glad { 0%, 100% { transform: scale(1.05); opacity: 0.85; } 12% { transform: scale(1.5); opacity: 1; } 50% { transform: scale(1.15); opacity: 0.95; } }
+@keyframes gc-check { 0%, 8% { transform: scale(0) rotate(-40deg); opacity: 0; } 20% { transform: scale(1.25) rotate(8deg); opacity: 1; } 28%, 86% { transform: scale(1) rotate(0deg); opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
+@keyframes gc-sheen { 0%, 20% { transform: rotate(18deg) translateX(0); } 55%, 100% { transform: rotate(18deg) translateX(320px); } }
+
+/* Celebrating: a crouch, a leap, a full turn in the air, and everything it has thrown up coming down around it. */
+.gc-celebrating .gc-stage { animation: gc-leap calc(2s / var(--gc-tempo)) cubic-bezier(0.35, 0, 0.3, 1) infinite; }
+.gc-celebrating .gc-heart { animation: gc-heart-hot calc(0.66s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-celebrating .gc-eye { animation: none; }
+.gc-celebrating .gc-sheen { animation-duration: calc(2s / var(--gc-tempo)); }
+.gc-celebrating .gc-ground { animation: gc-shadow-leap calc(2s / var(--gc-tempo)) cubic-bezier(0.35, 0, 0.3, 1) infinite; }
+.gc-confetti { opacity: 0; animation: gc-confetti calc(2s / var(--gc-tempo)) cubic-bezier(0.2, 0.7, 0.3, 1) infinite; }
+.gc-confetti-1 { animation-delay: 0.05s; } .gc-confetti-2 { animation-delay: 0.1s; } .gc-confetti-3 { animation-delay: 0.02s; }
+@keyframes gc-leap {
+  0%, 100% { transform: translateY(0) scale(1, 1) rotate(0deg); } 10% { transform: translateY(5px) scale(1.1, 0.88) rotate(0deg); }
+  34% { transform: translateY(calc(-30px * var(--gc-amp))) scale(0.95, 1.06) rotate(0deg); } 58% { transform: translateY(calc(-30px * var(--gc-amp))) scale(1, 1) rotate(360deg); }
+  78% { transform: translateY(4px) scale(1.09, 0.9) rotate(360deg); } 88% { transform: translateY(-3px) scale(0.98, 1.02) rotate(360deg); } 99.9% { transform: translateY(0) scale(1, 1) rotate(360deg); }
+}
+@keyframes gc-shadow-leap { 0%, 78%, 100% { transform: scaleX(1); opacity: 0.2; } 34%, 58% { transform: scaleX(0.6); opacity: 0.09; } }
+@keyframes gc-confetti { 0%, 22% { opacity: 0; transform: translateY(0) rotate(0deg) scale(0.3); } 34% { opacity: 1; transform: translateY(-96px) rotate(120deg) scale(1); } 70% { opacity: 1; transform: translateY(-118px) rotate(320deg) scale(1); } 100% { opacity: 0; transform: translateY(-102px) rotate(460deg) scale(0.7); } }
+
+/* Proud: taller, chin up, a slow shine, a glint of something earned. */
+.gc-proud .gc-stage { animation: gc-swell calc(4.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-proud .gc-eye { animation: none; }
+.gc-proud .gc-sheen { animation: gc-sheen calc(4.2s / var(--gc-tempo)) ease-in-out infinite; opacity: 0.7; }
+.gc-glint { animation: gc-glint calc(2.1s / var(--gc-tempo)) ease-in-out infinite; }
+@keyframes gc-swell { 0%, 100% { transform: scale(1.02) translateY(-1px); } 50% { transform: scale(calc(1.02 + 0.035 * var(--gc-amp))) translateY(-4px); } }
+@keyframes gc-glint { 0%, 100% { transform: scale(0.35) rotate(0deg); opacity: 0.25; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } }
+
+/* Failed: sunk and small, a slow shake of the head, a tear, the light guttering. */
+.gc-failed .gc-stage { animation: gc-slump calc(5s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-failed .gc-heart { animation: gc-heart-gutter calc(5s / var(--gc-tempo)) linear infinite; }
+.gc-failed .gc-wobble { animation: gc-wobble calc(1.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-tear { animation: gc-tear calc(5s / var(--gc-tempo)) ease-in infinite; }
+@keyframes gc-slump { 0%, 100% { transform: translateY(6px) scale(1.04, 0.945) rotate(0deg); } 22% { transform: translateY(6px) scale(1.04, 0.945) rotate(-3deg); } 34% { transform: translateY(6px) scale(1.04, 0.945) rotate(3deg); } 46% { transform: translateY(6px) scale(1.04, 0.945) rotate(-2deg); } 58% { transform: translateY(4px) scale(1.02, 0.97) rotate(0deg); } 80% { transform: translateY(7px) scale(1.05, 0.935) rotate(0deg); } }
+@keyframes gc-heart-gutter { 0%, 100% { opacity: 0.32; } 30% { opacity: 0.38; } 34% { opacity: 0.08; } 38% { opacity: 0.34; } 66% { opacity: 0.3; } 69% { opacity: 0.05; } 73% { opacity: 0.3; } }
+@keyframes gc-wobble { 0%, 100% { transform: translateY(0) scaleX(1); } 50% { transform: translateY(1px) scaleX(0.92); } }
+@keyframes gc-tear { 0%, 30% { transform: translate(71px, 100px) scale(0.2); opacity: 0; } 46% { transform: translate(70px, 104px) scale(1); opacity: 1; } 62% { transform: translate(69px, 108px) scale(1.1); opacity: 1; } 92% { transform: translate(66px, 160px) scale(0.9); opacity: 1; } 100% { transform: translate(66px, 170px) scale(0.5); opacity: 0; } }
+
+/* Sleeping: long slow breaths, the head sinking and catching itself, the light a night-light. */
+.gc-sleeping .gc-stage { animation: gc-doze calc(6.4s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-sleeping .gc-body { animation: gc-sleep-breath calc(3.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-sleeping .gc-heart { animation: gc-heart-breathe calc(3.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-sleeping .gc-eye { animation: none; }
+.gc-sleeping .gc-oh { animation: gc-snore calc(3.2s / var(--gc-tempo)) ease-in-out infinite; }
+.gc-z { opacity: 0; animation: gc-z calc(3.6s / var(--gc-tempo)) ease-out infinite; }
+.gc-z-1 { animation-delay: calc(1.2s / var(--gc-tempo)); } .gc-z-2 { animation-delay: calc(2.4s / var(--gc-tempo)); }
+@keyframes gc-doze { 0%, 100% { transform: translateY(2px) rotate(0deg); } 70% { transform: translateY(5px) rotate(7deg); } 76% { transform: translateY(2px) rotate(-1deg); } 84% { transform: translateY(2px) rotate(1deg); } }
+@keyframes gc-sleep-breath { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.035, 1.04); } }
+@keyframes gc-snore { 0%, 100% { transform: scale(0.6); } 50% { transform: scale(1.15); } }
+@keyframes gc-z { 0% { opacity: 0; transform: translate(-6px, 8px); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: translate(8px, -14px); } }
+
+.gc-still, .gc-still * { animation: none !important; }
+.gc-still .gc-dot, .gc-still .gc-key, .gc-still .gc-z, .gc-still .gc-wave, .gc-still .gc-idea, .gc-still .gc-confetti, .gc-still .gc-steam { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gc *, .gc { animation: none !important; transition: none !important; }
+  .gc-dot, .gc-key, .gc-z, .gc-wave { opacity: 0.8; }
+}

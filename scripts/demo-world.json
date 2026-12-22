@@ -1,0 +1,260 @@
+{
+  "profile": "Alex",
+  "bots": [
+    {
+      "key": "atlas",
+      "name": "Atlas",
+      "title": "Research analyst",
+      "description": "Reads the market, checks every source, writes the brief.",
+      "section": "Research"
+    },
+    {
+      "key": "nova",
+      "name": "Nova",
+      "title": "Marketing lead",
+      "description": "Plans launches, drafts copy, keeps the calendar honest.",
+      "section": "Growth"
+    },
+    {
+      "key": "ledger",
+      "name": "Ledger",
+      "title": "Finance ops",
+      "description": "Invoices, renewals and the monthly close.",
+      "section": "Operations"
+    },
+    {
+      "key": "forge",
+      "name": "Forge",
+      "title": "Engineer",
+      "description": "Ships fixes, runs the tests, reports what changed.",
+      "section": "Engineering"
+    },
+    {
+      "key": "scout",
+      "name": "Scout",
+      "title": "Inbox and calendar",
+      "description": "Sorts what came in overnight and drafts the replies.",
+      "section": "Operations"
+    }
+  ],
+  "goal": {
+    "bot": "atlas",
+    "ask": "Compare the three payroll providers on our shortlist (Northwind, Paystream, Tally) and tell me which one to pick. We are 14 people in two states, with three contractors.",
+    "open": {
+      "objective": "Recommend a payroll provider for a 14-person team",
+      "done_when": "A recommendation with prices, contractor support and sources for each claim",
+      "items": [
+        "Collect current pricing for each provider",
+        "Check multi-state and contractor support",
+        "Compare integrations and support hours",
+        "Write the recommendation"
+      ]
+    },
+    "steps": [
+      {
+        "id": "1",
+        "status": "done",
+        "note": "three pricing pages read today"
+      },
+      {
+        "id": "2",
+        "status": "done",
+        "note": "Tally charges per state; the others include it"
+      },
+      {
+        "id": "3",
+        "status": "done",
+        "note": "only Paystream syncs with our accounting tool"
+      },
+      {
+        "id": "4",
+        "status": "done",
+        "note": "recommendation written, sources attached"
+      }
+    ],
+    "finish": {
+      "outcome": "completed",
+      "delivered": true,
+      "checked": "whole",
+      "evidence": "Comparison table built from each provider's own pricing and support pages, read today"
+    }
+  },
+  "goalReplies": [
+    "I'll work through this as a goal: pricing first, then multi-state and contractor support, then integrations, then the recommendation.",
+    "Pricing is in. For 14 employees and 3 contractors the monthly totals come to $182 (Northwind), $208 (Paystream) and $169 (Tally) before add-ons.",
+    "Multi-state checked. Northwind and Paystream include a second state; Tally adds $12 a month for each extra state, which brings it to $181.",
+    "Integrations checked. Only Paystream syncs with the accounting tool you use; the other two export a file you import by hand.",
+    "The recommendation is written. Marking the last item done.",
+    "**Pick Paystream.** It costs about $27 a month more than the cheapest option and saves the monthly hand import.\n\n| Compared | Northwind | Paystream | Tally |\n|---|---|---|---|\n| Monthly cost (14 + 3 contractors) | $182 | $208 | $181 |\n| Second state | included | included | +$12 |\n| Contractor payments | yes | yes | yes |\n| Accounting sync | file export | **direct** | file export |\n| Support hours | weekdays | weekdays + Saturday | weekdays |\n\nWhat I assumed: you stay in two states this year. If a third is likely, Tally gets more expensive and the gap closes.\n\nEvery figure is from the provider's own pricing page, read today."
+  ],
+  "chats": [
+    {
+      "bot": "nova",
+      "ask": "Draft the launch plan for the spring release. Keep it to one page.",
+      "reply": "Here is the one-page plan.\n\n**Week 1: warm-up**\n- Teaser post on Monday, customer story on Thursday\n- Brief the three partners who asked for early access\n\n**Week 2: launch**\n- Announcement email at 9:00 on Tuesday\n- Live walkthrough on Wednesday, recorded\n\n**Week 3: follow-through**\n- Answer every reply within a day\n- Publish the first numbers on Friday\n\nI can turn each line into a routine so nothing depends on someone remembering."
+    },
+    {
+      "bot": "ledger",
+      "ask": "Which subscriptions renew this month?",
+      "reply": "Three renew before the 30th:\n\n| Service | Renews | Amount |\n|---|---|---|\n| Design suite | 12th | $540 a year |\n| Error tracking | 19th | $29 a month |\n| Domain names (4) | 27th | $61 a year |\n\nThe design suite has two seats nobody opened since January. Want me to draft the note to cancel them before the 12th?"
+    },
+    {
+      "bot": "forge",
+      "ask": "The export button times out on large reports. Find out why.",
+      "reply": "Found it. The export builds the whole file in memory before sending the first byte, so anything over about 40,000 rows runs past the 30-second limit.\n\nI changed it to stream rows as they are read and added a test with a 200,000-row report: it now starts downloading in under a second.\n\n```\n✓ export streams a large report (812 ms)\n✓ export keeps the column order\n✓ export stops when the download is cancelled\n```\n\nNothing is merged. The change is on a branch for you to look at."
+    },
+    {
+      "bot": "scout",
+      "ask": "What needs me this morning?",
+      "reply": "Three things, most urgent first:\n\n1. **Contract from Harbor Supply**: they need a signature by noon. I've checked it against the last version; only the delivery date changed.\n2. **Interview at 2:30** moved to 3:00. Your calendar is updated.\n3. **Two invoices** are waiting for approval, both under the usual amount.\n\nEverything else from overnight is newsletters and receipts, filed."
+    }
+  ],
+  "room": {
+    "name": "Spring launch",
+    "members": [
+      "nova",
+      "atlas",
+      "forge"
+    ],
+    "asks": [
+      {
+        "ask": "Are we ready to announce on Tuesday?",
+        "reply": "From my side the copy and the email are ready. Two things are still open: Atlas is confirming the pricing table, and Forge has one fix left on the export. If both land by Monday evening, Tuesday holds."
+      }
+    ]
+  },
+  "routines": [
+    {
+      "bot": "scout",
+      "name": "Morning inbox sort",
+      "prompt": "Sort what came in overnight and tell me what needs me.",
+      "schedule": {
+        "type": "daily",
+        "time": "07:30",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "bot": "ledger",
+      "name": "Renewals this week",
+      "prompt": "List every subscription that renews in the next seven days.",
+      "schedule": {
+        "type": "daily",
+        "time": "09:00",
+        "weekdays": [
+          1
+        ]
+      }
+    },
+    {
+      "bot": "atlas",
+      "name": "Competitor pricing watch",
+      "prompt": "Read the three competitor pricing pages and report any change.",
+      "schedule": {
+        "type": "daily",
+        "time": "10:00",
+        "weekdays": [
+          1,
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "bot": "forge",
+      "name": "Nightly test run",
+      "prompt": "Run the test suite on the main branch and report failures.",
+      "schedule": {
+        "type": "daily",
+        "time": "23:00",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "bot": "nova",
+      "name": "Friday numbers",
+      "prompt": "Collect this week's launch numbers into one short post.",
+      "schedule": {
+        "type": "daily",
+        "time": "16:00",
+        "weekdays": [
+          5
+        ]
+      }
+    }
+  ],
+  "projects": [
+    {
+      "name": "Spring launch",
+      "emoji": "🚀",
+      "description": "Everything for the April release, in one place.",
+      "instructions": "Launch day is Tuesday 14 April. Prices are in US dollars. Nothing is announced before the embargo lifts at 9:00.\nKeep every draft in the shared folder and name it by date.",
+      "bots": [
+        {
+          "bot": "nova",
+          "note": "You own the announcement and the email."
+        },
+        {
+          "bot": "atlas",
+          "note": "You check every number before it is published."
+        },
+        {
+          "bot": "forge",
+          "note": "You keep the export fix on track."
+        }
+      ],
+      "files": {
+        "launch-plan.md": "# Spring launch plan\n\nWeek 1: warm-up. Week 2: launch. Week 3: follow-through.\n",
+        "pricing-table.csv": "plan,monthly,yearly\nStarter,19,190\nTeam,49,490\nBusiness,129,1290\n",
+        "announcement-draft.md": "# Announcement (draft 3)\n\nThe spring release is here.\n",
+        "press-list.csv": "outlet,contact,status\nThe Ledger Post,newsdesk,briefed\nBuilders Weekly,editor,waiting\n"
+      },
+      "chat": {
+        "bot": "nova",
+        "title": "Announcement email",
+        "ask": "Write the announcement email from the plan and the pricing table in this project.",
+        "reply": "Done. I read `launch-plan.md` and `pricing-table.csv` from this project's files and wrote the email to `announcement-email.md` beside them.\n\n**Subject:** The spring release is here\n\n- Opens with the one change customers asked for most\n- Prices exactly as in the table: Starter $19, Team $49, Business $129\n- Sends at 9:00 on Tuesday 14 April, when the embargo lifts\n\nAtlas should check the three prices against the live page before it goes out."
+      }
+    },
+    {
+      "name": "Client: Harbor Supply",
+      "emoji": "⚓",
+      "description": "Contract renewal and the quarterly report.",
+      "instructions": "Harbor Supply is a client. Amounts are in euros. Their contract renews on 30 June.\nNothing from this project is used in work for anyone else.",
+      "bots": [
+        {
+          "bot": "ledger",
+          "note": "You prepare the quarterly figures."
+        },
+        {
+          "bot": "scout",
+          "note": "You handle their email."
+        }
+      ],
+      "files": {
+        "contract-2026.md": "# Harbor Supply contract, 2026\n\nRenews 30 June.\n",
+        "q1-report.csv": "month,orders,value\nJan,41,18200\nFeb,38,17100\nMar,52,23900\n"
+      },
+      "chat": {
+        "bot": "ledger",
+        "title": "Quarterly figures",
+        "ask": "Total the first quarter from the report in this project.",
+        "reply": "From `q1-report.csv` in this project:\n\n| Month | Orders | Value |\n|---|---|---|\n| January | 41 | €18,200 |\n| February | 38 | €17,100 |\n| March | 52 | €23,900 |\n| **Quarter** | **131** | **€59,200** |\n\nMarch is the strongest month by a wide margin. The figures stay in this project."
+      }
+    }
+  ]
+}

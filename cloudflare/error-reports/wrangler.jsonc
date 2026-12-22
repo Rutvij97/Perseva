@@ -1,0 +1,23 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "perseva-error-reports",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-18",
+  "workers_dev": true,
+  "preview_urls": false,
+  "secrets": { "required": ["READER_PASSWORD"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "perseva-error-reports",
+      "database_id": "f0cffd5a-c79c-4116-909b-0bb0a1527288",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    { "name": "REPORT_LIMITER", "namespace_id": "1101", "simple": { "limit": 60, "period": 60 } },
+    { "name": "READER_LIMITER", "namespace_id": "1102", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "triggers": { "crons": ["41 3 * * *"] },
+  "observability": { "enabled": true, "logs": { "enabled": true, "head_sampling_rate": 1 } }
+}

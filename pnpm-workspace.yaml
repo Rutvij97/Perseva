@@ -1,0 +1,40 @@
+# pnpm 11 reads allowBuilds, pnpm 10 reads onlyBuiltDependencies — keep both
+# so either version runs the postinstalls this project actually needs.
+# A packages list is required for `pnpm list` (electron-builder's collector).
+packages:
+  - "."
+  - "cloudflare/control-plane"
+# Packaging fetches optional binaries for both desktop CPU targets. This lived
+# in package.json's "pnpm" field, which pnpm 10.33 ignores — it printed a
+# warning on every command and, more to the point, silently was not applied.
+supportedArchitectures:
+  cpu:
+    - arm64
+    - x64
+allowBuilds:
+  electron: true # postinstall downloads the Electron dist
+  esbuild: true # postinstall validates the platform binary
+  electron-winstaller: false # unused — Windows builds ship NSIS
+onlyBuiltDependencies:
+  - electron
+  - esbuild
+# Transitive packages whose parents still allow a release with a published advisory: mermaid allows an older dompurify
+# and ajv an older fast-uri; rehype-katex, mermaid and micromark-extension-math ask for katex 0.16, whose fix for a way
+# round its trust setting is in 0.18.2. Force the patched releases. katex is held at 0.18.10 exactly: 0.18.11 was
+# published by mistake with breaking changes (its own notice on the registry), and 0.19 is those changes.
+overrides:
+  dompurify: 3.5.1
+  fast-uri: 3.1.9
+  katex: 0.18.10
+  # The build tooling's own dependencies (electron's downloader, electron-builder, tailwind's and wrangler's helpers)
+  # still allow releases with published advisories. Each line holds one major to its first release without them.
+  "@xmldom/xmldom@0.8": ^0.8.15
+  "undici@6": ^6.29.1
+  "undici@7": ^7.30.1
+  "brace-expansion@1": ^1.1.21
+  "brace-expansion@2": ^2.1.7
+  "brace-expansion@5": ^5.0.12
+  "js-yaml@4": ^4.3.2
+  "source-map-js@1": ^1.2.2
+  "sharp@0.35": ^0.35.5
+  "@cloudflare/vitest-plugin>zod": 4.6.7

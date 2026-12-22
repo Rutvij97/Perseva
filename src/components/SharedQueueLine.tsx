@@ -1,0 +1,57 @@
+import { X } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { shownPersonName } from "../../shared/bot-owner";
+import type { ResolvedSender } from "../../shared/wire";
+import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
+import { type Bot } from "@/state/store";
+
+type Waiting = { queueId: string; text: string; sender?: ResolvedSender };
+/** "Next: Tom's request, then 2 more", or null when nothing waits. */
+export function nextLine(waiting: readonly Waiting[], viewer: string): string | null {
+  const [head] = waiting;
+  if (!head) return null;
+  const mine = head.sender?.id === viewer;
+  const name = shownPersonName(head.sender?.name ?? "");
+  const more = waiting.length - 1;
+  if (more > 0) return mine ? t("chat.queue.nextYoursMore", { count: more }) : t("chat.queue.nextMore", { name, count: more });
+  return mine ? t("chat.queue.nextYours") : t("chat.queue.next", { name });
+}
+/** One quiet line under the working line: what runs next. The viewer's own waiting message shows to them alone, with
+ * its remove control. */
+export function SharedQueueLine({ waiting, viewer, onRemove, className }: {
+  waiting: readonly Waiting[];
+  viewer: string;
+  onRemove: (queueId: string) => void;
+  className?: string;
+}) {
+  const line = nextLine(waiting, viewer);
+  if (!line) return null;
+  const own = waiting.find((item) => item.sender?.id === viewer);
+  return (
+    <div className={cn("flex min-w-0 flex-col text-[12px] text-ink-tertiary", className)} data-shared-queue>
+      <span className="truncate">{line}</span>
+      {own && (
+        <span className="flex min-w-0 items-center gap-1">
+          <span dir="auto" className="truncate">{t("chat.queue.yoursWaiting", { text: own.text })}</span>
+          <button
+            type="button"
+            onClick={() => onRemove(own.queueId)}
+            aria-label={t("chat.queue.removeYours")}
+            title={t("chat.queue.removeYours")}
+            className="flex size-5 shrink-0 items-center justify-center rounded text-ink-tertiary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            <X size={12} aria-hidden="true" />
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** In a Team Cloud conversation several people write in: the working line's lead, the quiet line under it, and whether
+ * the viewer may act on a request someone made. */
+export function useSharedRun(_bot: Bot, _advanced: boolean): { label?: string; line: ReactNode; mayAct: (asker: ResolvedSender | undefined) => boolean } {
+  return { line: null, mayAct: () => true };
+}

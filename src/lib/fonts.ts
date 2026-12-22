@@ -1,0 +1,30 @@
+import { localStore } from "./local-choice";
+
+export const FONT_IDS = ["skin", "system", "inter", "poppins", "serif"] as const;
+export type FontId = (typeof FONT_IDS)[number];
+
+export const DEFAULT_FONT: FontId = "skin";
+
+export const FONT_KEY = "omb-font";
+
+function isFontId(value: unknown): value is FontId {
+  return FONT_IDS.includes(value as FontId);
+}
+
+export function readFont(): FontId {
+  try {
+    const stored = localStore()?.getItem(FONT_KEY);
+    return isFontId(stored) ? stored : DEFAULT_FONT;
+  } catch {
+    return DEFAULT_FONT;
+  }
+}
+
+export function applyFont(id: FontId): void {
+  if (id === DEFAULT_FONT) delete document.documentElement.dataset.font;
+  else document.documentElement.dataset.font = id;
+  try {
+    localStore()?.setItem(FONT_KEY, id);
+  } catch {
+  }
+}

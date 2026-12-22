@@ -1,0 +1,21 @@
+{
+  "name": "perseva-mobile",
+  "private": true,
+  "version": "0.1.163",
+  "description": "The Perseva phone app: pairs with your server and opens it.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.node-test.mjs\"",
+    "sync": "cap sync",
+    "android:debug": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/barcode-scanner": "3.1.5",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

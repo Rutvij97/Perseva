@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="440" viewBox="0 0 720 440">
+<defs>
+  <linearGradient id="g-ground" x1="0" y1="0" x2="0" y2="440" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#F4F3F0"/><stop offset="1" stop-color="#E3E1DC"/>
+  </linearGradient>
+  <radialGradient id="g-amber" cx="96" cy="430" r="330" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#F2A640" stop-opacity="0.34"/><stop offset="0.55" stop-color="#F3B869" stop-opacity="0.1"/><stop offset="1" stop-color="#F3B869" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="g-pearl" cx="650" cy="20" r="360" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="g-arrow" x1="262" y1="0" x2="458" y2="0" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#3A3B3F" stop-opacity="0.12"/><stop offset="1" stop-color="#3A3B3F" stop-opacity="0.62"/>
+  </linearGradient>
+</defs>
+<rect width="720" height="440" fill="url(#g-ground)"/>
+<rect width="720" height="440" fill="url(#g-pearl)"/>
+<rect width="720" height="440" fill="url(#g-amber)"/>
+<g fill="none" stroke="url(#g-arrow)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M264 206H452"/>
+  <path d="M436 190L454 206L436 222"/>
+</g>
+</svg>

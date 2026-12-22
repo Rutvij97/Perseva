@@ -1,0 +1,171 @@
+// A pairing code lives in main-process memory for one navigation: never persisted, never sent to a renderer, only in a link's hash.
+import environments from "./environments.cjs";
+import nativeText from "./native-text.cjs";
+
+const { englishText } = nativeText;
+
+export { createCloudPowerGate, openSleepingCloud } from "./cloud-power.mjs";
+
+export const CLOUD_HOME_NAME = "My Cloud";
+export const CLOUD_MACHINE_STATUSES = Object.freeze(["provisioning", "ready", "stopped", "payment-problem", "failed"]);
+export const CLOUD_MACHINE_CONNECTABLE = Object.freeze(["ready"]);
+// The Admin's `cloud.state` words, contract version 1.
+const ADMIN_STATES = Object.freeze({
+  setting_up: "provisioning", ready: "ready", stopped: "stopped", payment_problem: "payment-problem", failed: "failed",
+});
+
+export function homeOrigin(value) {
+  if (typeof value !== "string" || value.length > 300) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || value !== url.origin || !url.hostname.includes(".")) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+const MAX_FORMER_ORIGINS = 8;
+/** A Cloud's `formerOrigins` beside its `origin` (contract v1, additive; absent from an older Admin): the addresses it
+ * answered at before it moved to another provider. Each a valid home origin, once, never its address now; anything else is
+ * left out, never the Cloud. */
+export function parseFormerOrigins(input, origin) {
+  if (!Array.isArray(input)) return [];
+  return [...new Set(input.slice(0, MAX_FORMER_ORIGINS).map(homeOrigin).filter(former => former && former !== origin))];
+}
+
+export const CLOUD_SETUP_STEPS = Object.freeze(["reserving", "storage", "starting", "checking"]);
+export const CLOUD_UNREACHABLE_CAUSES = Object.freeze(["host", "no_answer"]);
+const record = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const moment = value => Number.isSafeInteger(value) && value > 0;
+const POWER_STATES = Object.freeze(["awake", "asleep", "waking"]);
+/** The Admin sends `cloud.power` only for a Cloud whose plan sleeps when idle. */
+export function parseCloudPower(input) {
+  if (!record(input) || !POWER_STATES.includes(input.state) || !moment(input.since) || input.sleeps !== true) return null;
+  return { state: input.state, since: input.since, sleeps: true };
+}
+const wholeGb = value => Number.isSafeInteger(value) && value >= 1 && value <= 10_000;
+
+const DEVICE_NAME_MAX = 100;
+/** A computer's installation id, as one-home-main.mjs `installationOf` derives it and the Admin keeps it. */
+export const INSTALLATION_ID = /^[A-Za-z0-9_-]{22,64}$/u;
+/** An ended My Cloud's `hold.homecoming`: the one computer its things come home to, by installation, and its name. */
+function parseHomecoming(input) {
+  if (!record(input) || typeof input.installationId !== "string" || !INSTALLATION_ID.test(input.installationId) || typeof input.name !== "string") return null;
+  const name = input.name.trim();
+  return name && name.length <= DEVICE_NAME_MAX && !/\p{Cc}/u.test(name) ? { installationId: input.installationId, name } : null;
+}
+
+/** A malformed summary is no machine, never a partly trusted one; a malformed optional extra is dropped. */
+export function parseCloudSummary(input) {
+  if (!record(input)) return null;
+  const status = Object.hasOwn(ADMIN_STATES, input.state) ? ADMIN_STATES[input.state] : null;
+  if (!status) return null;
+  const origin = input.origin === undefined || input.origin === null ? null : homeOrigin(input.origin);
+  if ((input.origin !== undefined && input.origin !== null && !origin) || (CLOUD_MACHINE_CONNECTABLE.includes(status) && !origin)) return null;
+  const setup = status === "provisioning" && record(input.setup) && CLOUD_SETUP_STEPS.includes(input.setup.step)
+    ? { step: input.setup.step, ...(input.setup.slow === true ? { slow: true } : {}) } : null;
+  const retryAt = status === "failed" && moment(input.retryAt) ? input.retryAt : null;
+  const disk = record(input.disk) && wholeGb(input.disk.gb) && wholeGb(input.disk.maxGb) && input.disk.maxGb >= input.disk.gb
+    ? { gb: input.disk.gb, maxGb: input.disk.maxGb } : null;
+  const unreachable = status === "ready" && record(input.unreachable) && CLOUD_UNREACHABLE_CAUSES.includes(input.unreachable.cause) && moment(input.unreachable.since)
+    ? { cause: input.unreachable.cause, since: input.unreachable.since } : null;
+  const power = parseCloudPower(input.power);
+  const homecoming = record(input.hold) ? parseHomecoming(input.hold.homecoming) : null;
+  const hold = record(input.hold) && moment(input.hold.until) ? { until: input.hold.until, ...(homecoming ? { homecoming } : {}) } : null;
+  const formerOrigins = parseFormerOrigins(input.formerOrigins, origin);
+  return { status, ...(origin ? { origin } : {}), ...(formerOrigins.length ? { formerOrigins } : {}), ...(setup ? { setup } : {}), ...(retryAt ? { retryAt } : {}), ...(disk ? { disk } : {}), ...(unreachable ? { unreachable } : {}), ...(power ? { power } : {}),
+    ...(input.moves === true ? { moves: true } : {}), ...(hold ? { hold } : {}) };
+}
+
+const UNREACHABLE_TEXT = Object.freeze({ host: "native.cloud.unreachable.host", no_answer: "native.cloud.unreachable.noAnswer" });
+/** Why My Cloud can't be reached when the Admin says so ("host" or "no_answer"); with `origin`, only for that server. */
+export function cloudUnreachableCause(state, origin = null) {
+  const machine = state?.status === "connected" ? state.machine : null;
+  if (!machine?.unreachable || (origin !== null && machine.origin !== origin)) return null;
+  return Object.hasOwn(UNREACHABLE_TEXT, machine.unreachable.cause) ? machine.unreachable.cause : null;
+}
+export function cloudUnreachableText(state, origin = null, t = englishText.t) {
+  const cause = cloudUnreachableCause(state, origin);
+  return cause ? t(UNREACHABLE_TEXT[cause]) : null;
+}
+/** My Cloud's address once the Admin says it is ready, and never before: a name looked up while it is set up does not
+ * exist yet, and resolvers keep that "no such name" for minutes (RFC 2308 negative caching). */
+export function readyCloudOrigin(state) {
+  const machine = state?.status === "connected" ? state.machine : null;
+  return machine?.origin && CLOUD_MACHINE_CONNECTABLE.includes(machine.status) ? machine.origin : null;
+}
+
+/** A machine the Admin is setting up: the step it reports, and whether it is slow. */
+export function machineSetup(machine) {
+  if (machine?.status !== "provisioning") return null;
+  return machine.setup ? { step: machine.setup.step, ...(machine.setup.slow ? { slow: true } : {}) } : {};
+}
+
+/** My Cloud is being set up: the Admin says so, or a payment it is still confirming has no machine yet. */
+export function cloudSetupOf(state) {
+  if (state?.status !== "connected") return null;
+  if (state.machine) return machineSetup(state.machine);
+  return state.purchase?.state === "confirming" ? {} : null;
+}
+/** Signs this app back in to the person's own Cloud when its session there has ended (unused for a month, or signed out
+ * there), so lending resumes by itself: a fresh one-time code from the Admin for the Cloud it verified, redeemed into the
+ * window's own cookie, as opening My Cloud does. Never for any other origin. */
+export async function signInCloudSession({ origin, mine, pair, fetch: fetchImpl }) {
+  if (!origin || origin !== mine) return false;
+  try {
+    const grant = await pair();
+    if (grant?.origin !== origin || typeof grant.code !== "string") return false;
+    const response = await fetchImpl(`${origin}/api/auth/pair`, {
+      method: "POST", credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000),
+      headers: { "content-type": "application/json", origin }, body: JSON.stringify({ code: grant.code, cookie: true, label: "Perseva app (lending)" }),
+    });
+    return response.ok;
+  } catch { return false; }
+}
+
+/** The one rule for "this page is my Cloud".
+ *
+ * @param {{ account: { homeTarget(): { origin: string } | null, state(): { account?: { id: string } } } | null,
+ *   remembered: { accountId: string, origin: string } | null, remoteAccess: unknown }} known
+ * @returns {string | null} */
+export function myCloudOrigin({ account, remembered, remoteAccess }) {
+  if (remoteAccess || !account) return null;
+  const verified = account.homeTarget()?.origin;
+  if (verified) return verified;
+  const accountId = account.state()?.account?.id;
+  return accountId && remembered?.accountId === accountId ? remembered.origin : null;
+}
+
+export function isCloudHomeEntry(entry, { homeOrigin = null, remembered = null } = {}) {
+  return Boolean(entry?.origin) && (entry.origin === homeOrigin || entry.origin === remembered?.origin);
+}
+export const teamRoleLabel = environments.teamRoleLabel;
+/** Listed once, under the name and colour its owner chose while it was set up (`look`), else My Cloud; never renamed here after. */
+export function withCloudHome(state, machine, makeId, look = null) {
+  if (!machine?.origin || machine.status === "provisioning") return state;
+  if (state.environments.some((entry) => entry.origin === machine.origin)) return state;
+  const added = environments.withEnvironment(state, { origin: machine.origin, name: look?.name || CLOUD_HOME_NAME }, makeId);
+  const color = environments.ENTRY_COLORS.includes(look?.color) ? look.color : null;
+  return { ...added, environments: added.environments.map((entry) => entry.origin === machine.origin ? { ...entry, ...(color ? { color } : {}), home: true } : entry) };
+}
+
+/** The one-time code goes in the hash, never a query. `route`: a path of the Cloud's own to land on after signing in. */
+export function cloudHomeConnectUrl(target, now, open = null, route = null) {
+  const params = new URLSearchParams(open === "phone" ? { "desktop-settings": "phone" } : {});
+  const back = typeof route === "string" && /^\/(?!\/)/.test(route) ? route : null;
+  if (target.grant && target.grant.origin === target.origin && target.grant.expiresAt > now) {
+    if (back) params.set("next", back);
+    const query = params.size ? `?${params}` : "";
+    return `${target.origin}/pair${query}#code=${target.grant.code}`;
+  }
+  if (back) return `${target.origin}${back}`;
+  return params.size ? `${target.origin}/?${params}` : target.origin;
+}
+
+/** Only the verified Cloud, open as this window's active server, in the main window's main frame. */
+export function cloudPageSenderAllowed(event, { contents, homeOrigin, activeOrigin }) {
+  if (!contents || !homeOrigin || activeOrigin !== homeOrigin) return false;
+  if (event?.sender !== contents || !event.senderFrame || event.senderFrame !== contents.mainFrame) return false;
+  try { return new URL(event.senderFrame.url).origin === homeOrigin; } catch { return false; }
+}

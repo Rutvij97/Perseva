@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Perseva</title>
+  <desc id="desc">The letter P as layers of frosted glass, one of them amber, on a graphite tile.</desc>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A4B50"/><stop offset="0.45" stop-color="#3A3B3F"/><stop offset="1" stop-color="#2C2D31"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.24"/><stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.03"/><stop offset="1" stop-color="#000000" stop-opacity="0.3"/></linearGradient>
+    <linearGradient id="pearl" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#DDE3EC"/><stop offset="1" stop-color="#9BA2AD"/></linearGradient>
+    <linearGradient id="glass" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#F3F1EC"/><stop offset="0.55" stop-color="#C9C8C5"/><stop offset="1" stop-color="#A9A8A6"/></linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F2A640"/><stop offset="0.42" stop-color="#F0A848" stop-opacity="0.95"/><stop offset="1" stop-color="#F3B869" stop-opacity="0"/></linearGradient>
+    <linearGradient id="amberFall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9A0" stop-opacity="0.55"/><stop offset="1" stop-color="#E8912A" stop-opacity="0"/></linearGradient>
+    <clipPath id="frontClip"><path clip-rule="evenodd" d="M418 268H574A176 176 0 0 1 574 620H478V776A30 30 0 0 1 448 806H386A30 30 0 0 1 356 776V330A62 62 0 0 1 418 268ZM478 366H568A63 63 0 0 1 568 492H478Z"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="url(#tile)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.9" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <path fill-rule="evenodd" fill="url(#pearl)" fill-opacity="0.34" d="M349.07 215H502.73A173.36 173.36 0 0 1 502.73 561.72H408.17V715.38A29.55 29.55 0 0 1 378.62 744.93H317.55A29.55 29.55 0 0 1 288 715.38V276.07A61.07 61.07 0 0 1 349.07 215ZM478 366H568A63 63 0 0 1 568 492H478Z"/>
+  <path fill-rule="evenodd" fill="url(#glass)" fill-opacity="0.74" d="M418 268H574A176 176 0 0 1 574 620H478V776A30 30 0 0 1 448 806H386A30 30 0 0 1 356 776V330A62 62 0 0 1 418 268ZM478 366H568A63 63 0 0 1 568 492H478Z"/>
+  <g clip-path="url(#frontClip)">
+    <path fill="url(#amber)" d="M356 806V602A110 110 0 0 1 466 492H700V640H478V806Z"/>
+    <path fill="url(#amberFall)" d="M356 602A110 110 0 0 1 466 492H478V620H356Z"/>
+  </g>
+  <path fill-rule="evenodd" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="2.5" d="M418 268H574A176 176 0 0 1 574 620H478V776A30 30 0 0 1 448 806H386A30 30 0 0 1 356 776V330A62 62 0 0 1 418 268ZM478 366H568A63 63 0 0 1 568 492H478Z"/>
+</svg>
