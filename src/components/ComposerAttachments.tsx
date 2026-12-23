@@ -14,6 +14,7 @@ import { CitationBadge } from "./CitationUI";
 import type { CitationAttachment } from "@/lib/citations";
 import { t } from "@/lib/i18n";
 import { attachNoticeText, pasteSummaryText, sizeText } from "@/lib/attach-notice";
+import { DialogScrim } from "@/components/DialogScrim";
 
 /** Electron 32 removed File.path — only the preload can name a file. */
 export function pathForFile(file: File): string {
@@ -111,11 +112,11 @@ export function ComposerAttachments({
   return (
     <>
       {dragging && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-10">
-          <div className="rounded-2xl border-2 border-dashed border-accent/70 bg-panel/90 px-8 py-6 text-[14px] font-medium text-ink shadow-2xl">
+        <DialogScrim question>
+          <div className="rounded-2xl border-2 border-dashed border-accent/70 bg-panel/90 px-8 py-6 text-[14px] font-medium text-ink shadow-menu">
             {t("composer.dropToAttach")}
           </div>
-        </div>
+        </DialogScrim>
       )}
 
       {notice && (
@@ -124,7 +125,7 @@ export function ComposerAttachments({
           <button
             onClick={() => onNotice(null)}
             aria-label={t("composer.notice.dismiss")}
-            className="shrink-0 rounded p-0.5"
+            className="ui-icon-button ui-icon-button-sm shrink-0"
           >
             <X size={12} />
           </button>
@@ -150,16 +151,16 @@ export function ComposerAttachments({
                 onRemove={() => onRemove(a.id)}
               >
                 <div className="relative h-[76px] overflow-hidden">
-                  <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-[1.45] text-ink-secondary">
+                  <pre className="whitespace-pre-wrap break-words font-mono text-[12px] leading-[1.45] text-ink-secondary">
                     {a.text.slice(0, 400)}
                   </pre>
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-b from-transparent to-raised" />
                 </div>
-                <div className="mt-1 text-[11px] text-ink-tertiary">{pasteSummaryText(a)}</div>
+                <div className="mt-1 text-[12px] text-ink-tertiary">{pasteSummaryText(a)}</div>
                 <button
                   type="button"
                   onClick={() => onDisplayInChatBox(a)}
-                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-accent/25 bg-accent/5 px-2 py-1.5 text-[11px] font-medium text-accent-text transition-colors hover:border-accent/50 hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
+                  className="ui-button mt-2 w-full"
                   aria-label={t("composer.chip.displayLabel")}
                   title={t("composer.chip.display")}
                 >
@@ -189,12 +190,12 @@ export function ComposerAttachments({
                     className="max-h-[76px] max-w-full object-contain"
                   />
                   {a.uploading && (
-                    <span className="absolute bottom-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-black/65 text-white shadow-sm">
+                    <span className="absolute bottom-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-black/65 text-white">
                       <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
                     </span>
                   )}
                 </button>
-                <div className="mt-1 truncate text-[11px] text-ink-tertiary">
+                <div className="mt-1 truncate text-[12px] text-ink-tertiary">
                   {a.uploading ? t("composer.chip.uploading") : sizeText(a.size)}
                 </div>
               </Chip>
@@ -204,7 +205,7 @@ export function ComposerAttachments({
                   <FileIcon size={16} className="shrink-0 text-ink-secondary" />
                   <div className="min-w-0">
                     <div className="truncate text-[12px] text-ink">{a.name}</div>
-                    <div className="text-[11px] text-ink-tertiary">{sizeText(a.size)}</div>
+                    <div className="text-[12px] text-ink-tertiary">{sizeText(a.size)}</div>
                   </div>
                 </div>
               </Chip>
@@ -242,7 +243,7 @@ function Chip({
       {children}
       <div className="mt-1 flex items-center gap-1">
         <Icon size={11} className="text-ink-tertiary" />
-        <span className="rounded border border-hairline/60 px-1 py-px text-[10px] font-medium tracking-wide text-ink-secondary">
+        <span className="rounded-sm border border-hairline/60 px-1 py-px text-[12px] font-medium tracking-wide text-ink-secondary">
           {t(CHIP_LABEL[label])}
         </span>
       </div>

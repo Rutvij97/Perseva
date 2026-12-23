@@ -5,7 +5,7 @@ address and a pairing code) once; after that the app opens straight into your bo
 
 ## What it does
 
-- **Pairs by code.** In Perseva on your server, open **Settings → Computer** and, under **This server**, choose
+- **Pairs by code.** In Perseva on your server, open **Settings → Computers** and, under **This server**, choose
   **Create code**. Scan the code with the app, or choose **Type the address and code**. A code works once.
 - **Stays signed in.** The session your server gives the phone is kept in the app. Opening the app later goes straight
   to your server.

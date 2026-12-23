@@ -6,6 +6,7 @@ import type { PersevaState } from "@/lib/mascot";
 import { reducedMotion } from "@/lib/onboarding";
 
 const PAD = 8;
+const EDGE = 5;
 const RADIUS = 14;
 const CARD_W = 320;
 const GAP = 12;
@@ -20,21 +21,14 @@ function measure(anchor: string): Rect | null {
   if (!el) return null;
   const r = el.getBoundingClientRect();
   if (r.width === 0 || r.height === 0 || r.right <= 0 || r.left >= window.innerWidth || r.bottom <= 0 || r.top >= window.innerHeight) return null;
+  const x = Math.max(EDGE, r.left - PAD);
+  const y = Math.max(EDGE, r.top - PAD);
   return {
-    x: r.left - PAD,
-    y: r.top - PAD,
-    w: r.width + PAD * 2,
-    h: r.height + PAD * 2,
+    x,
+    y,
+    w: Math.min(window.innerWidth - EDGE, r.right + PAD) - x,
+    h: Math.min(window.innerHeight - EDGE, r.bottom + PAD) - y,
   };
-}
-
-function cutout(r: Rect | null): string {
-  if (!r) return "polygon(0 0, 100% 0, 100% 100%, 0 100%)";
-  const x1 = r.x,
-    y1 = r.y,
-    x2 = r.x + r.w,
-    y2 = r.y + r.h;
-  return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x1}px ${y1}px, ${x1}px ${y2}px, ${x2}px ${y2}px, ${x2}px ${y1}px, ${x1}px ${y1}px)`;
 }
 
 interface Action {
@@ -152,40 +146,34 @@ export function Spotlight({
 
   return createPortal(
     <div
-      className="pointer-events-none fixed inset-0 z-[60]"
+      className="pointer-events-none fixed inset-0 z-[60] animate-fade-in overflow-hidden"
       aria-live="polite"
     >
-      <div
-        className="absolute inset-0 bg-black/55 transition-[clip-path] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-        style={{ clipPath: cutout(settled ? rect : null) }}
-        aria-hidden="true"
-      />
-      {rect && (
+      {rect ? (
         <div
-          className="absolute ring-2 ring-accent transition-opacity duration-300"
+          className="absolute transition-[left,top,width,height] duration-(--motion-slow) ease-out motion-reduce:transition-none"
           style={{
             left: rect.x,
             top: rect.y,
             width: rect.w,
             height: rect.h,
-            opacity: settled ? 1 : 0,
             borderRadius: RADIUS,
             boxShadow:
-              "0 0 0 5px color-mix(in srgb, var(--color-accent) 28%, transparent), 0 0 36px 6px color-mix(in srgb, var(--color-accent) 30%, transparent)",
+              "0 0 0 2px var(--color-accent), 0 0 0 5px color-mix(in srgb, var(--color-accent) 28%, transparent), 0 0 0 200vmax rgb(0 0 0 / 0.55)",
           }}
           aria-hidden="true"
         />
-      )}
+      ) : <div className="absolute inset-0 bg-black/55" aria-hidden="true" />}
       {/* Outer layer positions (transition), inner layer enters (keyframes): the two never fight over transform. */}
       <div
         data-tour-card
-        className="pointer-events-auto absolute left-0 top-0 w-[320px] transition-transform duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        className="pointer-events-auto absolute left-0 top-0 w-[320px] transition-transform duration-(--motion-slow) ease-out motion-reduce:transition-none"
         style={{ transform, width: cardWidth }}
       >
         <div
           role="dialog"
           className={cn(
-            "flex items-start gap-3 rounded-2xl border border-hairline/50 bg-panel p-3.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)]",
+            "flex items-start gap-3 rounded-2xl border border-hairline/50 bg-menu p-3.5 shadow-menu",
             rect
               ? beside
                 ? "origin-left"
@@ -217,7 +205,7 @@ export function Spotlight({
                   type="button"
                   autoFocus
                   onClick={primary.onClick}
-                  className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white transition-transform duration-150 active:scale-[0.98]"
+                  className="ui-button ui-button-primary"
                 >
                   {primary.label}
                 </button>

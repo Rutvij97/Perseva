@@ -10,9 +10,10 @@ import { latestProjectThread, workProjectApi, type WorkProject } from "@/lib/wor
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
-const ROW = "relative flex w-full items-center gap-2 rounded-[8px] text-left hover:bg-raised/50";
-const QUIET_ROW = "flex w-full items-center gap-2 rounded-[8px] py-1.5 pl-2 pr-2 text-left text-[13px] text-ink-secondary hover:bg-raised/50 hover:text-ink touch:min-h-11";
+const ROW = "relative flex w-full items-center gap-2 rounded-lg text-left hover:bg-raised/50";
+const QUIET_ROW = "flex w-full items-center gap-2 rounded-lg py-1.5 pl-2 pr-2 text-left text-[13px] text-ink-secondary hover:bg-raised/50 hover:text-ink touch:min-h-11";
 
 /** `onMembers`: a bot was put in or taken out, with the project's bots as they are now. */
 export function ProjectBots({ project, bots, activeThread, onOpen, fail, onMembers }: {
@@ -64,13 +65,13 @@ export function ProjectBots({ project, bots, activeThread, onOpen, fail, onMembe
             </button>
             {managing ? (
               <button type="button" data-project-remove-bot={bot.id} title={t("projects.removeNamed", { name: bot.name })} aria-label={t("projects.removeNamed", { name: bot.name })}
-                onClick={() => { if (window.confirm(t("projects.confirmRemoveBot", { name: bot.name, project: project.name }))) void workProjectApi.removeBot(project.id, bot.id).then((answer) => onMembers?.(answer.project.botIds), fail); }}
-                className="absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-danger hover:bg-raised touch:size-10">
+                onClick={async () => { if (await askToConfirm(t("projects.confirmRemoveBot", { name: bot.name, project: project.name }))) void workProjectApi.removeBot(project.id, bot.id).then((answer) => onMembers?.(answer.project.botIds), fail); }}
+                className="ui-icon-button ui-icon-button-md absolute right-1 top-1/2 -translate-y-1/2 text-danger">
                 <UserMinus size={15} aria-hidden="true" />
               </button>
             ) : has && (
               <button type="button" onClick={() => start(bot.id)} title={t("projects.newWith", { name: bot.name })} aria-label={t("projects.newWith", { name: bot.name })}
-                className="absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-ink-tertiary opacity-0 hover:bg-raised hover:text-ink focus-visible:opacity-100 group-hover/bot:opacity-100 touch:size-10 touch:opacity-100">
+                className="ui-icon-button ui-icon-button-md absolute right-1 top-1/2 -translate-y-1/2 opacity-0 focus-visible:opacity-100 group-hover/bot:opacity-100 touch:size-10 touch:opacity-100">
                 <MessageSquarePlus size={15} aria-hidden="true" />
               </button>
             )}

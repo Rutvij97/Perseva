@@ -61,7 +61,7 @@ function croppedPhoto(file: File, zoom: number): Promise<File> {
 }
 
 /** The person's own picture beside their name in the sidebar. Kept in the app's attachment store; "" removes it. */
-function ProfilePhoto() {
+function ProfilePhoto({ pictured }: { pictured: boolean }) {
   const { state, dispatch } = useStore();
   const avatarUrl = state.config?.profile?.avatarUrl ?? "";
   const [busy, setBusy] = useState(false);
@@ -121,17 +121,17 @@ function ProfilePhoto() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-[12px] font-medium text-ink">{t("settings.profile.avatar.cropTitle")}</div>
-                <div className="text-[11px] text-ink-secondary">{draft.width} × {draft.height}px</div>
-                <label className="mt-1 block text-[11px] text-ink-secondary">{t("settings.profile.avatar.zoom")}
+                <div className="text-[12px] text-ink-secondary">{draft.width} × {draft.height}px</div>
+                <label className="mt-1 block text-[12px] text-ink-secondary">{t("settings.profile.avatar.zoom")}
                   <input aria-label={t("settings.profile.avatar.zoom")} type="range" min="1" max="2.5" step="0.05" value={draft.zoom} onChange={(event) => replaceDraft({ ...draft, zoom: Number(event.target.value) })} className="ml-2 w-28 align-middle accent-accent" />
                 </label>
               </div>
-              <button type="button" className="rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:bg-control" onClick={() => replaceDraft(null)}>{t("settings.profile.avatar.cancel")}</button>
-              <button type="button" className="rounded-md bg-control px-2 py-1 text-[12px] text-ink hover:bg-raised-hover" disabled={busy} onClick={() => save(draft)}>{t("settings.profile.avatar.save")}</button>
+              <button type="button" className="ui-button ui-button-quiet ui-button-md" onClick={() => replaceDraft(null)}>{t("settings.profile.avatar.cancel")}</button>
+              <button type="button" className="ui-button ui-button-md" disabled={busy} onClick={() => save(draft)}>{t("settings.profile.avatar.save")}</button>
             </div>
           </div>
-        ) : avatarUrl ? <img src={avatarUrl} alt="" className="size-12 rounded-full object-cover" /> : <div className="size-12 rounded-full bg-raised" />}
-        <label className="cursor-pointer rounded-lg bg-control px-3 py-2 text-[12px] text-ink hover:bg-raised-hover">
+        ) : pictured ? null : avatarUrl ? <img src={avatarUrl} alt="" className="size-11 rounded-full object-cover" /> : <ProfileAvatar profile={state.config?.profile} />}
+        <label className="ui-button cursor-pointer has-focus-visible:outline-2">
           {busy ? t("settings.profile.avatar.uploading") : t("settings.profile.avatar.choose")}
           <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" disabled={busy} onChange={(event) => {
             const file = event.target.files?.[0];
@@ -139,7 +139,7 @@ function ProfilePhoto() {
             pick(file);
           }} />
         </label>
-        {avatarUrl && !draft && <button type="button" className="text-[12px] text-ink-secondary underline" onClick={remove}>{t("settings.profile.avatar.remove")}</button>}
+        {avatarUrl && !draft && <button type="button" className="ui-button ui-button-quiet" onClick={remove}>{t("settings.profile.avatar.remove")}</button>}
       </div>
       {error && <div role="alert" className="text-[12px] text-danger">{error}</div>}
     </>
@@ -164,7 +164,8 @@ const watchProfileSave = (tell: () => void) => {
   return () => { profileSaveWatchers.delete(tell); };
 };
 
-export function ProfileFields() {
+/** `pictured`: the photo is already shown beside these fields. */
+export function ProfileFields({ pictured = false }: { pictured?: boolean }) {
   const { state, dispatch } = useStore();
   // Reopened while a save is on its way, the fields show what that save will leave.
   const [name, setName] = useState((sendingProfile ?? failedProfile)?.name ?? state.config?.profile?.name ?? "");
@@ -197,11 +198,10 @@ export function ProfileFields() {
       });
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink placeholder:text-ink-secondary focus:outline-none";
+  const inputClass = "ui-field";
   return (
     <div className="flex flex-col gap-3">
-      <ProfilePhoto />
+      <ProfilePhoto pictured={pictured} />
       <input aria-label={t("settings.profile.name")} value={name} onChange={(e) => setName(e.target.value)} onBlur={save} placeholder={t("settings.profile.name")} className={inputClass} />
       <input
         type="email"
@@ -261,7 +261,7 @@ export function ProfileSummaryRow() {
         </button>
       </div>
       <div id={fieldsId} ref={fields} hidden={!editing} className="mt-4">
-        {editing && <ProfileFields />}
+        {editing && <ProfileFields pictured />}
       </div>
     </div>
   );

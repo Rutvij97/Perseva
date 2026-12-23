@@ -1,6 +1,6 @@
 // Security: the key is write-only; the server reports configured-or-not, never the value.
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink, Loader2 } from "lucide-react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -301,7 +301,7 @@ export function DecisionModelSettings() {
             aria-label={t(openrouter ? "decider.openrouter.key.label" : "decider.key.label")}
             autoComplete="off"
             spellCheck={false}
-            className="w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
+            className="ui-field"
           />
           <button
             type="button"
@@ -310,18 +310,18 @@ export function DecisionModelSettings() {
             disabled={saving || (!draft && !ownKey)}
             title={clearing ? t("keys.removeKey") : t("common.save")}
             className={cn(
-              "flex w-[72px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-control py-2 text-[13px] hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50",
+              "ui-button min-w-[72px] shrink-0",
               clearing ? "text-danger" : "text-ink",
             )}
           >
-            {saving ? <Loader2 size={13} className="animate-spin" /> : clearing ? t("keys.clear") : <><Check size={13} />{t("common.save")}</>}
+            {saving ? <Loader2 size={13} className="animate-spin" /> : clearing ? t("keys.clear") : t("common.save")}
           </button>
           <button
             type="button"
             data-testid="decider-test"
             onClick={() => void test()}
             disabled={testing || saving || (!draft && !configured)}
-            className="flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-hairline/40 px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised/50 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-button shrink-0"
           >
             {testing ? t("keys.testing") : t("keys.test")}
           </button>
@@ -360,7 +360,7 @@ export function DecisionModelSettings() {
           {COMING_SOON.map((label) => (
             <li key={label} data-testid="decider-coming-soon" aria-disabled="true" className="flex items-center justify-between gap-4 border-t border-hairline/40 py-2 opacity-50">
               <span className="text-[13px] text-ink-secondary">{t(label)}</span>
-              <span className="rounded bg-control px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-secondary">
+              <span className="rounded-sm bg-control px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide text-ink-secondary">
                 {t("decider.jobs.comingSoon")}
               </span>
             </li>

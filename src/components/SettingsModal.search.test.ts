@@ -109,7 +109,7 @@ describe("Settings search in Simple mode", () => {
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "toggleAppSettings", open: true, section: "backups" });
     expect(heading()).toBe("General");
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-settings-more]")!.click());
-    flushSync(() => [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Back")!.click());
+    flushSync(() => document.querySelector<HTMLButtonElement>("[data-settings-back]")!.click());
     expect(heading()).toBe("General");
     expect(scrolled.map((element) => element.getAttribute("data-settings-block"))).toContain("more");
   });

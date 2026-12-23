@@ -137,7 +137,7 @@ describe("setting up a voice from the call button", () => {
     expect(help.html).not.toContain("Open agent settings");
     const setUp = find(help, "data-voice-setup-open");
     expect(setUp.props["aria-haspopup"]).toBe("dialog");
-    expect(String(setUp.props.className).split(" ")).toEqual(expect.arrayContaining(["bg-accent", "text-accent-ink"]));
+    expect(String(setUp.props.className).split(" ")).toEqual(expect.arrayContaining(["ui-button", "ui-button-primary"]));
     expect(help.html).not.toContain("data-voice-setup-stub");
     click(setUp);
     expect(fixture.dispatch).not.toHaveBeenCalled();

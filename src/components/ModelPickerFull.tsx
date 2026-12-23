@@ -126,7 +126,7 @@ export function railProviders(instances: InstanceInfo[], selectedInstance: Insta
   return { subscription: subscription.map(entry), api: api.map(entry), custom: custom.map(entry) };
 }
 
-const RAIL_LABEL = "pb-0.5 text-center text-[11px] leading-[14px] text-ink-tertiary";
+const RAIL_LABEL = "pb-0.5 text-center text-[12px] leading-[14px] text-ink-tertiary";
 
 export function ModelEngineRail({ instances, selectedInstance, claudeInstance, openaiInstance, onSelect, onAddApiKeys }: {
   instances: InstanceInfo[];
@@ -149,7 +149,7 @@ export function ModelEngineRail({ instances, selectedInstance, claudeInstance, o
         aria-pressed={selected}
         title={`${label} · ${managedBy ?? engineStatus(target)}`}
         className={cn(
-          "group relative flex size-9 shrink-0 items-center justify-center rounded-[8px]",
+          "group relative flex size-9 shrink-0 items-center justify-center rounded-lg",
           selected ? "bg-ink/[0.08]" : "hover:bg-ink/[0.06]",
           managedBy && "opacity-40",
         )}
@@ -177,7 +177,7 @@ export function ModelEngineRail({ instances, selectedInstance, claudeInstance, o
           onClick={onAddApiKeys}
           aria-label={apiKeysLabel(instances)}
           title={apiKeysLabel(instances)}
-          className="flex size-9 shrink-0 items-center justify-center rounded-[8px] border border-dashed border-ink/20 text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink"
+          className="ui-icon-button shrink-0"
         >
           <Plus size={16} strokeWidth={MENU_STROKE} aria-hidden="true" />
         </button>

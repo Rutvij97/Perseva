@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { WIDGET_SAMPLES } from "../../../shared/widget-samples";
+import { WIDGET_SAMPLES } from "../../../shared/testing/widget-samples";
 import { parseWidgetInput, widgetActions, type WidgetPayload, type WidgetRoot } from "../../../shared/widget";
 import { WidgetMessage } from "./WidgetMessage";
 

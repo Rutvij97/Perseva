@@ -347,8 +347,10 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
 
     // 7. Delete one from its panel; Undo one a bot just made from its card.
     await openRow(FAILING);
-    await evaluate("window.confirm = () => true; true");
     await clickIn('aside[aria-label="Automation"]', "Delete");
+    const confirmation = ':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]';
+    await expect.poll(() => text(confirmation)).toContain("Delete");
+    await clickIn(confirmation, "Delete");
     await expect.poll(() => rowStatus(FAILING)).toBe("gone");
     await screenshot("deleted");
     await say("Scout", "every friday at 4pm, send me a weekly report", MAIN);

@@ -10,7 +10,7 @@ export function gapHint(gap: PastedGap): string {
   return t(gap.kind === "variable" ? "mcp.paste.variable" : "mcp.paste.placeholder", { name: gap.names.join(", ") });
 }
 
-const INPUT = "w-full min-w-0 rounded-lg border border-hairline/60 bg-raised px-3 py-2.5 font-mono text-[12px] text-ink outline-none focus:border-accent";
+const INPUT = "ui-field min-w-0 font-mono";
 
 /** Name and value rows. Values are typed like passwords and never shown back. `valuesOf` shows only values, under their
  * names: the ones a paste couldn't give, or every named one. */
@@ -53,12 +53,12 @@ export function McpSecretRows({ kind, rows, onChange, valuesOf, placeholder }: {
               {valueInput(row)}
               <button type="button" aria-label={t("mcp.row.remove", { name: row.name.trim() || t("mcp.row.value") })}
                 onClick={() => onChange(rows.length > 1 ? rows.filter((other) => other.id !== row.id) : [secretRow()])}
-                className="shrink-0 rounded-lg p-2 text-ink-secondary hover:bg-raised hover:text-ink">
+                className="ui-icon-button ui-icon-button-md shrink-0">
                 <X size={14} />
               </button>
             </div>
           )}
-          {row.gap && !row.value.trim() && <p className="mt-1 text-[11px] leading-relaxed text-warning">{gapHint(row.gap)}</p>}
+          {row.gap && !row.value.trim() && <p className="mt-1 text-[12px] leading-relaxed text-warning">{gapHint(row.gap)}</p>}
         </div>
       ))}
       {!valuesOf && (

@@ -141,7 +141,7 @@ export function SidebarNewChatPanel({
       style={{ ...style, left: place.left, width: place.width }}
       className={cn(
         "fixed top-0 z-40 flex animate-panel-in flex-col",
-        !place.floating && "bottom-0 border-e border-hairline/40 bg-app shadow-2xl shadow-black/40",
+        !place.floating && "bottom-0 border-e border-hairline/40 bg-app shadow-menu",
       )}
     >
       <div className={cn(
@@ -167,7 +167,7 @@ export function SidebarNewChatPanel({
           onClick={onClose}
           aria-label={t("common.close")}
           title={t("common.close")}
-          className="-me-2 flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary outline-none hover:bg-raised hover:text-ink focus-visible:bg-raised"
+          className="ui-icon-button ui-icon-button-md -me-2 shrink-0"
         >
           <X size={16} />
         </button>
@@ -176,7 +176,7 @@ export function SidebarNewChatPanel({
         id="new-chat-bots"
         role="list"
         style={{ maxHeight }}
-        className="mx-3 mt-2 min-h-0 overflow-y-auto rounded-2xl border border-hairline/60 bg-composer p-1.5 shadow-xl shadow-black/25 [scrollbar-width:thin]"
+        className="mx-3 mt-2 min-h-0 overflow-y-auto rounded-2xl border border-hairline/60 bg-composer p-1.5 shadow-menu shadow-black/25 [scrollbar-width:thin]"
       >
         {actions.map((action, index) => (
           <div role="listitem" key={action.key}>

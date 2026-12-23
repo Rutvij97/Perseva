@@ -12,6 +12,8 @@ import { inputCls } from "./field";
 import { OrgSkillsCard } from "./OrgSkillsCard";
 import { WriteCommandCard } from "./WriteCommandCard";
 import { Select } from "../Select";
+import { DialogScrim } from "@/components/DialogScrim";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
 export interface ManagedSkill {
   name: string;
@@ -235,16 +237,16 @@ export function SkillReviewDialog({
   }, [working]);
 
   return (
-    <div
+    <DialogScrim
       ref={dialogRef}
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="skill-review-title"
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-6"
+      className="z-60"
     >
-      <div className="flex max-h-[min(760px,90vh)] w-full max-w-2xl flex-col rounded-2xl bg-card p-5 shadow-2xl">
-        <div id="skill-review-title" className="text-[16px] font-semibold text-ink">
+      <div className="ui-modal flex max-h-[min(760px,90vh)] w-full max-w-[760px] flex-col p-5">
+        <div id="skill-review-title" className="text-[15px] font-semibold text-ink">
           {t("skills.reviewTitle", { name: skill.name })}
         </div>
         <div className="mt-1 break-all text-[12px] text-ink-secondary">
@@ -268,7 +270,7 @@ export function SkillReviewDialog({
             type="button"
             disabled={working}
             onClick={onCancel}
-            className="rounded-lg px-4 py-2 text-[13px] font-medium text-ink-secondary hover:bg-raised disabled:opacity-40"
+            className="ui-button ui-button-quiet"
           >
             {t("common.cancel")}
           </button>
@@ -276,13 +278,13 @@ export function SkillReviewDialog({
             type="button"
             disabled={working}
             onClick={onEnable}
-            className="rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-40"
+            className="ui-button ui-button-primary"
           >
             {t("skills.enableReviewed")}
           </button>
         </div>
       </div>
-    </div>
+    </DialogScrim>
   );
 }
 
@@ -341,7 +343,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
   const remove = async (skill: ManagedSkill) => {
     if (skill.origin === "library") {
       if (assignmentBusy.current) return;
-      if (!window.confirm(t("skills.unassignConfirm", { name: skill.name }))) return;
+      if (!await askToConfirm(t("skills.unassignConfirm", { name: skill.name }))) return;
       assignmentBusy.current = true;
       setWorking(skill.name);
       setError("");
@@ -356,7 +358,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
       }
       return;
     }
-    if (!window.confirm(t("skills.removeLearnedConfirm", { name: skill.name }))) return;
+    if (!await askToConfirm(t("skills.removeLearnedConfirm", { name: skill.name }))) return;
     setWorking(skill.name);
     setError("");
     try {
@@ -404,7 +406,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-xl bg-card p-4">
+      <div className="ui-card p-4">
         <div className="flex items-center gap-2">
           <BookOpen size={16} className="text-ink-secondary" />
           <div className="text-[15px] font-medium text-ink">{t("skills.learned.title")}</div>
@@ -432,7 +434,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
                   type="button"
                   disabled={!addFromLibrary || Boolean(working)}
                   onClick={() => void addToBot()}
-                  className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+                  className="ui-button shrink-0"
                 >
                   {t("common.add")}
                 </button>
@@ -461,7 +463,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
               <button
                 type="submit"
                 disabled={importing || !source.trim()}
-                className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+                className="ui-button shrink-0"
               >
                 {importing ? t("skills.import.importing") : t("skills.import.button")}
               </button>
@@ -487,14 +489,14 @@ export function SkillsSection({ bot }: { bot: Bot }) {
                     <div className="truncate font-mono text-[13px] text-ink">{skill.name}</div>
                     {(libraryOn || skill.origin === "imported" || skill.origin === "native") && (
                       <span
-                        className="ml-1.5 rounded bg-control px-1 py-px font-mono text-[10px] uppercase tracking-wide text-ink-secondary"
+                        className="ml-1.5 rounded-sm bg-control px-1 py-px font-mono text-[12px] uppercase tracking-wide text-ink-secondary"
                         title={skill.origin === "imported" ? t("skills.origin.importedHint") : skill.origin === "native" ? t("skills.origin.nativeHint") : undefined}
                       >
                         {skill.origin === "imported" ? t("skills.origin.imported") : skill.origin === "native" ? t("skills.origin.native") : skill.origin === "library" ? t("skills.origin.library") : t("skills.origin.private")}
                       </span>
                     )}
                     <div className="mt-0.5 line-clamp-2 text-[12px] text-ink-secondary">{skill.description}</div>
-                    <div className="mt-0.5 text-[11px] text-ink-secondary">{t(skill.enabled && !skillSwitchOn(skill) ? "skills.foundWhenNeeded" : "skills.usedWhenRelevant")}</div>
+                    <div className="mt-0.5 text-[12px] text-ink-secondary">{t(skill.enabled && !skillSwitchOn(skill) ? "skills.foundWhenNeeded" : "skills.usedWhenRelevant")}</div>
                   </button>
                   <Switch
                     checked={skillSwitchOn(skill)}
@@ -508,15 +510,15 @@ export function SkillsSection({ bot }: { bot: Bot }) {
                       title={t("skills.remove")}
                       disabled={Boolean(working)}
                       onClick={() => void remove(skill)}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                      className="ui-icon-button shrink-0"
                     >
                       <Trash2 size={15} />
                     </button>
                   )}
                 </div>
-                <div className="mt-1 truncate text-[11px] text-ink-secondary" title={skill.source}>{t("skills.source", { source: skill.source })}</div>
+                <div className="mt-1 truncate text-[12px] text-ink-secondary" title={skill.source}>{t("skills.source", { source: skill.source })}</div>
                 {skill.warnings.length > 0 && (
-                  <div className="mt-1 text-[11px] text-warning">{skill.warnings.join(" · ")}</div>
+                  <div className="mt-1 text-[12px] text-warning">{skill.warnings.join(" · ")}</div>
                 )}
               </div>
             ))}
@@ -546,21 +548,21 @@ export function SkillsSection({ bot }: { bot: Bot }) {
       )}
 
       {viewing && (
-        <div
+        <DialogScrim
           ref={skillDialogRef}
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="skill-view-title"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-6"
+          className="z-60"
         >
-          <div className="flex max-h-[min(760px,90vh)] w-full max-w-2xl flex-col rounded-2xl bg-card p-5 shadow-2xl">
+          <div className="ui-modal flex max-h-[min(760px,90vh)] w-full max-w-[760px] flex-col p-5">
             <div className="flex items-center justify-between gap-3">
-              <div id="skill-view-title" className="text-[16px] font-semibold text-ink">{viewing.name}</div>
+              <div id="skill-view-title" className="text-[15px] font-semibold text-ink">{viewing.name}</div>
               <button
                 type="button"
                 onClick={() => setViewing(null)}
-                className="rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink"
+                className="ui-button ui-button-quiet ui-button-md"
               >
                 {t("common.close")}
               </button>
@@ -573,7 +575,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
               {viewing.text}
             </pre>
           </div>
-        </div>
+        </DialogScrim>
       )}
     </div>
   );

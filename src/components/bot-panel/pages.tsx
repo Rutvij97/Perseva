@@ -36,6 +36,7 @@ import type { SimplePageId } from "./page-registry";
 import { BotSwitch, buttonCls, Card, ColRow, LinkRow, NoteRow, RadioRow, RowIcon, rowCls, RowText, SwitchRow, TextRow, TrashButton } from "./rows";
 import { MemoryUpkeepCards } from "./MemoryUpkeepCards";
 import { useMemoryDoc } from "./use-memory-doc";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -369,7 +370,7 @@ export function SkillsPage({ bot }: PageContext) {
 
   const remove = async (skill: ManagedSkill) => {
     if (skills.working) return;
-    if (!window.confirm(t(skill.origin === "library" ? "skills.unassignConfirm" : "botPanel.skills.removeConfirm", { name: skill.name }))) return;
+    if (!await askToConfirm(t(skill.origin === "library" ? "skills.unassignConfirm" : "botPanel.skills.removeConfirm", { name: skill.name }))) return;
     skills.setWorking(skill.name);
     skills.setError("");
     try {
@@ -524,7 +525,7 @@ export function FolderPage({ bot }: PageContext) {
                 placeholder={t("botAccess.folder.placeholder")}
                 aria-label={t("botAccess.folder.title")}
                 onChange={(event) => setDraft(event.target.value)}
-                className="h-8 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-2.5 font-mono text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent-border"
+                className="ui-field min-w-0 flex-1 font-mono"
               />
               <button type="submit" disabled={saving || draft === null} className={buttonCls}>{t("botAccess.folder.save")}</button>
             </form>

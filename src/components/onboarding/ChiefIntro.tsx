@@ -126,7 +126,7 @@ export function ChiefIntro({ replay, onDone, onLeave }: { replay: boolean; onDon
       onClickCapture={early}
       onKeyDownCapture={(event) => (event.key === "Enter" || event.key === " ") && early(event)}
       data-chief-intro={choosing ? "choose" : "intro"}
-      className={cn("ui-modal animate-pop-in w-[min(440px,calc(100vw-32px))] border-0 outline-none", leaving && "pointer-events-none")}
+      className={cn("ui-modal animate-pop-in w-[min(420px,calc(100vw-32px))] border-0 outline-none", leaving && "pointer-events-none")}
     >
       {choosing ? (
         <div className="p-4">
@@ -177,7 +177,7 @@ export function ChiefIntro({ replay, onDone, onLeave }: { replay: boolean; onDon
               <ChiefBadge />
             </span>
             <div className="flex flex-col gap-2">
-              <h2 id="chief-intro-title" className="text-[17px] font-medium leading-6 tracking-[-0.008em] text-ink">{t("onboarding.chief.title")}</h2>
+              <h2 id="chief-intro-title" className="text-[17px] font-medium leading-6 text-ink">{t("onboarding.chief.title")}</h2>
               <p className="text-[14px] leading-5 text-ink-secondary">{t("onboarding.chief.body")}</p>
             </div>
           </div>

@@ -32,7 +32,7 @@ export function ClientSeenNote({ threadId }: { threadId: string }) {
   if (!seen.length) return null;
   const named = seen.slice(0, NAMED_MAX);
   return (
-    <div data-client-seen role="note" className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 bg-app px-8 py-1 text-[11px] text-ink-tertiary">
+    <div data-client-seen role="note" className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 bg-app px-8 py-1 text-[12px] text-ink-tertiary">
       <Eye size={12} aria-hidden className="shrink-0" />
       <span>{t("chat.clientSeen.shared")}</span>
       {named.map((one, index) => (

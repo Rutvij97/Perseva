@@ -98,8 +98,16 @@ export function subscribeSkin(listener: () => void): () => void {
   };
 }
 
+/** The phone browser's own bar wears the page's colour. */
+function paintBrowserBar(): void {
+  if (typeof getComputedStyle !== "function") return;
+  const color = getComputedStyle(document.documentElement).getPropertyValue("--color-app").trim();
+  if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+}
+
 function paintSkin(id: SkinId): void {
   document.documentElement.dataset.skin = id;
+  paintBrowserBar();
   if (id === "aurora") paintAuroraField();
   for (const listener of listeners) listener();
   // On Windows the caption buttons sit in a native overlay the main process paints, out of CSS's reach.

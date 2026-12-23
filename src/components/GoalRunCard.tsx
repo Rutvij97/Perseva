@@ -98,7 +98,7 @@ function GoalList({ list, live }: { list: GoalRunList; live: boolean }) {
   );
 }
 
-const ACTION_BUTTON = "shrink-0 rounded-lg border border-hairline/50 px-2.5 py-1 text-[12px] font-medium text-ink-secondary hover:bg-raised hover:text-ink";
+const ACTION_BUTTON = "ui-button ui-button-md shrink-0";
 
 /** `solo` is a one-on-one chat's run, where the bot works alone; `onStop` ends a working run from the card. */
 export function GoalRunCard({ message, solo = false, onStop, onGoal }: { message: Message; solo?: boolean; onStop?: () => void; onGoal?: (action: GoalAction) => void }) {
@@ -122,7 +122,7 @@ export function GoalRunCard({ message, solo = false, onStop, onGoal }: { message
   return (
     <section
       aria-label={t("routines.goal.runLabel", { status: t(copy.label) })}
-      className={cn("w-full max-w-[680px] rounded-2xl border bg-card px-3.5 py-3 shadow-sm", copy.border)}
+      className={cn("w-full max-w-[680px] ui-card px-3.5 py-3", copy.border)}
     >
       <div className="flex items-start gap-3">
         <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-inset">

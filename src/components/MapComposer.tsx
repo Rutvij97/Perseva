@@ -100,7 +100,7 @@ export function MapComposer({ bots, teams, onTagged, onSent }: {
   return <>
     <div className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center px-4">
       <div className="pointer-events-auto w-full max-w-[620px]">
-        {sent && (chief || names.length > 0) && <p role="status" className="mb-2 flex flex-wrap items-center gap-x-1 gap-y-0.5 rounded-xl bg-panel/95 px-3 py-1.5 text-[12px] text-ink-secondary shadow-sm ring-1 ring-hairline/50">
+        {sent && (chief || names.length > 0) && <p role="status" className="mb-2 flex flex-wrap items-center gap-x-1 gap-y-0.5 rounded-xl bg-panel/95 px-3 py-1.5 text-[12px] text-ink-secondary ring-1 ring-hairline/50">
           {chief && <span>{t("mapComposer.sentViaChief", { name: chief.name })}{names.length > 0 ? " ·" : ""}</span>}
           {names.length > 0 && <span>{t("mapComposer.sentTo")}</span>}
           {shownNames.map((bot, index) => <span key={bot.id}>
@@ -108,9 +108,9 @@ export function MapComposer({ bots, teams, onTagged, onSent }: {
             {index < shownNames.length - 1 ? "," : ""}
           </span>)}
           {!sent.expanded && summary.more > 0 && <button className="text-ink underline-offset-2 hover:underline" onClick={() => setSent({ ...sent, expanded: true })}>{t("mapComposer.andMore", { count: summary.more })}</button>}
-          <button aria-label={t("common.close")} className="ml-auto rounded p-0.5 hover:bg-control" onClick={() => setSent(null)}><X size={12} /></button>
+          <button aria-label={t("common.close")} className="ui-icon-button ui-icon-button-sm ml-auto" onClick={() => setSent(null)}><X size={12} /></button>
         </p>}
-        <div className="relative flex items-end gap-2 rounded-2xl bg-composer px-3 py-2 shadow-lg ring-1 ring-composer-ring">
+        <div className="relative flex items-end gap-2 rounded-2xl bg-composer px-3 py-2 shadow-menu ring-1 ring-composer-ring">
           <MentionMenu listRef={listRef} motion={motion} choices={choices} highlight={highlight} everyoneCount={visible.length}
             onPick={pick} onHighlight={setHighlight} />
           <MentionTextarea inputRef={inputRef} peers={[...visible, ...teams.map((team) => ({ name: team.name }))]} everyone
@@ -138,7 +138,7 @@ export function MapComposer({ bots, teams, onTagged, onSent }: {
             <ArrowUp size={16} />
           </button>
         </div>
-        {(hint || targets.botIds.length > 0) && <p className="mt-1.5 px-3 text-[11px] text-ink-secondary">
+        {(hint || targets.botIds.length > 0) && <p className="mt-1.5 px-3 text-[12px] text-ink-secondary">
           {hint ?? (preview.botIds.length === 1 ? t("mapComposer.willSendOne") : t("mapComposer.willSend", { count: preview.botIds.length }))}
         </p>}
       </div>

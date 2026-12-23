@@ -1,3 +1,4 @@
+import { SEGMENTS, segment } from "@/lib/segments";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { waitForLocalVmReady } from "@/lib/local-vm-readiness";
@@ -22,6 +23,7 @@ import { cn } from "@/lib/cn";
 import { localizeComputerProblem } from "@/lib/computer-messages";
 import { computerInventoryRequest, jsonPostRequest, type ComputerApiRequest } from "@/lib/computer-requests";
 import { VpsComputersCard } from "./VpsComputersCard"; import { KeysLink } from "./keys/KeysLink";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
 type Action = "pull" | "run" | "start" | "stop" | "remove" | "recreate";
 
@@ -307,11 +309,11 @@ export function vpsComputerRemovePlan(instance: VpsComputerInventoryInstance): C
   };
 }
 
-export function confirmComputerAction(
+export async function confirmComputerAction(
   plan: ComputerActionPlan,
-  confirm: (message: string) => boolean,
-): ComputerApiRequest | null {
-  if (plan.confirmation !== null && !confirm(plan.confirmation)) return null;
+  confirm: (message: string) => boolean | Promise<boolean>,
+): Promise<ComputerApiRequest | null> {
+  if (plan.confirmation !== null && !await confirm(plan.confirmation)) return null;
   return plan.request;
 }
 
@@ -354,7 +356,7 @@ export function CloudComputersCard({
           onClick={onRefresh}
           disabled={loading || pending !== null}
           aria-label={t("vm.cloud.refreshAria")}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline/40 px-2.5 py-1.5 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-40"
+          className="ui-button ui-button-md shrink-0"
         >
           <RefreshCw size={12} className={cn(loading && "animate-spin")} /> {t("vm.refresh")}
         </button>
@@ -438,7 +440,7 @@ export function CloudComputersCard({
                   disabled={loading || instance.inUse || pending !== null || !canSleep}
                   aria-busy={isPending && pending?.action === "sleep" ? true : undefined}
                   title={canSleep ? t("vm.cloud.sleepTitle") : t("vm.cloud.sleepBlocked", { state: state.toLowerCase() })}
-                  className="flex items-center gap-1.5 rounded-lg border border-hairline/40 px-2.5 py-1.5 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  className="ui-button ui-button-md"
                 >
                   {isPending && pending?.action === "sleep" ? <Loader2 size={12} className="animate-spin" /> : <Moon size={12} />}
                   {t("vm.cloud.sleep")}
@@ -449,7 +451,7 @@ export function CloudComputersCard({
                   disabled={loading || instance.inUse || pending !== null || isRemoving}
                   aria-busy={isPending && pending?.action === "delete" ? true : undefined}
                   title={t("vm.cloud.deleteTitle")}
-                  className="flex items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPending && pending?.action === "delete" ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                   {t("common.delete")}
@@ -500,7 +502,7 @@ export function LocalVmInventoryCard({
           onClick={onRefresh}
           disabled={loading || deletingBotId !== null}
           aria-label={t("vm.perBot.refreshAria")}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline/40 px-2.5 py-1.5 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-40"
+          className="ui-button ui-button-md shrink-0"
         >
           <RefreshCw size={12} className={cn(loading && "animate-spin")} /> {t("vm.refresh")}
         </button>
@@ -587,7 +589,7 @@ export function LocalVmInventoryCard({
                     ? t("vm.perBot.deleteBlocked")
                     : t("vm.perBot.deleteTitle", { name: instance.name })
                 }
-                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                 {t("common.delete")}
@@ -638,8 +640,8 @@ function ActionButton({
       aria-busy={pending === action}
       disabled={pending !== null}
       className={cn(
-        "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium disabled:opacity-50",
-        danger ? "bg-danger/15 text-danger hover:bg-danger/20" : "bg-accent text-white hover:brightness-110",
+        "ui-button",
+        danger ? "text-danger" : "ui-button-primary",
       )}
     >
       {pending === action && <Loader2 size={13} className="animate-spin" />}
@@ -701,15 +703,9 @@ export function LocalVmIdleTimeoutSetting({
   return (
     <div className="mt-3">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <label htmlFor="local-vm-idle-timeout" className="text-[13px] text-ink">{t("vm.idle.label")}</label>
-          <div id="local-vm-idle-timeout-help" className="text-[12px] text-ink-secondary">{t("vm.idle.detail")}</div>
-        </div>
+        <label htmlFor="local-vm-idle-timeout" className="text-[13px] text-ink">{t("vm.idle.label")}</label>
         <div
-          className={cn(
-            "flex w-[150px] shrink-0 items-center rounded-lg border bg-control",
-            error ? "border-danger/60" : "border-hairline/40 focus-within:border-focus",
-          )}
+          className="ui-field flex w-[150px] shrink-0 items-center p-0"
         >
           <input
             id="local-vm-idle-timeout"
@@ -736,6 +732,7 @@ export function LocalVmIdleTimeoutSetting({
           <span className="pr-2.5 text-[13px] text-ink-secondary">{t("vm.idle.minutes")}</span>
         </div>
       </div>
+      <p id="local-vm-idle-timeout-help" className="mt-1.5 text-[12px] text-ink-secondary">{t("vm.idle.detail")}</p>
       {error ? (
         <p id="local-vm-idle-timeout-error" role="alert" className="mt-1.5 text-[12px] text-danger">
           {error}
@@ -941,7 +938,6 @@ export function LocalComputerSection() {
     return body as Status;
   };
 
-  const confirmAction = (message: string) => window.ogb?.confirm ? window.ogb.confirm(message) : window.confirm(message);
 
   const act = async (action: Action) => {
     if (pending !== null || actionController.current) return;
@@ -950,8 +946,8 @@ export function LocalComputerSection() {
     setPending(action);
     setError(null);
     try {
-      if (action === "remove" && !(await confirmAction(t("vm.confirm.deleteShared")))) return;
-      if (action === "recreate" && !(await confirmAction(t("vm.confirm.recreate")))) return;
+      if (action === "remove" && !(await askToConfirm(t("vm.confirm.deleteShared")))) return;
+      if (action === "recreate" && !(await askToConfirm(t("vm.confirm.recreate")))) return;
       let result: Status;
       if (action === "recreate") {
         await post("remove", controller.signal);
@@ -1020,9 +1016,9 @@ export function LocalComputerSection() {
       setInventoryError(t("vm.unmanagedError"));
       return;
     }
-    const request = confirmComputerAction(
+    const request = await confirmComputerAction(
       perBotLocalVmDeletePlan(instance),
-      (message) => window.confirm(message),
+      (message) => askToConfirm(message, { danger: true }),
     );
     if (!request) return;
     setDeletingBotId(instance.botId);
@@ -1041,9 +1037,9 @@ export function LocalComputerSection() {
   };
 
   const actOnCloudComputer = async (action: CloudAction, instance: CloudComputerInventoryInstance) => {
-    const request = confirmComputerAction(
+    const request = await confirmComputerAction(
       cloudComputerActionPlan(action, instance),
-      (message) => window.confirm(message),
+      (message) => askToConfirm(message, { danger: action === "delete" }),
     );
     if (!request) return;
     setCloudPending({ boxId: instance.boxId, action });
@@ -1126,9 +1122,9 @@ export function LocalComputerSection() {
 
   const removeVpsComputer = async (instance: VpsComputerInventoryInstance) => {
     const shortId = vpsComputerShortId(instance.name);
-    const request = confirmComputerAction(
+    const request = await confirmComputerAction(
       vpsComputerRemovePlan(instance),
-      (message) => window.confirm(message),
+      (message) => askToConfirm(message, { danger: true, label: t("vm.vps.remove") }),
     );
     if (!request) return;
     setVpsRemovingName(instance.name);
@@ -1209,7 +1205,7 @@ export function LocalComputerSection() {
           <span
             aria-live="polite"
             className={cn(
-              "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px]",
+              "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] [&>svg]:shrink-0",
               headerReady ? "bg-success/15 text-success" : "bg-control text-ink-secondary",
             )}
           >
@@ -1233,7 +1229,7 @@ export function LocalComputerSection() {
               setInventoryRefreshKey((key) => key + 1);
             }}
             disabled={loading || pending !== null}
-            className="flex items-center gap-1.5 rounded-lg border border-hairline/40 px-2.5 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-40 touch:py-2"
+            className="ui-button ui-button-md"
           >
             <RefreshCw size={12} /> {t("vm.main.recheck")}
           </button>
@@ -1242,7 +1238,7 @@ export function LocalComputerSection() {
               href={status?.viewer_url ?? c?.view}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-1.5 rounded-lg border border-hairline/40 px-2.5 py-1 text-[13px] text-ink hover:bg-control"
+              className="ui-button ui-button-md"
             >
               <ExternalLink size={12} /> {t("vm.main.watch")}
             </a>
@@ -1255,18 +1251,14 @@ export function LocalComputerSection() {
         title={t("vm.isolation.title")}
         subtitle={t("vm.isolation.subtitle")}
       >
-        <div className="flex overflow-hidden rounded-lg border border-hairline/40">
-          {(["shared", "per-bot"] as const).map((mode, index) => (
+        <div className={SEGMENTS}>
+          {(["shared", "per-bot"] as const).map((mode) => (
             <button
               key={mode}
               type="button"
               disabled={!status || policyPending}
               onClick={() => void savePolicy(mode, status?.max_instances ?? 2)}
-              className={cn(
-                "flex-1 px-3 py-2 text-[13px] disabled:opacity-50",
-                index > 0 && "border-l border-hairline/40",
-                status?.mode === mode ? "bg-control text-ink" : "text-ink-secondary hover:text-ink",
-              )}
+              className={cn(segment(status?.mode === mode, true), "flex-1 disabled:opacity-50")}
             >
               {mode === "shared" ? t("vm.isolation.shared") : t("vm.isolation.perBot")}
             </button>
@@ -1425,7 +1417,7 @@ export function LocalComputerSection() {
             </ActionButton>
           </div>
         )}
-        <div className="mt-3 break-all text-[11px] text-ink-secondary">
+        <div className="mt-3 break-all text-[12px] text-ink-secondary">
           {t("vm.safety.workspace", {
             path: status?.workspace_path ?? t("vm.safety.notCreated"),
             driver: status?.driver_version ?? "0.37.0",

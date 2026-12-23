@@ -18,8 +18,8 @@ import type { LocaleKey } from "@/locales";
 import { Select } from "./Select";
 import { Card, Switch } from "./SettingsPrimitives";
 
-const inputClass = "min-w-0 rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none";
-const quietButton = "cursor-pointer rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:cursor-default disabled:opacity-50";
+const inputClass = "ui-field min-w-0";
+const quietButton = "ui-button ui-button-quiet ui-button-md";
 const when = (at: number) => new Date(at).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "short" });
 const choiceText = (choice: ClientChoice) => t(`clients.choice.${choice}` as LocaleKey);
 const hintText = (choice: ClientChoice) => t(`clients.hint.${choice}` as LocaleKey);
@@ -118,12 +118,12 @@ function ShareRow({ share, act }: { share: ClientShare; act: (run: () => Promise
         <Disclosure name="preview" label={t("clients.share.preview")} onOpen={loadPreview}>
           {preview === null ? <Loader2 size={14} className="animate-spin text-ink-secondary" /> : !canView ? <p className="text-[12px] text-ink-secondary">{t("clients.share.previewHidden")}</p>
             : preview.length === 0 ? <p className="text-[12px] text-ink-secondary">{t("clients.share.previewEmpty")}</p>
-            : <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto rounded-lg bg-card p-2 text-[12px]">{preview.map((line) => <PreviewLine key={line.id} line={line} botName={share.botName} />)}</ul>}
+            : <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto ui-card p-2 text-[12px]">{preview.map((line) => <PreviewLine key={line.id} line={line} botName={share.botName} />)}</ul>}
         </Disclosure>
         {(share.choice === "comment" || share.choice === "view-comment" || share.notes > 0) && (
           <Disclosure name="notes" label={t("clients.share.notes", { count: share.notes })} onOpen={loadNotes}>
             {notes === null ? <Loader2 size={14} className="animate-spin text-ink-secondary" /> : notes.length === 0 ? <p className="text-[12px] text-ink-secondary">{t("clients.share.noNotes")}</p>
-              : <ul className="flex flex-col gap-1 text-[12px]">{notes.map((note) => <li key={note.id} className="rounded-lg bg-card p-2"><div className="whitespace-pre-wrap break-words text-ink">{note.text}</div><time className="text-ink-secondary">{when(note.at)}</time></li>)}</ul>}
+              : <ul className="flex flex-col gap-1 text-[12px]">{notes.map((note) => <li key={note.id} className="ui-card p-2"><div className="whitespace-pre-wrap break-words text-ink">{note.text}</div><time className="text-ink-secondary">{when(note.at)}</time></li>)}</ul>}
           </Disclosure>
         )}
       </div>
@@ -331,13 +331,12 @@ export function ClientsSection() {
           {link && <InvitationLink email={link.email} link={link.link} insecure={link.insecure} onClose={() => setLink(null)} />}
         </div>
       </Card>
-      <Card>
+      <Card title={t("clients.list")} action={
+        <button type="button" onClick={() => void load()} disabled={loading} aria-label={t("activity.refresh")} title={t("activity.refresh")} className="ui-icon-button ui-icon-button-md shrink-0">
+          {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+        </button>
+      }>
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-end">
-            <button type="button" onClick={() => void load()} disabled={loading} aria-label={t("activity.refresh")} title={t("activity.refresh")} className={quietButton}>
-              {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-            </button>
-          </div>
           {error && <p role="alert" className="text-[13px] text-danger">{t("clients.error", { message: error })}</p>}
           {!error && people?.length === 0 && <p data-clients-empty className="text-[13px] text-ink-secondary">{t("clients.empty")}</p>}
           {people && people.length > 0 && (

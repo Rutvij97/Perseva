@@ -25,6 +25,7 @@ import { Card, Switch } from "./SettingsPrimitives";
 import { Layer } from "./Layer";
 import { productName } from "../lib/brand";
 import { useStore } from "@/state/store";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export {
   companionAccountActionError,
@@ -84,11 +85,11 @@ export function RouteNotices({ c, notices }: { c: PhoneSetupController; notices:
         <div key={route} role="status" data-route-notice={route} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-inset px-3 py-2.5 text-[13px] text-ink">
           <span className="min-w-0">{t(NOTICE_KEY[route])}</span>
           <span className="flex shrink-0 gap-2">
-            <button type="button" disabled={c.busy} className="rounded-lg border border-hairline/40 px-2.5 py-1 text-[12px] hover:bg-control disabled:opacity-40"
+            <button type="button" disabled={c.busy} className="ui-button ui-button-md"
               onClick={() => void c.act((companion) => (route === "tailscale" ? setCompanionTailscale(companion, false) : companion.setRoute?.(route, false) ?? companion.state()))}>
               {t("remote.notice.turnOff")}
             </button>
-            <button type="button" disabled={c.busy} className="rounded-lg px-2.5 py-1 text-[12px] text-ink-secondary hover:bg-control disabled:opacity-40"
+            <button type="button" disabled={c.busy} className="ui-button ui-button-quiet ui-button-md"
               onClick={() => void c.act((companion) => companion.dismissNotice?.(route) ?? companion.state())}>
               {t("common.ok")}
             </button>
@@ -129,7 +130,7 @@ const ROUTE_TEXT = {
   relay: { name: "devices.route.relay", detail: "devices.route.relayDetail" },
 } as const;
 
-const button = "rounded-lg border border-hairline/40 px-3 py-1.5 text-[12px] text-ink hover:bg-control disabled:opacity-40";
+const button = "ui-button ui-button-md";
 
 /** "On · since Nov 7", "On · waiting for a paired device", or "Off". */
 export function routeStateText(route: { on: boolean; since: number | null } | undefined, paired: number): string {
@@ -217,9 +218,8 @@ export function PairDeviceDialog({ c, state, onClose, secureAddress = false }: {
   }, [close]);
   // An ancestor with backdrop-filter becomes the containing block for `fixed`, so it renders through Layer, on the body.
   const dialog = (
-    <div ref={root} role="dialog" aria-modal="true" aria-label={step === "consent" ? t("devices.pair.title") : t("devices.pair.titlePhone")}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" data-pair-dialog={step}>
-      <div className="flex max-h-full w-full max-w-[460px] flex-col gap-4 overflow-y-auto rounded-2xl bg-card p-5 shadow-xl">
+    <DialogScrim ref={root} role="dialog" aria-modal="true" aria-label={step === "consent" ? t("devices.pair.title") : t("devices.pair.titlePhone")} data-pair-dialog={step}>
+      <div className="ui-modal flex max-h-full w-full max-w-[420px] flex-col gap-4 overflow-y-auto p-5">
         <div className="text-[15px] font-semibold text-ink">{step === "consent" ? t("devices.pair.title") : t("devices.pair.titlePhone")}</div>
         {step === "consent" ? (
           <>
@@ -240,7 +240,7 @@ export function PairDeviceDialog({ c, state, onClose, secureAddress = false }: {
             <div className="flex justify-end gap-2">
               <button type="button" className={button} onClick={close}>{t("common.cancel")}</button>
               <button type="button" disabled={chosen.length === 0 || c.busy} onClick={() => void begin()}
-                className="rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40">{t("devices.route.turnOn")}</button>
+                className="ui-button ui-button-primary ui-button-md">{t("devices.route.turnOn")}</button>
             </div>
           </>
         ) : (
@@ -253,7 +253,7 @@ export function PairDeviceDialog({ c, state, onClose, secureAddress = false }: {
           </>
         )}
       </div>
-    </div>
+    </DialogScrim>
   );
   return <Layer modal>{dialog}</Layer>;
 }
@@ -264,7 +264,7 @@ export function OpenCodeRow({ c, state }: { c: PhoneSetupController; state: Comp
   if (!pairing) return null;
   const until = new Date(pairing.expiresAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline/40 bg-card px-3 py-2.5" data-open-code="">
+    <div className="flex items-center justify-between gap-3 ui-card px-3 py-2.5" data-open-code="">
       <div className="min-w-0 text-[13px] text-ink">
         {t("devices.openCode", { until })}
       </div>
@@ -330,7 +330,7 @@ export function PhoneDevicesSection({ profileEmail = "", focusRequest = 0, simpl
   const pairAgain = c.busy || remoteBlocked ? undefined : () => setPairing("device");
   const pairButton = (label: string) => (
     <button type="button" disabled={c.busy || Boolean(remoteBlocked)} title={managedBy ?? undefined} onClick={() => setPairing("device")}
-      className="w-fit rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-white disabled:opacity-40" data-pair-device="">
+      className="ui-button ui-button-primary w-fit" data-pair-device="">
       {label}
     </button>
   );
@@ -340,12 +340,12 @@ export function PhoneDevicesSection({ profileEmail = "", focusRequest = 0, simpl
       <div className="flex flex-col gap-3" ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer">
         <RouteNotices c={c} notices={state.notices ?? []} />
         {pairedCount === 0 ? (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-hairline/40 bg-card px-4 py-3">
+          <div className="flex items-center justify-between gap-4 ui-card px-4 py-3">
             <div className="text-[13px] text-ink">{t("devices.simple.setUpTitle", { app: productName() })}</div>
             <button type="button" className={button} disabled={c.busy || Boolean(remoteBlocked)} onClick={() => setPairing("device")}>{t("devices.simple.setUp")}</button>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-hairline/40 bg-card px-4 py-3">
+          <div className="flex flex-col gap-3 ui-card px-4 py-3">
             <div className="text-[13px] font-medium text-ink">{t("devices.simple.yourPhone")}</div>
             <PairedPhones c={c} state={state} onPairAgain={pairAgain} />
             <div className="text-[12px] text-ink-secondary">
@@ -380,7 +380,7 @@ export function PhoneDevicesSection({ profileEmail = "", focusRequest = 0, simpl
         <PhonesList />
       </section>
 
-      <section className="flex flex-col rounded-xl border border-hairline/40 bg-card px-4" data-devices-block="routes">
+      <section className="flex flex-col ui-card px-4" data-devices-block="routes">
         <div className="pt-3 text-[13px] font-medium text-ink">{t("devices.howTheyReach")}</div>
         <RouteRow c={c} state={state} route="wifi" blocked={managedBy} />
         <div className="border-t border-hairline/30"><RouteRow c={c} state={state} route="relay" blocked={managedBy} /></div>

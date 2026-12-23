@@ -38,6 +38,8 @@ describe("affiliateLink", () => {
     ["a link that already carries a code", "https://shop.test/?ref=someone-else"],
     ["a code under an escaped name", "https://shop.test/?%52EF=someone-else"],
     ["a backslash where a slash belongs", "https://shop.test\\plans"],
+    ["a control character at the end", "https://shop.test/?x=abc\u0001"],
+    ["a control character in the host", "https://shop\u007f.test/"],
     ["a space in the address", "https://shop.test/?x=abc "],
     ["not an address", "shop.test"],
   ])("leaves %s alone", (_name, href) => {

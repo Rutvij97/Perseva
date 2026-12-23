@@ -26,7 +26,7 @@ export function SkillRequestPreview({ request }: { request: SkillRequestCardData
   }
   return (
     <div className="mt-3 rounded-lg border border-hairline/40 bg-inset p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-secondary">
         <span>
           {t(REVIEW[request.action][request.references?.length ? 1 : 0])}
         </span>
@@ -34,7 +34,7 @@ export function SkillRequestPreview({ request }: { request: SkillRequestCardData
           sha256 {reviewedSha256.slice(0, 8)}
         </span>
       </div>
-      <div className="mt-1 break-all text-[11px] text-ink-secondary">{t("skills.source", { source: request.source || t("skills.sourceUnknown") })}</div>
+      <div className="mt-1 break-all text-[12px] text-ink-secondary">{t("skills.source", { source: request.source || t("skills.sourceUnknown") })}</div>
       <pre
         tabIndex={0}
         aria-label={t("skills.fullSkill", { name: request.name })}
@@ -44,7 +44,7 @@ export function SkillRequestPreview({ request }: { request: SkillRequestCardData
       </pre>
       {request.references?.map((file) => (
         <div key={file.path} className="mt-3 border-t border-hairline/40 pt-2">
-          <div className="font-mono text-[11px] text-ink-secondary">{file.path}</div>
+          <div className="font-mono text-[12px] text-ink-secondary">{file.path}</div>
           <pre
             tabIndex={0}
             aria-label={t("skills.fullFile", { path: file.path, name: request.name })}

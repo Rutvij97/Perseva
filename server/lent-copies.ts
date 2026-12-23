@@ -180,7 +180,6 @@ export function createLentCopies(options: { dataDir: string; now?: () => number 
   }
 
   return {
-    // ── The desktop (through /api/sync, the owner's session only) ──
     /** What a computer lends now, and where each folder's copy is. */
     report(body: unknown): void {
       const parsed = lentReport.safeParse(body);
@@ -222,7 +221,6 @@ export function createLentCopies(options: { dataDir: string; now?: () => number 
       write(state);
     },
 
-    // ── Bots (SharedComputers, for the owner's turns) ──
     /** list_shared_computers' addition while a lending computer is away: its folders, how fresh each copy is, and what to say. */
     away(principal: string | null, online: ReadonlyArray<{ id: string; name: string }>): { away_computers?: unknown[]; say?: string } {
       if (principal !== OWNER) return {};

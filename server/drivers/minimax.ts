@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
+import { listedCatalog, listedChatModels } from "./listed-models.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
 const DRIVER_KIND = "minimax";
@@ -96,9 +97,13 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
     const local = loadLocalMiniMaxConfig();
     const apiUrl = input.config.url ?? local.url;
     const apiKey = input.environment[API_KEY_ENV]?.trim() || (savedKeyGoesTo(apiUrl, local.url) ? process.env[API_KEY_ENV]?.trim() || local.apiKey : "");
-    const models = local.defaultModel && MODELS.options.some((model) => model.id === local.defaultModel)
+    let models = local.defaultModel && MODELS.options.some((model) => model.id === local.defaultModel)
       ? { ...MODELS, default: local.defaultModel }
       : MODELS;
+    const refreshModels = async () => {
+      const listed = await listedChatModels({ url: apiUrl, apiKey, known: MODELS.options, custom: true });
+      if (listed) models = listedCatalog(listed, local.defaultModel || models.default);
+    };
 
     return createOpenAIChatRuntime({
       input,
@@ -107,6 +112,7 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
       apiUrl,
       tools: input.config.tools,
       models: () => models,
+      refreshModels,
       requestBody: (model, messages, stream) => ({
         model,
         messages,

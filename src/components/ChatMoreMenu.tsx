@@ -107,9 +107,17 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       icon: <Copy size={16} />,
       disabled: !hasMessages,
       keepOpen: true,
-      trailing: copyStatus && <span role="status" className="text-[11px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
+      trailing: copyStatus && <span role="status" className="text-[12px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
       onSelect: () => { void transcript().then(copyTranscriptToClipboard).then((ok) => setCopyStatus(ok ? "copied" : "failed"), () => setCopyStatus("failed")); },
     },
+    ...(phoneHeader ? [{
+      key: "computer",
+      label: t("chat.computer"),
+      icon: <Monitor size={16} />,
+      active: state.computerOpen,
+      separatorBefore: true,
+      onSelect: () => dispatch({ type: "toggleComputer" }),
+    } satisfies SidebarMenuItem] : []),
     // A phone's menu stays short: a file saved from the app has nowhere obvious to land, and the copy does the same job.
     ...(phoneHeader ? [] : [{
       key: "download",
@@ -151,20 +159,12 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
 function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolean }) {
   const { items, on } = useChatMoreItems(bot, phoneHeader);
   const advanced = useAdvancedMode();
-  const { state, dispatch } = useStore();
   return (
     <>
-    {/* On a phone the bot's computer is one tap from any chat, not a line in a menu. */}
-    {phoneHeader && (
-      <button type="button" data-phone-computer onClick={() => dispatch({ type: "toggleComputer" })} aria-label={t("chat.computer")} title={t("chat.computer")} aria-pressed={state.computerOpen}
-        className={cn("flex size-9 shrink-0 items-center justify-center rounded-full border border-hairline bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus", state.computerOpen ? "text-accent" : "text-ink")}>
-        <Monitor size={16} aria-hidden="true" />
-      </button>
-    )}
     <SidebarPopoverMenu
       items={items}
       ariaLabel={t("chat.more")}
-      triggerClassName="rounded-full"
+      triggerClassName="touch-area rounded-full"
       triggerTitle={t("chat.more")}
       renderTrigger={({ open }) => (
         <span
@@ -172,7 +172,7 @@ function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolea
           className={cn(
             "flex size-8 items-center justify-center rounded-full",
             advanced ? "bg-raised/50 transition-colors hover:bg-raised" : cn(ELEVATED_CONTROL, ELEVATED_HOVER, open && ELEVATED_OPEN),
-            "max-md:size-9 max-md:border max-md:border-hairline max-md:bg-card",
+            "max-md:size-9 max-md:bg-composer max-md:ring-1 max-md:ring-inset max-md:ring-ink/[0.07]",
             open || on ? "text-accent" : "text-ink",
           )}
         >
@@ -245,7 +245,7 @@ export function ChatHeaderMenu({ bot }: { bot: Bot }): JSX.Element {
         <span
           data-testid="chat-more"
           className={cn(
-            "flex size-8 items-center justify-center rounded-full transition-colors hover:bg-ink/[0.06]",
+            "ui-icon-button",
             open || on ? "text-accent" : "text-ink-secondary hover:text-ink",
           )}
           title={t("chat.more")}

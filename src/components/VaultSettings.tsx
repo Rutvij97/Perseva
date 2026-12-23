@@ -23,7 +23,7 @@ const SOURCE_KEYS = {
   linked: "settings.logins.source.1password",
 } as const;
 
-const ROW_BUTTON = "flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50";
+const ROW_BUTTON = "ui-button ui-button-quiet ui-button-md shrink-0";
 
 type Filter = "all" | "logins" | "secrets";
 type Adding = "login" | "secret" | "env" | null;
@@ -132,7 +132,7 @@ export function VaultSettings() {
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span dir="ltr" className="truncate text-[13px] font-medium text-ink" title={login.site}>{login.site}</span>
             {login.hasTotp && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-ink/[0.07] px-1.5 text-[11px] text-ink-secondary">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-ink/[0.07] px-1.5 text-[12px] text-ink-secondary">
                 <ShieldCheck size={11} aria-hidden="true" />{t("settings.logins.twoFactor")}
               </span>
             )}
@@ -199,7 +199,7 @@ export function VaultSettings() {
       <div className="flex flex-col gap-3" aria-busy={logins === null || busy} data-vault>
         {false}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex h-8 min-w-[12rem] flex-1 items-center gap-2 rounded-lg bg-ink/[0.05] px-[9px] focus-within:ring-2 focus-within:ring-focus/60">
+          <div className="ui-search min-w-[12rem] flex-1">
             <Search size={15} aria-hidden="true" className="shrink-0 text-ink-secondary" />
             <input data-vault-search type="text" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" spellCheck={false}
               placeholder={t("settings.vault.search")} aria-label={t("settings.vault.search")}
@@ -211,7 +211,7 @@ export function VaultSettings() {
               <Plus size={14} />{t("settings.vault.add")}<ChevronDown size={13} aria-hidden="true" />
             </button>
             {menu && (
-              <div className="absolute end-0 top-full z-10 mt-1 flex min-w-[11rem] flex-col rounded-lg border border-hairline/60 bg-menu p-1 shadow-lg" data-vault-add>
+              <div className="absolute end-0 top-full z-10 mt-1 flex min-w-[11rem] flex-col rounded-lg border border-hairline/60 bg-menu p-1 shadow-menu" data-vault-add>
                 {ADD_CHOICES.map(([kind, key]) => (
                   <button key={kind} type="button" className="rounded-md px-2.5 py-1.5 text-start text-[13px] text-ink hover:bg-control" onClick={() => startAdding(kind)}>{t(key)}</button>
                 ))}
@@ -388,7 +388,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange }: {
             <input name="onePasswordToken" type="password" autoComplete="off" spellCheck={false} maxLength={8192} value={token}
               onChange={(event) => setToken(event.target.value)} disabled={disabled || busy !== null}
               aria-label={t("settings.logins.onePassword.token")} placeholder={t("settings.logins.onePassword.token")}
-              className="min-w-0 flex-1 rounded-lg border border-hairline/60 bg-inset px-3 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent disabled:opacity-60" />
+              className="ui-field min-w-[12rem] flex-1" />
             <button type="submit" className="ui-button ui-button-md ui-button-primary" disabled={disabled || busy !== null || !token.trim()}>
               {busy === "connect" && <Loader2 size={13} className="animate-spin" />}{t("settings.logins.onePassword.connect")}
             </button>

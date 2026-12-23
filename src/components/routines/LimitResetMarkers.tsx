@@ -34,7 +34,7 @@ export function LimitResetMarker({ marker, hourHeight, onDrop }: { marker: Reset
   const label = t("limits.marker", { engine: marker.name, time: resetTime(marker.at, marker.at) });
   return (
     <div data-limit-marker={marker.engine} role="note" aria-label={label} title={t("limits.markerDrop", { engine: marker.name })}
-      className="absolute inset-x-0 z-[25] -translate-y-1/2 py-1.5"
+      className="absolute inset-x-0 z-30 -translate-y-1/2 py-1.5"
       style={{ top: ((date.getHours() * 60 + date.getMinutes()) / 60) * hourHeight }}
       onPointerDown={(event) => event.stopPropagation()}
       onDragOver={(event) => {
@@ -53,7 +53,7 @@ export function LimitResetMarker({ marker, hourHeight, onDrop }: { marker: Reset
         if (drop) onDrop?.(drop);
       }}>
       <div className={cn("h-0 border-t-2 border-dashed", over ? "border-accent" : "border-warning/80")} />
-      <span className={cn("absolute left-1 top-0 flex max-w-[calc(100%-8px)] items-center gap-1 truncate rounded-full border px-1.5 py-0.5 text-[10px] font-medium shadow-sm",
+      <span className={cn("absolute left-1 top-0 flex max-w-[calc(100%-8px)] items-center gap-1 truncate rounded-full border px-1.5 py-0.5 text-[12px] font-medium",
         over ? "border-accent bg-accent text-accent-ink" : "border-warning/50 bg-panel text-ink")}>
         <Hourglass size={10} className="shrink-0" aria-hidden="true" />
         <span className="truncate">{label}</span>

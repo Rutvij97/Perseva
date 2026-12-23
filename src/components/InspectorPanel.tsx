@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug, ChevronDown, ChevronRight, RefreshCw, X } from "lucide-react";
+import { SEGMENTS, segment } from "@/lib/segments";
 import { visibleMessages, type Bot } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { cn } from "@/lib/cn";
@@ -174,14 +175,14 @@ export function InspectorPanel({ bot }: { bot: Bot }) {
           onClick={() => dispatch({ type: "toggleInspector", open: false })}
           aria-label={t("inspector.close")}
           title={t("inspector.close")}
-          className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink"
+          className="ui-icon-button ui-icon-button-md"
         >
           <X size={18} />
         </button>
       </div>
 
       <div className="flex items-center gap-2 border-b border-hairline/40 px-4 pb-3">
-        <div role="tablist" aria-label={t("inspector.views")} className="flex rounded-lg bg-inset p-0.5" onKeyDown={(event) => {
+        <div role="tablist" aria-label={t("inspector.views")} className={SEGMENTS} onKeyDown={(event) => {
           const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
           const current = tabs.indexOf(document.activeElement as HTMLButtonElement);
           const next = event.key === "ArrowRight" ? (current + 1) % tabs.length
@@ -203,19 +204,18 @@ export function InspectorPanel({ bot }: { bot: Bot }) {
               tabIndex={lens === l ? 0 : -1}
               onClick={() => setLens(l)}
               className={cn(
-                "rounded-md px-2.5 py-1 text-[12px] font-medium",
+                segment(lens === l),
                 activeLocale() === "en" && "capitalize",
-                lens === l ? "bg-raised text-ink" : "text-ink-secondary hover:text-ink",
               )}
             >
               {tabLabel(l === "run" ? "inspector.run.title" : l === "events" ? "inspector.tab.events" : "inspector.tab.raw")}
             </button>
           ))}
         </div>
-        {lens !== "run" && <span className="ml-auto text-[11px] text-ink-secondary">
+        {lens !== "run" && <span className="ml-auto text-[12px] text-ink-secondary">
           {page ? (shown < total ? t("inspector.entries.lastOf", { shown, total }) : t("inspector.entries.count", { count: shown })) : t("inspector.entries.loading")}
         </span>}
-        {lens !== "run" && <button onClick={() => managedRefresh.current()} className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink" title={t("inspector.reload")}>
+        {lens !== "run" && <button onClick={() => managedRefresh.current()} className="ui-icon-button ui-icon-button-sm" title={t("inspector.reload")}>
           <RefreshCw size={14} />
         </button>}
       </div>
@@ -251,7 +251,7 @@ function Row({ row, open, onToggle }: { row: InspectorRow; open: boolean; onTogg
         <span className="shrink-0 tabular-nums text-ink-secondary">{formatTime(row.at)}</span>
         <span
           className={cn(
-            "shrink-0 rounded px-1 text-[11px]",
+            "shrink-0 rounded-sm px-1 text-[12px]",
             row.kind === "native" ? "bg-accent/15 text-accent" : row.tone === "error" ? "bg-danger/20 text-danger" : "bg-inset text-ink-secondary",
           )}
         >
@@ -261,7 +261,7 @@ function Row({ row, open, onToggle }: { row: InspectorRow; open: boolean; onTogg
         <span className={cn("min-w-0 flex-1 truncate", row.tone === "error" ? "text-danger" : "text-ink")}>{row.summary}</span>
       </button>
       {open && (
-        <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-all border-t border-hairline/20 bg-app px-3 py-2 text-[11px] leading-relaxed text-ink">
+        <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-all border-t border-hairline/20 bg-app px-3 py-2 text-[12px] leading-relaxed text-ink">
           {JSON.stringify(row.data, null, 2)}
         </pre>
       )}

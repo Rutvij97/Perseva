@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 // Drawn open: the menu's own motion and dismissal are not what is tested here.
-vi.mock("./MenuMotion", () => ({ useMenuMotion: () => ({ shown: true, exitProps: {}, className: "" }) }));
+vi.mock("./MenuMotion", () => ({ useMenuMotion: () => ({ shown: true, exitProps: {}, className: "" }), useHeldMenuMotion: (value: unknown) => ({ shown: value !== null, exitProps: {}, className: "", value }) }));
 vi.mock("@/hooks/use-popover-dismiss", () => ({ usePopoverDismiss: () => {} }));
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 

@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ROOM_VIEW_ONLY } from "../../shared/app.ts";
-import { WIDGET_SAMPLES } from "../../shared/widget-samples.ts";
+import { WIDGET_SAMPLES } from "../../shared/testing/widget-samples.ts";
 import { createAgentCard } from "../chat-widgets.ts";
 import { createChatApps, type ChatApps } from "../chat-apps.ts";
 import { DATA_DIR } from "../config.ts";

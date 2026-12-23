@@ -1,4 +1,6 @@
-export const TRANSCRIPT_WINDOW_SIZE = 120;
+const onPhone = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767.98px)").matches;
+
+export const TRANSCRIPT_WINDOW_SIZE = onPhone ? 60 : 120;
 
 export interface TranscriptWindow<T> {
   visible: T[];

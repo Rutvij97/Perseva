@@ -9,6 +9,7 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import { loadWebhookCredentials, removeWebhookCredential, saveWebhookCredential, webhookCredentialStore } from "@/lib/webhook-credentials";
 import type { WebhookCredential } from "@/lib/webhooks";
 import { api, openBotThread, useStore } from "@/state/store";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
 export function useAutomationActions() {
   const { state, dispatch } = useStore();
@@ -50,7 +51,7 @@ export function useAutomationActions() {
 
   /** Asks once (a person deleting their own automation), then deletes it. */
   const remove = async (automation: Automation, question: string): Promise<boolean> => {
-    if (!window.confirm(question)) return false;
+    if (!await askToConfirm(question, { danger: true })) return false;
     if (automation.kind === "schedule") {
       dispatch({ type: "deleteRoutine", routineId: automation.id });
       return true;

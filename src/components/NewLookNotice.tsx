@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { markAdvancedBackSeen, markNewLookSeen } from "@/lib/new-look";
 import { markSimpleModePromptSeen } from "@/lib/simple-mode-prompt";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export const NEW_LOOK_NOTICE = "[data-new-look-notice]";
 const TITLE = "new-look-notice-title";
@@ -49,12 +50,12 @@ export function NewLookNotice({ onClose, back = false }: { onClose: () => void; 
   });
 
   return (
-    <div className="ui-scrim ui-scrim-light fixed inset-0 z-50 flex items-center justify-center p-4 motion-reduce:animate-none"
+    <DialogScrim question className="ui-scrim-light"
       onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby={TITLE} aria-describedby="new-look-notice-body" data-new-look-notice="" data-advanced-back={back ? "" : undefined}
-        className="ui-modal animate-pop-in relative w-[min(440px,calc(100vw-32px))] border-0 px-6 pb-5 pt-6 text-ink motion-reduce:animate-none">
+        className="ui-modal relative w-[min(420px,calc(100vw-32px))] px-6 pb-5 pt-6 text-ink">
         {/* Focus lands on the title, which is no control: it shows no ring. */}
-        <h2 id={TITLE} tabIndex={-1} className="pe-8 text-[17px] font-medium leading-6 tracking-[-0.008em] outline-none!">
+        <h2 id={TITLE} tabIndex={-1} className="pe-8 text-[17px] font-medium leading-6 outline-none!">
           {back ? t("advancedBack.title") : t("newLook.title")}
         </h2>
         <p id="new-look-notice-body" className="mt-2 text-[14px] leading-5 text-ink-secondary">{back ? t("advancedBack.body") : t("newLook.body")}</p>
@@ -66,6 +67,6 @@ export function NewLookNotice({ onClose, back = false }: { onClose: () => void; 
         </div>
         <button type="button" onClick={close} aria-label={t("common.close")} className="ui-icon-button absolute end-3 top-3"><X size={16} /></button>
       </div>
-    </div>
+    </DialogScrim>
   );
 }

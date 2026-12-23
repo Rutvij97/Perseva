@@ -21,14 +21,14 @@ export function AuthPrompt({ origin, realm, onAnswer }: {
     password.value = "";
   };
   return (
-    <form role="dialog" aria-label={t("browser.auth.label")} onSubmit={submit} className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-sm flex-col gap-2.5 rounded-xl border border-hairline/60 bg-card p-4 text-ink shadow-xl">
+    <form role="dialog" aria-label={t("browser.auth.label")} onSubmit={submit} className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-sm flex-col gap-2.5 rounded-xl border border-hairline/60 bg-menu p-4 text-ink shadow-menu">
       <div className="flex items-center gap-2 text-[13px] font-medium"><LockKeyhole size={14} aria-hidden="true" />{t("browser.auth.signIn")}</div>
       <p className="break-words text-[12px] text-ink-secondary">{realm ? t("browser.auth.asks", { origin, realm }) : origin}</p>
-      <input name="username" aria-label={t("browser.auth.username")} autoComplete="off" spellCheck={false} maxLength={1024} placeholder={t("browser.auth.username")} className="rounded-lg bg-inset px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-accent" />
-      <input name="password" type="password" aria-label={t("logins.password")} autoComplete="new-password" maxLength={1024} placeholder={t("logins.password")} className="rounded-lg bg-inset px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-accent" />
+      <input name="username" aria-label={t("browser.auth.username")} autoComplete="off" spellCheck={false} maxLength={1024} placeholder={t("browser.auth.username")} className="ui-field w-auto" />
+      <input name="password" type="password" aria-label={t("logins.password")} autoComplete="new-password" maxLength={1024} placeholder={t("logins.password")} className="ui-field w-auto" />
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => onAnswer(null)} className="rounded-lg px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-inset">{t("common.cancel")}</button>
-        <button type="submit" className="rounded-lg bg-accent px-3 py-1.5 text-[12px] text-accent-ink">{t("browser.auth.signIn")}</button>
+        <button type="button" onClick={() => onAnswer(null)} className="ui-button ui-button-quiet ui-button-md">{t("common.cancel")}</button>
+        <button type="submit" className="ui-button ui-button-primary ui-button-md">{t("browser.auth.signIn")}</button>
       </div>
     </form>
   );

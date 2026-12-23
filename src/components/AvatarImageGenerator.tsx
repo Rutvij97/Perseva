@@ -4,7 +4,7 @@ import { Loader2, Sparkles } from "lucide-react";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 
-const INPUT_CLASS = "w-full min-w-0 rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none disabled:opacity-50";
+const INPUT_CLASS = "ui-field min-w-0";
 const PROVIDER_LABEL = { openai: "OpenAI", xai: "Grok (xAI)", gemini: "Gemini", openrouter: "OpenRouter", custom: "Custom" } as const;
 
 export function AvatarImageGenerator({
@@ -31,7 +31,7 @@ export function AvatarImageGenerator({
       <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
         <Sparkles size={14} className="text-accent" /> {t("botIdentity.ai.generateWith")}
       </div>
-      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-secondary">
+      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-secondary">
         {ready && inUse ? t("botIdentity.ai.usingProvider", { provider: PROVIDER_LABEL[inUse] }) : t("botIdentity.ai.noProvider")}{" "}
         <button
           type="button"
@@ -52,14 +52,14 @@ export function AvatarImageGenerator({
         className={`${INPUT_CLASS} mt-3 min-h-[72px] resize-none`}
       />
       <div className="mt-2 flex items-center justify-between gap-3">
-        <span className="text-[11px] tabular-nums text-ink-secondary">{direction.length}/400</span>
+        <span className="text-[12px] tabular-nums text-ink-secondary">{direction.length}/400</span>
         <button
           type="button"
           onClick={() => {
             if (!busy && ready) void onGenerate(direction.trim());
           }}
           disabled={busy || !ready}
-          className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-50"
+          className="ui-button ui-button-primary"
         >
           {generating ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
           {generating ? t("botIdentity.ai.generating") : t("botIdentity.ai.generate")}

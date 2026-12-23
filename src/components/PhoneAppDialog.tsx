@@ -5,6 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { ANDROID_APK_URL, IOS_APP_STORE_URL, linked, openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
+import { DialogScrim } from "@/components/DialogScrim";
 
 const EVERY_PHONE_APP: ReadonlyArray<{ id: "ios" | "android"; nameKey: LocaleKey; actionKey: LocaleKey; url: string }> = [
   { id: "ios", nameKey: "phoneApp.ios", actionKey: "phoneApp.iosAction", url: IOS_APP_STORE_URL },
@@ -38,15 +39,14 @@ export function PhoneAppDialog({ open, onClose, connect = [] }: { open: boolean;
   if (!open) return null;
 
   const overlay = (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6"
+    <DialogScrim
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="phone-app-dialog-title"
-        className="max-h-full w-full max-w-[460px] overflow-y-auto rounded-2xl border border-hairline/50 bg-panel p-6 shadow-2xl"
+        className="ui-modal max-h-full w-full max-w-[420px] overflow-y-auto p-6"
       >
         <h2 id="phone-app-dialog-title" className="text-[17px] font-semibold text-ink">
           {t("phoneApp.title")}
@@ -54,7 +54,7 @@ export function PhoneAppDialog({ open, onClose, connect = [] }: { open: boolean;
         <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t("phoneApp.subtitle")}</p>
         <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {PHONE_APPS.map((app) => (
-            <li key={app.id} data-phone-app={app.id} className="flex flex-col items-center gap-3 rounded-xl bg-card p-4 text-center">
+            <li key={app.id} data-phone-app={app.id} className="flex flex-col items-center gap-3 ui-card p-4 text-center">
               <div className="text-[14px] font-medium text-ink">{t(app.nameKey)}</div>
               <div className="rounded-md bg-white p-2">
                 <QRCodeSVG value={app.url} size={132} level="M" bgColor="#ffffff" fgColor="#111111" title={t(app.actionKey)} />
@@ -91,12 +91,12 @@ export function PhoneAppDialog({ open, onClose, connect = [] }: { open: boolean;
           ref={closeRef}
           type="button"
           onClick={onClose}
-          className="mt-3 w-full rounded-xl bg-raised px-4 py-2 text-[13px] font-medium text-ink hover:brightness-110"
+          className="ui-button mt-3 w-full"
         >
           {t("common.close")}
         </button>
       </div>
-    </div>
+    </DialogScrim>
   );
 
   return typeof document === "undefined" ? overlay : createPortal(overlay, document.body);

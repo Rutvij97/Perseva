@@ -171,11 +171,11 @@ describe("Settings in Simple mode", () => {
     expect(toggle.checked).toBe(true);
     toggle.onClick!({} as never);
     expect(fixture.railHidden).toEqual([true]);
-    const looks = renderToStaticMarkup(createElement(SimpleLooksPage, { onBack: () => {} }));
+    const looks = renderToStaticMarkup(createElement(SimpleLooksPage));
     expect(looks).toContain('data-settings-block="looks"');
     expect(looks).not.toContain("data-place-picture");
     expect(looks.indexOf('aria-label="Show tool calls in chat"')).toBeGreaterThan(looks.indexOf('data-settings-block="looks"'));
-    expect(renderToStaticMarkup(createElement(SimpleLooksPage, { onBack: () => {}, toolCalls: false }))).not.toContain("Show tool calls");
+    expect(renderToStaticMarkup(createElement(SimpleLooksPage, { toolCalls: false }))).not.toContain("Show tool calls");
   });
 
   it("shows the rail's switch only where this window has a rail to hide", () => {

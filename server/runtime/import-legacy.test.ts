@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { importLegacyDelegations, importLegacyHandoffs, type LegacyThreadResolver } from "./import-legacy.ts";
-import { checkInvariants } from "./invariants.ts";
+import { checkInvariants } from "./testing/invariants.ts";
 import { openRuntimeStore } from "./store.ts";
 import { Runtime } from "./runtime.ts";
 import type { Assignment, TurnRunner } from "./types.ts";

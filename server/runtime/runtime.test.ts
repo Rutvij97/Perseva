@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../shared/redact.ts";
 
-import { checkInvariants } from "./invariants.ts";
+import { checkInvariants } from "./testing/invariants.ts";
 import { Runtime, type BeginRequest } from "./runtime.ts";
 import { openRuntimeStore, type RuntimeStore } from "./store.ts";
 import { CUT_TWICE, INTERRUPTED_OUTWARD, loopStop, nextGuard, outwardDetail } from "./tree.ts";

@@ -111,7 +111,7 @@ export function ActivityPanel({ bot }: { bot: Bot }) {
         <span className="flex items-center gap-1">
           <button
             onClick={() => void load()}
-            className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink"
+            className="ui-icon-button ui-icon-button-sm"
             title={t("activity.panel.reload")}
             aria-label={t("activity.panel.reload")}
           >
@@ -121,7 +121,7 @@ export function ActivityPanel({ bot }: { bot: Bot }) {
             onClick={() => dispatch({ type: "toggleActivity", open: false })}
             aria-label={t("activity.panel.close")}
             title={t("activity.panel.close")}
-            className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink"
+            className="ui-icon-button ui-icon-button-md"
           >
             <X size={18} />
           </button>
@@ -142,7 +142,7 @@ export function ActivityPanel({ bot }: { bot: Bot }) {
         {!rows && !error && <div className="px-4 py-6 text-[13px] text-ink-secondary">{t("activity.panel.loading")}</div>}
         {days.map((day) => (
           <section key={day.key}>
-            <h3 className="sticky top-0 bg-panel px-4 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-ink-secondary uppercase">
+            <h3 className="sticky top-0 bg-panel px-4 pt-3 pb-1 text-[12px] font-medium text-ink-secondary">
               {day.label}
             </h3>
             {day.rows.map((row) => (
@@ -166,7 +166,7 @@ function ActivityLine({ row, current, focused, onJump }: { row: ActivityRow; cur
       className={cn("flex w-full items-start gap-3 border-b border-hairline/20 px-4 py-2 text-left hover:bg-raised/60", focused && "bg-raised/60")}
       title={current ? row.tool : t("activity.panel.openOtherTask", { tool: row.tool })}
     >
-      <span className="mt-[2px] shrink-0 tabular-nums text-[11px] text-ink-secondary">{formatActivityTime(row.at)}</span>
+      <span className="mt-[2px] shrink-0 tabular-nums text-[12px] text-ink-secondary">{formatActivityTime(row.at)}</span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 text-[13px] text-ink">
           {row.app && <span className="font-medium">{activityApp(row)}</span>}
@@ -174,10 +174,10 @@ function ActivityLine({ row, current, focused, onJump }: { row: ActivityRow; cur
           <span className="truncate">{activityLabel(row)}</span>
         </span>
         {row.summary && (
-          <span className="mt-0.5 block truncate font-mono text-[11px] text-ink-secondary">{routineLineText(row.summaryCode, row.summary, row.summaryParams)}</span>
+          <span className="mt-0.5 block truncate font-mono text-[12px] text-ink-secondary">{routineLineText(row.summaryCode, row.summary, row.summaryParams)}</span>
         )}
       </span>
-      <span className={cn("mt-[2px] shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium", TONE_CLASS[chip.tone])}>
+      <span className={cn("mt-[2px] shrink-0 rounded-sm px-1.5 py-0.5 text-[12px] font-medium", TONE_CLASS[chip.tone])}>
         {chip.text}
       </span>
     </button>

@@ -13,7 +13,7 @@ export function SimpleRailFooter({ archived }: { archived?: ArchivedBots }) {
     <div data-sidebar-rail-footer="" className="relative flex flex-col items-center gap-2 px-2 pb-4 pt-2">
       <UpdateIndicator />
       <SidebarProfileMenu iconOnly rail simple={account} />
-      <SidebarPlaceStatus place={place} className="absolute bottom-3 left-full z-40 ml-2 w-56 rounded-md bg-menu px-2 py-1 text-[11px] shadow-lg" />
+      <SidebarPlaceStatus place={place} className="absolute bottom-3 left-full z-40 ml-2 w-56 rounded-md bg-menu px-2 py-1 text-[12px] shadow-menu" />
     </div>
   );
 }

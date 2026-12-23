@@ -72,7 +72,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
 
   return (
     <div className="w-full px-5 pb-2">
-      <div className="flex items-center gap-1.5 rounded-xl border border-hairline/50 bg-panel px-2 py-1.5 shadow-sm focus-within:border-focus">
+      <div className="flex items-center gap-1.5 rounded-xl border border-hairline/50 bg-panel px-2 py-1.5 focus-within:border-focus">
         <Search size={15} className="shrink-0 text-ink-secondary" />
         <input
           ref={inputRef}
@@ -107,7 +107,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           onClick={() => move(-1)}
           disabled={!hits.length}
           aria-label={t("chat.find.previous")}
-          className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-30"
+          className="ui-icon-button ui-icon-button-md"
         >
           <ChevronUp size={15} />
         </button>
@@ -116,7 +116,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           onClick={() => move(1)}
           disabled={!hits.length}
           aria-label={t("chat.find.next")}
-          className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-30"
+          className="ui-icon-button ui-icon-button-md"
         >
           <ChevronDown size={15} />
         </button>
@@ -124,7 +124,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           type="button"
           onClick={onClose}
           aria-label={t("chat.find.close")}
-          className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink"
+          className="ui-icon-button ui-icon-button-md"
         >
           <X size={15} />
         </button>

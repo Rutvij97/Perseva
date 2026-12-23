@@ -4,7 +4,7 @@ import type { TailnetShareState } from "../lib/companion-types";
 import type { CompanionState, PhoneSetupController } from "./PhoneSetupFlow";
 import { ServerPairingCard } from "./ServerPairingCard";
 
-const button = "rounded-lg border border-hairline/40 px-3 py-1.5 text-[12px] text-ink hover:bg-control disabled:opacity-40";
+const button = "ui-button ui-button-md";
 
 /** What the row says about the share right now; null while it is off. */
 export function tailnetShareLine(share: TailnetShareState | undefined): string | null {

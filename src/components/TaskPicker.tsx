@@ -14,7 +14,7 @@ import { nextRename } from "@/lib/rename";
 import { imeComposing } from "@/lib/send-key";
 import { FolderIcon, NewThreadButton } from "./BotProjects";
 import { useShowThreads } from "@/lib/thread-preferences";
-import { attentionJumpAction, attentionOwnerName, AttentionThreadRows, crossBotAttentionThreads, threadsWhenTreeHidden, type AttentionThread } from "./SidebarBotActivity";
+import { attentionOwnerName, AttentionThreadRows, threadsWhenTreeHidden, type AttentionThread } from "./SidebarBotActivity";
 import { formatUpdatedAt, orderedThreadList, threadByline, threadRecency, threadUpdatedLabel, useRelativeNow } from "./SidebarThreadRow";
 import { Select } from "./Select";
 
@@ -251,7 +251,7 @@ function ConversationTaskPicker({
       {motion.shown && (
         <div className={cn("absolute right-0 top-full z-40 mt-1 w-[300px] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}>
           <div>
-            <div className="flex items-center gap-2 rounded-md bg-ink/[0.05] px-2 py-1.5 focus-within:ring-2 focus-within:ring-focus/60">
+            <div className="ui-search">
               <Search size={14} className="shrink-0 text-ink-secondary" />
               <input
                 autoFocus
@@ -327,7 +327,7 @@ function ConversationTaskPicker({
                           commitRename(task.threadId, false);
                         }
                       }}
-                      className="min-w-0 flex-1 rounded bg-inset px-1.5 py-0.5 text-[13px] text-ink focus:outline-none"
+                      className="ui-field min-w-0 flex-1"
                     />
                   ) : (
                     <button
@@ -351,7 +351,7 @@ function ConversationTaskPicker({
                       title={t("task.renameHint")}
                     >
                       <div dir="auto" className="truncate text-[14px] leading-[18px] text-ink">{localizedTaskTitle(task.title)}</div>
-                      <div className="text-[11px] text-ink-secondary">
+                      <div className="text-[12px] text-ink-secondary">
                         {task.activity === "waiting-on-you" ? `${t("task.waiting")} · ` : task.waitingForTeammates ? `${t("task.waitingOnTeammate")} · ` : task.busy ? `${t("chat.activity.working")} · ` : task.unread ? `${t("task.unread")} · ` : ""}
                         <TaskUpdatedTime task={task} now={now} />
                         <TaskUsage usage={task.usage} />
@@ -396,7 +396,7 @@ function ConversationTaskPicker({
                     disabled={Boolean(task.busy) || busy && active}
                     aria-label={t("task.deleteAria")}
                     title={t("task.deleteTitle")}
-                    className="rounded-md p-1 text-ink-secondary opacity-0 hover:bg-menu-hover hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-20 touch:opacity-70 touch:disabled:opacity-20"
+                    className="rounded-md p-1 text-ink-secondary opacity-0 hover:bg-menu-hover hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-50 touch:opacity-70 touch:disabled:opacity-50"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -413,7 +413,7 @@ function ConversationTaskPicker({
               closeMenu();
             }}
             disabled={busy}
-            className="flex min-h-[30px] w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] text-ink hover:bg-menu-hover disabled:opacity-40"
+            className="flex min-h-[30px] w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] text-ink hover:bg-menu-hover disabled:opacity-50"
           >
             <SquarePen size={16} className="text-ink-secondary" /> {t("task.newShort")}
           </button>}
@@ -443,28 +443,6 @@ export function BotActivityPicker({ bot }: { bot: Bot }) {
       </Select>
       <span dir="auto" className="truncate text-[12px] text-ink-secondary">{bot.tasks?.find((task) => task.threadId === bot.threadId)?.title}</span>
     </div>
-  );
-}
-
-export function TaskPicker({ bot }: { bot: Bot }) {
-  const { state, dispatch } = useStore();
-  const showThreads = useShowThreads();
-  if (!showThreads) return null;
-  return (
-    <ConversationTaskPicker
-      threadId={bot.threadId}
-      tasks={orderedThreadList((bot.tasks ?? []).filter((task) => !task.routineRunId))}
-      busy={false}
-      bot={bot}
-      attention={crossBotAttentionThreads(state.bots, state.pendingQueued, bot.id, state.groups)}
-      onNew={() => dispatch({ type: "newTask", botId: bot.id })}
-      onSwitch={(threadId) => dispatch({ type: "switchTask", botId: bot.id, threadId })}
-      onRename={(threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title })}
-      onDelete={(threadId) => dispatch({ type: "deleteTask", botId: bot.id, threadId })}
-      onMove={(threadId, projectId) => dispatch({ type: "updateTask", botId: bot.id, threadId, patch: { projectId } })}
-      onPin={(threadId, pinned) => dispatch({ type: "updateTask", botId: bot.id, threadId, patch: { pinned } })}
-      onAttentionJump={(entry) => dispatch(attentionJumpAction(entry))}
-    />
   );
 }
 

@@ -55,7 +55,7 @@ export function LiveCallPill({ onOpen, currentBotId, iconOnly = false }: {
       aria-keyshortcuts={hangUpChord.aria}
       title={`${t("call.live.hangUp")} (${hangUpChord.text})`}
       onClick={() => void hangUpLiveCall()}
-      className={cn(round, "bg-danger text-white hover:brightness-110 disabled:opacity-60")}
+      className={cn(round, "bg-danger text-white hover:brightness-110 disabled:opacity-50")}
     >
       <PhoneOff className="size-3.5" />
     </button>

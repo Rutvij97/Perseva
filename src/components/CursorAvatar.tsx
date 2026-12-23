@@ -33,7 +33,6 @@ export {
 }
 export type { Ring }
 
-
 export interface CursorSilhouette {
   name: string
   fit: string
@@ -51,7 +50,6 @@ export const DEFAULT_GRADIENT: [string, string, string] = ["#9FE6B5","#3FAE6E","
 const VIEW_BOX = `-15 -15 ${VIEW_SPAN} ${VIEW_SPAN}`
 const SPHERE_C = 114.2705
 const SPHERE_R = 105
-
 
 const TAU = Math.PI * 2
 
@@ -278,7 +276,6 @@ export function updateEffects(frame: EffectFrame) {
     }
   }
 }
-
 
 export type CursorState =
   | "sleeping"
@@ -790,59 +787,8 @@ const BLINK = {
   "powering-down": null
 } satisfies Record<CursorState, [number, number] | null>
 
-export const STATE_GROUPS = {
-  "Cycle de vie": [
-    "sleeping",
-    "waking",
-    "idle",
-    "listening",
-    "thinking",
-    "searching",
-    "working"
-  ],
-  "Réactions": [
-    "excited",
-    "surprised",
-    "suspicious",
-    "angry",
-    "drowsy",
-    "happy",
-    "curious",
-    "confused",
-    "bored",
-    "proud",
-    "shy",
-    "sad",
-    "laughing",
-    "scared",
-    "playful",
-    "celebrate"
-  ],
-  "Morphes agent": [
-    "orbit",
-    "radar",
-    "progress"
-  ],
-  "Cycle produit": [
-    "spawning",
-    "humming",
-    "loading",
-    "dictating",
-    "writing",
-    "sending",
-    "receiving",
-    "uploading",
-    "notifying",
-    "alerting",
-    "dragging",
-    "bouncing",
-    "powering-down"
-  ]
-} satisfies Record<string, CursorState[]>
-
 const isCursorState = (state: string): state is CursorState => state in POOLS
 export const CURSOR_STATES = Object.keys(POOLS).filter(isCursorState)
-
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 const noTimestamp = (): number | null => null
@@ -872,7 +818,6 @@ export function mouthPath(frame: { x: number; y: number; angle: number }, spec: 
 
 export const anchorTransform = (a: { x: number; y: number; scale: number }) =>
   `translate(${a.x} ${a.y}) scale(${a.scale}) translate(${-FACE_CENTRE[0]} ${-FACE_CENTRE[1]})`
-
 
 export interface CursorAvatarProps {
   state?: CursorState
@@ -1287,7 +1232,6 @@ export const CursorAvatar = React.forwardRef<CursorAvatarHandle, CursorAvatarPro
   }
 )
 
-
 function displayed(e: { current: Ring[]; target: Ring[]; morph: number }): Ring[] {
   const m = clamp(e.morph, 0, 1)
   return e.current.map((ring, eye) =>
@@ -1312,4 +1256,3 @@ function blinkScale(e: { blinkStart: number | null }, now: number) {
   return Math.max(t < 0.42 ? 1 - t / 0.42 : (t - 0.42) / 0.58, 0.04)
 }
 
-export default CursorAvatar

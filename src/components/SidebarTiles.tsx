@@ -75,7 +75,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
       onKeyDown={onKeyDown}
       onContextMenu={(event) => openBotContextMenu(onMenu, bot.id, event)}
       className={cn(
-        "group flex h-[92px] w-[78px] shrink-0 cursor-pointer flex-col items-center rounded-[8px] px-1 pt-2 [--tile:var(--color-panel)]", SIMPLE_ROW_FOCUS,
+        "group flex h-[92px] w-[78px] shrink-0 cursor-pointer flex-col items-center rounded-lg px-1 pt-2 [--tile:var(--color-panel)]", SIMPLE_ROW_FOCUS,
         pinnedCircleDragClass({ drag, dragging, drop }),
       )}
     >
@@ -98,7 +98,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
             <Phone size={9} strokeWidth={2.5} aria-hidden="true" />
           </span>
         ) : waiting ? (
-          <span data-testid="waiting-dot" aria-hidden="true" className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-warning text-[11px] font-black leading-none text-panel", RING)}>!</span>
+          <span data-testid="waiting-dot" aria-hidden="true" className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-warning text-[11px] font-semibold leading-none text-panel", RING)}>!</span>
         ) : working ? dot("working-dot", "bg-success")
           : teammateWait ? dot("teammate-wait-dot", "bg-accent")
           : queued ? dot("queued-dot", "bg-ink-tertiary")
@@ -117,8 +117,8 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
           title={tooltip}
           onCommit={rename}
           onEditingChange={setRenaming}
-          className={cn("min-w-0 truncate text-center text-[13px] leading-4 transition-colors duration-150", selected ? "font-semibold text-ink" : "font-medium text-ink-secondary group-hover:text-ink")}
-          inputClassName="w-full rounded bg-inset px-1 text-center text-[13px] font-medium leading-4"
+          className={cn("min-w-0 truncate text-center text-[13px] leading-4 transition-colors", selected ? "font-semibold text-ink" : "font-medium text-ink-secondary group-hover:text-ink")}
+          inputClassName="w-full rounded-sm bg-inset px-1 text-center text-[13px] font-medium leading-4"
         />
       </span>
     </div>

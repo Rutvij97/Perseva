@@ -35,7 +35,7 @@ export function useSavedSwitch(on: boolean, save: (next: boolean) => Promise<unk
 function SwitchCard({ name, title, hint, on, disabled, save }: { name: string; title: string; hint: string; on: boolean; disabled?: boolean; save: (next: boolean) => Promise<unknown> }) {
   const { shown, saving, failed, toggle } = useSavedSwitch(on, save);
   return (
-    <div data-switch-card={name} className="rounded-xl bg-card p-4">
+    <div data-switch-card={name} className="ui-card p-4">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-medium text-ink">{title}</div>

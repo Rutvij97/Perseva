@@ -13,7 +13,7 @@ import { BotConversations } from "./Conversations";
 import type { SimplePageId } from "./page-registry";
 import { openBotSettings, usePanelLink } from "./panel-link";
 import { TryAsking } from "./TryAsking";
-import { CardLabel, RowIcon, rowCls, RowText, usePanelSurface } from "./rows";
+import { CardLabel, RowIcon, rowCls, RowText } from "./rows";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -31,7 +31,7 @@ export function ItemRow({ item }: { item: SidebarMenuItem }) {
       title={item.title}
       aria-pressed={item.active || undefined}
       onClick={item.onSelect}
-      className={cn(rowCls, "w-full rounded-[8px] text-left enabled:hover:bg-ink/[0.04] disabled:cursor-default disabled:opacity-45")}
+      className={cn(rowCls, "w-full rounded-lg text-left enabled:hover:bg-ink/[0.04] disabled:cursor-default disabled:opacity-50")}
     >
       <span className="flex size-4 shrink-0 items-center justify-center text-ink-secondary [&_svg]:size-4" aria-hidden="true">
         {item.icon}
@@ -45,10 +45,9 @@ export function ItemRow({ item }: { item: SidebarMenuItem }) {
 
 /** One of the six things a bot is made of, as a tile: its name, a line on what is behind it, and one press to open it. */
 function Tile({ id, icon: Icon, title, caption, onOpen }: { id: string; icon: LucideIcon; title: string; caption: string; onOpen: () => void }) {
-  const surface = usePanelSurface();
   return (
     <button type="button" data-panel-tile={id} onClick={onOpen}
-      className={cn(surface, "flex min-h-[76px] flex-col items-start gap-1 px-3 py-2.5 text-left outline-none transition-colors hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-accent/60")}>
+      className={cn("ui-card flex min-h-[76px] flex-col items-start gap-1 px-3 py-2.5 text-left outline-none transition-colors hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-accent/60")}>
       <span className="flex items-center gap-2 text-[14px] font-medium leading-5 text-ink"><Icon size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ink-secondary" />{title}</span>
       <span className="text-[12px] leading-4 text-ink-secondary">{caption}</span>
     </button>

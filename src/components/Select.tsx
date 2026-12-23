@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const VARIANTS = {
-  field: "rounded-lg border border-hairline/40 bg-inset text-ink",
+  field: "rounded-lg border border-field-edge bg-field text-ink",
   pill: "h-8 rounded-full border border-hairline/40 bg-raised/60 font-medium text-ink hover:bg-raised",
   ghost: "h-7 rounded-lg border-[0.5px] [border-color:var(--settings-edge,color-mix(in_srgb,var(--color-ink)_8%,transparent))] bg-transparent text-ink hover:bg-ink/[0.06] [field-sizing:content]",
   quiet: "rounded-md bg-ink/[0.05] text-ink outline-none hover:bg-ink/[0.08] focus-visible:ring-[1.5px] focus-visible:ring-focus",
@@ -14,8 +14,8 @@ const GHOST = { select: "pl-2.5 pr-[18px] text-[13px]", chevron: "right-1" };
 // The 14px chevron draws its stroke ~3.5px inside its box, so the box sits that much nearer the edge than the text's padding.
 const SIZES = {
   lg: { select: "py-2.5 pl-3 pr-9 text-[15px]", chevron: "right-2" },
-  md: { select: "py-2 pl-3 pr-9 text-[13px]", chevron: "right-2" },
-  sm: { select: "py-1.5 pl-2.5 pr-8 text-[13px]", chevron: "right-1.5" },
+  md: { select: "py-[5px] pl-3 pr-9 text-[13px] leading-5 touch:min-h-11", chevron: "right-2" },
+  sm: { select: "py-[5px] pl-2.5 pr-8 text-[13px] leading-5 touch:min-h-11", chevron: "right-1.5" },
 } as const;
 
 export function Select({

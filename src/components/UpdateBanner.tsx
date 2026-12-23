@@ -4,9 +4,10 @@ import { updaterMessage, useUpdaterState } from "@/lib/updater";
 import { productName } from "../lib/brand";
 import { t } from "@/lib/i18n";
 import { NoticeToast } from "./NoticeCard";
+import { InNoticeStack } from "@/components/NoticeStack";
 
 const primaryAction =
-  "flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent py-1.5 text-[13px] font-medium text-white transition-colors disabled:cursor-default disabled:bg-control disabled:text-ink-secondary";
+  "ui-button ui-button-primary flex-1";
 
 // electron-updater surfaces failures as a whole HTTP dump (status line, every header, stack trace).
 function friendlyError(message?: string): string {
@@ -89,7 +90,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
             : friendlyError(updaterMessage(s));
 
   return (
-    <div className="animate-panel-in fixed bottom-4 left-[calc(var(--rail-beside,0px)_+_1rem)] z-50 w-[300px] rounded-xl border border-hairline/40 bg-panel p-3.5 shadow-2xl shadow-black/50">
+    <InNoticeStack><div className="ui-notice">
       <div className="flex items-start gap-2.5">
         <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
           <Sparkles size={14} />
@@ -103,7 +104,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
         {!installing && (
           <button
             onClick={() => setDismissed(key)}
-            className="shrink-0 rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
+            className="ui-icon-button ui-icon-button-sm shrink-0"
             title={t("update.banner.dismiss")}
           >
             <X size={14} />
@@ -121,7 +122,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
         <div className="mt-2.5 flex gap-2">
           <button
             disabled
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-control py-1.5 text-[13px] font-medium text-ink-secondary"
+            className="ui-button flex-1"
           >
             <Loader2 size={13} className="animate-spin" /> {t(handoff ? "settings.updates.opening" : "settings.updates.restartingShort")}
           </button>
@@ -161,7 +162,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
                 void updater.check();
               }}
               disabled={pending !== null}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-control py-1.5 text-[13px] text-ink hover:bg-raised-hover disabled:text-ink-secondary disabled:hover:bg-control"
+              className="ui-button flex-1"
             >
               {pending === "check" ? (
                 <>
@@ -175,12 +176,12 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
           <button
             onClick={() => setDismissed(key)}
             disabled={pending !== null}
-            className="rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50 disabled:hover:bg-transparent"
+            className="ui-button ui-button-quiet"
           >
             {t(s.status === "handed-off" || s.retryable === false ? "update.banner.dismiss" : "update.card.later")}
           </button>
         </div>
       )}
-    </div>
+    </div></InNoticeStack>
   );
 }

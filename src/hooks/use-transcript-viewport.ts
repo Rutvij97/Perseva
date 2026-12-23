@@ -109,7 +109,8 @@ export function useTranscriptViewport<T extends { id: string; role?: string }>({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || !followRef.current) return;
-    el.scrollTo({ top: el.scrollHeight });
+    if (transcriptShown) el.scrollTo({ top: el.scrollHeight });
+    else el.scrollTo({ top: 0 });
     previousScrollTop.current = el.scrollTop;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pinOn is the caller's dependency list
   }, [transcriptKey, messages.length, ...pinOn]);

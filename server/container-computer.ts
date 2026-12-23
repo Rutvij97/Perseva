@@ -1008,12 +1008,8 @@ const screenshotStatusCache = new Map<
 
 const containerMcpPath = SPAWNED_PROXIES.containerMcp;
 
-export interface ContainerExecResult {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-  timedOut: boolean;
-}
+import { memoryKillWatch, type ContainerExecResult } from "./memory-kill-watch.ts";
+export type { ContainerExecResult };
 
 type ContainerExecRunner = (
   command: string,
@@ -1063,7 +1059,7 @@ export async function containerExec(
   }
   const runtime = options.runtime ?? (await containerRuntimeStatus()).runtime;
   if (!runtime) throw Object.assign(new Error("No container runtime is available for the Local VM"), { status: 409 });
-  const seconds = Math.min(Math.max(Math.floor(options.timeoutSeconds ?? EXEC_DEFAULT_SECONDS), 1), EXEC_MAX_SECONDS), now = options.now ?? Date.now, startedAt = now();
+  const seconds = Math.min(Math.max(Math.floor(options.timeoutSeconds ?? EXEC_DEFAULT_SECONDS), 1), EXEC_MAX_SECONDS), now = options.now ?? Date.now, startedAt = now(), watch = memoryKillWatch(command);
   const result = await (options.exec ?? defaultExecRunner)(
     runtime,
     [
@@ -1074,12 +1070,13 @@ export async function containerExec(
       "-e", `DISPLAY=${options.screen === false ? "" : DISPLAY}`, // the image sets DISPLAY, so a command with no screen needs it emptied
       target.containerName,
       "timeout", "-k", "5", String(seconds),
-      "sh", "-lc", command,
+      ...watch.args,
     ],
     { timeout: (seconds + 20) * 1000 },
   );
   // `timeout -k` (GNU coreutils) exits 137 when it had to kill the command, and so does a command the kernel killed for memory.
-  return { exitCode: result.code, stdout: clipExecOutput(result.stdout), stderr: clipExecOutput(result.stderr), timedOut: result.code === 124 || (result.code === 137 && now() - startedAt >= seconds * 1000) };
+  const seen = watch.read(result.stderr);
+  return { exitCode: result.code, stdout: clipExecOutput(result.stdout), stderr: clipExecOutput(seen.stderr), memoryKilled: seen.memoryKilled, timedOut: result.code === 124 || (result.code === 137 && now() - startedAt >= seconds * 1000) };
 }
 
 type ContainerMcpLaunch = {

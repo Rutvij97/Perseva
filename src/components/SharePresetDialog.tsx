@@ -7,6 +7,7 @@ import { describePart, describeSkip, preparePictures, saveShareFile, type ShareS
 import { api } from "@/state/store";
 import type { NewBotDefaults } from "../../shared/new-bot-defaults";
 import type { PackageDocument, PackageSummary } from "../../shared/package-format";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export interface PresetShareResponse {
   document: PackageDocument;
@@ -166,13 +167,13 @@ export function SharePresetDialog({ onClose }: { onClose: () => void }) {
   }, []);
 
   const localSkips = includePicture ? picture?.skipped ?? [] : [];
-  const field = "mt-1 w-full rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[14px] text-ink disabled:opacity-60";
+  const field = "mt-1 w-full rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[14px] text-ink disabled:opacity-50";
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4" onMouseDown={(event) => {
+    <DialogScrim className="z-60" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !saving) onClose();
     }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="share-preset-title" tabIndex={-1}
-        className="flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel text-ink shadow-2xl outline-none"
+        className="ui-modal flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden text-ink outline-none"
         onKeyDown={(event) => {
           if (event.key === "Escape" && !saving) { event.stopPropagation(); onClose(); }
           if (event.key === "Tab") {
@@ -188,7 +189,7 @@ export function SharePresetDialog({ onClose }: { onClose: () => void }) {
             <h2 id="share-preset-title" className="text-[17px] font-semibold">{t("presetShare.title")}</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t("presetShare.intro")}</p>
           </div>
-          <button aria-label={t("presetShare.close")} disabled={saving} onClick={onClose} className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised"><X size={18} /></button>
+          <button aria-label={t("presetShare.close")} disabled={saving} onClick={onClose} className="ui-icon-button ui-icon-button-md"><X size={18} /></button>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4 pt-2">
@@ -234,12 +235,12 @@ export function SharePresetDialog({ onClose }: { onClose: () => void }) {
         {error && <p role="alert" className="mx-6 mb-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</p>}
         <footer className="flex justify-end gap-2 border-t border-hairline/35 px-6 py-3">
           {saved ? (
-            <button onClick={onClose} className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white">{t("teamShare.done")}</button>
+            <button onClick={onClose} className="ui-button ui-button-primary">{t("teamShare.done")}</button>
           ) : (
             <>
-              <button disabled={saving} onClick={onClose} className="rounded-lg px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised">{t("common.cancel")}</button>
+              <button disabled={saving} onClick={onClose} className="ui-button ui-button-quiet">{t("common.cancel")}</button>
               <button disabled={saving || !preview} onClick={() => void save()}
-                className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white disabled:opacity-40">
+                className="ui-button ui-button-primary">
                 {saving && <Loader2 size={14} className="animate-spin" />}
                 {saving ? t("teamShare.saving") : t("teamShare.save")}
               </button>
@@ -247,7 +248,7 @@ export function SharePresetDialog({ onClose }: { onClose: () => void }) {
           )}
         </footer>
       </div>
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }

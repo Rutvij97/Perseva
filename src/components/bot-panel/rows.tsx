@@ -2,25 +2,19 @@ import type { ReactNode, Ref } from "react";
 import { Check, ChevronLeft, ChevronRight, Trash2, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { useAdvancedMode } from "@/lib/interface-mode";
 import { PERSEVA_COLORS, type PersevaColor } from "@/lib/mascot";
 import { ELEVATED_CONTROL, ELEVATED_HOVER } from "../elevated";
 import { Switch } from "../SettingsPrimitives";
 
 export const rowCls = "flex min-h-[46px] items-center gap-2.5 px-3.5 py-[11px]";
-export const roundButtonCls = `flex size-[34px] shrink-0 items-center justify-center rounded-full text-ink ${ELEVATED_CONTROL} ${ELEVATED_HOVER} [:root[data-skin=daylight]_&]:shadow-[0_1px_3px_rgb(28_28_28/0.12)]`;
+export const roundButtonCls = `ui-icon-button text-ink ${ELEVATED_CONTROL} ${ELEVATED_HOVER}`;
 const titleCls = "text-[14px] font-medium text-ink";
 const hintCls = "mt-px text-[13px] leading-[1.35] text-ink-secondary";
 export const buttonCls =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-control px-3.5 text-[13px] font-medium text-ink hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50";
+  "ui-button shrink-0";
 /** The panel's action rows, New conversation and Add a routine: flat like every other row, so the only fill in the
  * tab is the conversation you are in. */
-export const panelActionCls = "flex h-9 min-w-0 items-center gap-2.5 rounded-[8px] [&>svg]:size-4 px-3.5 text-[14px] font-medium text-ink transition-colors hover:bg-ink/[0.04]";
-/** The one surface every card in a bot's panel sits on, its tiles and its API card included: `usePanelSurface` gives
- * the one for the mode the person is in, so no two cards side by side differ. */
-export const PANEL_SURFACE = "rounded-[12px] bg-composer ring-1 ring-inset ring-ink/[0.06] max-md:rounded-[16px] max-md:border max-md:border-hairline max-md:bg-card max-md:ring-0";
-const PANEL_SURFACE_ADVANCED = "rounded-[12px] border border-ink/[0.04] bg-ink/[0.03] max-md:rounded-[16px] max-md:border-hairline max-md:bg-card";
-export function usePanelSurface(): string { return useAdvancedMode() ? PANEL_SURFACE_ADVANCED : PANEL_SURFACE; }
+export const panelActionCls = "flex h-9 min-w-0 items-center gap-2.5 rounded-lg [&>svg]:size-4 px-3.5 text-[14px] font-medium text-ink transition-colors hover:bg-ink/[0.04]";
 export function CardLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mx-3.5 mb-2 mt-5 flex min-h-5 items-center justify-between gap-3 text-[13px] font-semibold text-ink-secondary">
@@ -31,11 +25,10 @@ export function CardLabel({ children, action }: { children: ReactNode; action?: 
 }
 
 export function Card({ label, action, anchor, children }: { label?: ReactNode; action?: ReactNode; anchor?: string; children: ReactNode }) {
-  const surface = usePanelSurface();
   return (
     <section data-panel-card={anchor}>
       {label ? <CardLabel action={action}>{label}</CardLabel> : <div className="h-3.5" />}
-      <div data-panel-card-surface="" className={cn("divide-y divide-ink/[0.05] overflow-hidden", surface)}>
+      <div data-panel-card-surface="" className={"ui-card divide-y divide-ink/[0.05] overflow-hidden"}>
         {children}
       </div>
     </section>
@@ -115,10 +108,10 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, danger
       disabled={disabled}
       title={tooltip}
       onClick={onClick}
-      className={cn(rowCls, "w-full text-left enabled:hover:bg-ink/[0.03] disabled:cursor-default disabled:opacity-45")}
+      className={cn(rowCls, "w-full text-left enabled:hover:bg-ink/[0.03] disabled:cursor-default disabled:opacity-50")}
     >
       {icon && <RowIcon icon={icon} />}
-      <div className={cn("min-w-0", hint ? "flex-1" : "max-w-[62%] flex-[1_0_auto]")}>
+      <div className={cn("min-w-0", hint || !value ? "flex-1" : "max-w-[62%] flex-[1_0_auto]")}>
         <div className={cn(titleCls, danger && "text-danger")}>{title}</div>
         {hint && <div className={hintCls}>{hint}</div>}
       </div>
@@ -130,22 +123,6 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, danger
       )}
       {drill && <ChevronRight size={15} className="shrink-0 text-ink-tertiary" aria-hidden="true" />}
     </button>
-  );
-}
-
-export function ItemRow({ title, hint, icon, children, ...rest }: {
-  title: ReactNode;
-  hint?: ReactNode;
-  icon?: LucideIcon;
-  children?: ReactNode;
-  "data-panel-row"?: string;
-}) {
-  return (
-    <div {...rest} className={rowCls}>
-      {icon && <RowIcon icon={icon} />}
-      <RowText title={title} hint={hint} />
-      {children}
-    </div>
   );
 }
 
@@ -225,7 +202,7 @@ export function TrashButton({ label, onClick, disabled, ...rest }: {
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-tertiary hover:bg-ink/[0.05] hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+      className="ui-icon-button ui-icon-button-md shrink-0"
     >
       <Trash2 size={14} aria-hidden="true" />
     </button>
@@ -281,7 +258,7 @@ export function TextRow({ value, placeholder, label, action, disabled, onChange,
         aria-label={label}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-2.5 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent-border disabled:opacity-50"
+        className="ui-field min-w-0 flex-1"
       />
       <button type="submit" disabled={disabled || !value.trim()} className={buttonCls}>{action}</button>
     </form>
@@ -295,12 +272,12 @@ export function PageHeader({ back, title, intro, onBack }: { back: string; title
         type="button"
         data-panel-back
         onClick={onBack}
-        className="mt-0.5 inline-flex items-center gap-0.5 rounded-[8px] py-1 pl-0.5 pr-2 text-[13px] text-ink-secondary hover:bg-ink/[0.04] hover:text-ink"
+        className="touch-area mt-0.5 inline-flex items-center gap-0.5 rounded-lg py-1 pl-0.5 pr-2 text-[13px] text-ink-secondary hover:bg-ink/[0.04] hover:text-ink"
       >
         <ChevronLeft size={15} aria-hidden="true" />
         <span>{back}</span>
       </button>
-      <h3 className="mx-1 mt-1.5 text-[18px] font-semibold text-ink">{title}</h3>
+      <h3 className="mx-1 mt-1.5 text-[17px] font-semibold text-ink">{title}</h3>
       {intro && <p className="mx-1 mt-1.5 text-[13px] leading-normal text-ink-secondary">{intro}</p>}
     </div>
   );

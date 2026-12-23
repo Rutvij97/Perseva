@@ -46,9 +46,9 @@ function renderPanel(
 }
 
 describe("pinned attention panel", () => {
-  it("renders the popover's rows under the Active Threads name", () => {
+  it("renders the popover's rows under the Active threads name", () => {
     const { markup } = renderPanel();
-    expect(markup).toContain("Active Threads");
+    expect(markup).toContain("Active threads");
     expect(markup).toContain("Review permission");
     expect(markup).toContain("Atlas");
     expect(markup).toContain('data-testid="sidebar-attention-panel"');
@@ -71,7 +71,7 @@ describe("pinned attention panel", () => {
 
   it("collapses to the header row plus the empty label when nothing is active", () => {
     const { markup } = renderPanel([]);
-    expect(markup).toContain("Active Threads");
+    expect(markup).toContain("Active threads");
     expect(markup).toContain("No active threads");
     expect(markup).not.toContain("Review permission");
   });
@@ -84,7 +84,7 @@ describe("pinned attention panel", () => {
 
   it("hides the rows but keeps the header when collapsed", () => {
     const { markup } = renderPanel([entry], { collapsed: true });
-    expect(markup).toContain("Active Threads");
+    expect(markup).toContain("Active threads");
     expect(markup).not.toContain("Review permission");
     const label = t("sidebar.section.expand", { name: t("attention.title") });
     expect(markup).toContain('aria-label="' + label + '"');

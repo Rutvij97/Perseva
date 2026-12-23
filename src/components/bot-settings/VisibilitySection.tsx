@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 
 import { api, useStore, type Bot } from "@/state/store";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import type { BotVisibility } from "../../../shared/wire";
@@ -111,7 +110,7 @@ export function VisibilitySection({ bot }: { bot: Bot }) {
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-hairline/40 bg-card p-4" data-bot-visibility>
+    <div className="flex flex-col gap-3 ui-card p-4" data-bot-visibility>
       <p className="text-[13px] leading-relaxed text-ink-secondary">{t("botSettings.visibility.subtitle")}</p>
       <div role="radiogroup" aria-label={t("botSettings.visibility.title")} className="flex flex-col gap-1.5">
         {OPTIONS.map((option) => (
@@ -137,7 +136,7 @@ export function VisibilitySection({ bot }: { bot: Bot }) {
             placeholder={t("botSettings.visibility.peoplePlaceholder")}
             rows={4}
             disabled={busy}
-            className="rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
+            className="ui-field font-mono w-auto"
           />
         </label>
       )}
@@ -152,7 +151,7 @@ export function VisibilitySection({ bot }: { bot: Bot }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void resetRoom(room.id)}
-                className="rounded-md bg-control px-2 py-1 text-[12px] text-ink hover:bg-control/70 disabled:opacity-50"
+                className="ui-button ui-button-md"
               >
                 {t("botSettings.visibility.resetRoom", { room: JSON.stringify(room.name) })}
               </button>
@@ -165,7 +164,7 @@ export function VisibilitySection({ bot }: { bot: Bot }) {
           type="button"
           onClick={() => void save()}
           disabled={busy || !dirty}
-          className={cn("flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:brightness-110 disabled:opacity-50")}
+          className={"ui-button ui-button-primary"}
         >
           {busy && <Loader2 size={13} className="animate-spin" />}
           {busy ? t("botSettings.visibility.saving") : t("botSettings.visibility.save")}

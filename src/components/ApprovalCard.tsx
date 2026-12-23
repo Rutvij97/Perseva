@@ -295,7 +295,7 @@ function AppliedChangeLine({
             type="button"
             onClick={undo}
             disabled={undoing}
-            className={cn(TEXT_ACTION, "text-accent disabled:opacity-60")}
+            className={cn(TEXT_ACTION, "text-accent disabled:opacity-50")}
           >
             {cancels ? t(undoing ? "approval.applied.cancelling" : "common.cancel") : t(undoing ? "approval.applied.undoing" : "approval.applied.undo")}
           </button>
@@ -305,7 +305,7 @@ function AppliedChangeLine({
             type="button"
             onClick={share}
             disabled={sharing}
-            className="rounded-md px-1.5 py-0.5 font-medium text-accent hover:bg-inset disabled:opacity-60"
+            className="ui-button ui-button-quiet ui-button-sm text-accent"
           >
             {sharing ? t("approval.applied.sharingSkill") : t("approval.applied.shareSkill")}
           </button>
@@ -525,7 +525,7 @@ export function ApprovalCard({
     <div
       data-tour={settled || expired ? undefined : "approval"}
       className={cn(
-        "w-full max-w-[840px] rounded-2xl border bg-card p-4",
+        "w-full max-w-[840px] ui-card p-4",
         settled || expired ? "border-hairline/30 opacity-70" : "border-accent/40",
       )}
     >
@@ -539,7 +539,7 @@ export function ApprovalCard({
             </>
           )}
         </div>
-        {displayTool && !titled && !outbound && <span className="shrink-0 font-mono text-[11px] text-ink-secondary">{displayTool}</span>}
+        {displayTool && !titled && !outbound && <span className="shrink-0 font-mono text-[12px] text-ink-secondary">{displayTool}</span>}
       </div>
       {outbound?.summary && <div className="mt-0.5 text-[13px] text-ink-secondary">{outbound.summary}</div>}
 

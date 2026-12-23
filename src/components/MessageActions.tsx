@@ -5,11 +5,13 @@ import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
+import { useMenuMotion } from "./MenuMotion";
+import { OnPhoneBody } from "./OnPhoneBody";
 
 export const ACTION_ICON = { size: 17, strokeWidth: 1.5 } as const;
 
 export const messageActionClass =
-  "inline-flex size-7 items-center justify-center rounded-full text-ink-tertiary touch:size-9 transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
+  "ui-icon-button ui-icon-button-md touch:size-9 text-ink-tertiary hover:text-ink";
 
 export type MessageMenuItem = {
   key: string;
@@ -58,6 +60,7 @@ export function MessageActions({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
+  const motion = useMenuMotion(menuOpen);
   // use() may run conditionally: a closed menu has no reason to follow the turn.
   const busy = menuOpen && items.some((item) => item.idleOnly) ? use(ChatBusyContext) : false;
   const menu = busy ? items.filter((item) => !item.idleOnly) : items;
@@ -74,7 +77,7 @@ export function MessageActions({
     rowRef.current = row;
     if (!row) return;
     let press: { x: number; y: number; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
-    const enter = (event: PointerEvent) => { if (event.pointerType !== "touch") setHovered(true); };
+    const enter = (event: PointerEvent) => { if (event.pointerType !== "touch" && !window.matchMedia?.("(hover: none)").matches) setHovered(true); };
     const leave = (event: PointerEvent) => { if (event.pointerType !== "touch") setHovered(false); };
     const focusIn = (event: FocusEvent) => setKeyboardFocus(focusVisible(event.target));
     const focusOut = (event: FocusEvent) => {
@@ -136,7 +139,7 @@ export function MessageActions({
 
   useLayoutEffect(() => {
     if (!menuOpen) return;
-    const menuBox = menuRef.current?.getBoundingClientRect();
+    const menuBox = menuRef.current && { width: menuRef.current.offsetWidth, height: menuRef.current.offsetHeight };
     const more = moreRef.current?.getBoundingClientRect();
     if (menuBox && more) setMenuAbove(more.bottom + 4 + menuBox.height > window.innerHeight - 8 && more.top - 4 - menuBox.height > 8);
     const rowBox = rootRef.current?.getBoundingClientRect();
@@ -167,7 +170,7 @@ export function MessageActions({
     <div
       ref={rootRef}
       className={cn(
-        "relative flex items-center gap-0.5 self-end pb-0.5 transition-opacity duration-150",
+        "relative flex items-center gap-0.5 self-end pb-0.5 transition-opacity",
         mirrored && "flex-row-reverse",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
         className,
@@ -197,15 +200,16 @@ export function MessageActions({
           <Ellipsis {...ACTION_ICON} aria-hidden="true" />
         </button>
       )}
-      {menuOpen && (
-        <div
+      {motion.shown && (
+        <OnPhoneBody><div
           ref={menuRef}
           id={menuId}
           role="menu"
           aria-label={t("chat.messageActions")}
+          {...motion.exitProps}
           onKeyDown={moveFocus}
           className={cn(
-            "absolute z-40 min-w-52 max-w-[calc(100vw-2rem)] overflow-hidden", MENU_SHEET,
+            "absolute z-40 min-w-52 max-w-[calc(100vw-2rem)] overflow-hidden", MENU_SHEET, motion.className,
             menuAbove ? "bottom-full mb-1" : "top-full mt-1",
             mirrored !== menuFlipped ? "end-0" : "start-0",
           )}
@@ -222,13 +226,13 @@ export function MessageActions({
                 setMenuOpen(false);
                 moreRef.current?.focus();
               }}
-              className={cn(MENU_ITEM, "text-start text-ink hover:bg-menu-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60")}
+              className={cn(MENU_ITEM, "text-start text-ink hover:bg-menu-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50")}
             >
               <span className="flex size-4 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-4" aria-hidden="true">{item.icon}</span>
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
             </button>
           ))}
-        </div>
+        </div></OnPhoneBody>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { awayNotice, deviceWord, lentComputersLine, LentComputers } from "./lent-computers.ts";
+import { awayNotice, deviceWord, LentComputers } from "./lent-computers.ts";
 import { SharedComputers, sharedComputerRegistration } from "./shared-computers.ts";
 
 const dirs: string[] = [];
@@ -38,17 +38,6 @@ describe("what a server remembers about computers lent to it", () => {
     reread.stopped("cloud-home", again);
     expect(new LentComputers(path).list("cloud-home")[0]!.stoppedAt).toBe(now);
     expect(readFileSync(path, "utf8")).not.toMatch(/Plans|secret/u);
-  });
-
-  it("lists every computer's status for this turn's prompt, by name, and only when it knows them", () => {
-    const at = Date.UTC(2026, 9, 7, 14, 2);
-    expect(lentComputersLine([])).toBe("");
-    expect(lentComputersLine([{ name: "ASH-PC", platform: "win32" }])).toBe("");
-    expect(lentComputersLine([
-      { name: "ASH-MBP", platform: "darwin", online: true, lent: true, lastSeenAt: at },
-      { name: "evil\u202eNAME\nnext", platform: "win32", online: false, lent: true, lastSeenAt: at },
-      { name: "OLD-BOX", platform: null, online: false, lent: false, lastSeenAt: at },
-    ])).toBe(" Their computers right now: ASH-MBP (Mac): online; evil NAME next (PC): offline since 2026-10-07 14:02 UTC; OLD-BOX (computer): no longer lent.");
   });
 
   it("says PC on Windows, Mac only on a Mac, and computer otherwise", () => {

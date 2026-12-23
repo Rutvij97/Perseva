@@ -18,7 +18,7 @@ export function PointedChips({ threadId }: { threadId: string }) {
             <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
             <span className="shrink-0 text-[12px] text-ink-tertiary">{`<${chip.tag}>`}</span>
             <button type="button" onClick={() => removePointedChip(threadId, chip.id)} aria-label={t("chat.preview.removePoint", { label })}
-              className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink">
+              className="ui-icon-button ui-icon-button-sm shrink-0">
               <X size={12} />
             </button>
           </span>

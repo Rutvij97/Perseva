@@ -53,7 +53,7 @@ export function PhonePairingQr({ c, signedIn }: { c: PhoneSetupController; signe
   };
   return (
     <div className="flex w-full max-w-[440px] flex-col items-center text-center">
-      <div className="rounded-2xl bg-white p-3.5 transition-opacity duration-150" aria-label={t("phone.code.qrAria")}>
+      <div className="rounded-2xl bg-white p-3.5 transition-opacity" aria-label={t("phone.code.qrAria")}>
         <QRCodeSVG key={state.pairing?.token} value={c.pairingLink} size={320} level="L" marginSize={1} bgColor="#ffffff" fgColor="#111111" />
       </div>
       <p className="mt-4 text-[13px] text-ink-secondary">{t("phone.code.e2e.scan", { app: productName() })}</p>
@@ -81,7 +81,7 @@ export function PhonePairingQr({ c, signedIn }: { c: PhoneSetupController; signe
           {t("phone.code.e2e.getApp")}
         </button>}
         {storeOpen && (
-          <div className="absolute bottom-8 right-0 z-10 rounded-xl border border-hairline/40 bg-card p-4 shadow-lg">
+          <div className="absolute bottom-8 right-0 z-10 rounded-xl border border-hairline/40 bg-menu p-4 shadow-menu">
             <div className="flex gap-4">
               {STORES.map(([label, url]) => (
                 <div key={label} className="flex flex-col items-center gap-2">

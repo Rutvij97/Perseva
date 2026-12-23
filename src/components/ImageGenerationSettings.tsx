@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
@@ -28,8 +28,8 @@ const KEY_URL: Partial<Record<ImageProvider, string>> = {
   openai: "https://platform.openai.com/api-keys", gemini: "https://aistudio.google.com/apikey",
   xai: "https://console.x.ai", openrouter: "https://openrouter.ai/keys",
 };
-const INPUT_CLASS = "w-full min-w-0 rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none disabled:opacity-50";
-const BUTTON_CLASS = "flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50";
+const INPUT_CLASS = "ui-field min-w-0";
+const BUTTON_CLASS = "ui-button shrink-0";
 
 type Slot = "primary" | "fallback";
 type ModelChoice = { id: string; name: string; group: "recommended" | "more" };
@@ -329,7 +329,7 @@ function ProviderKeyCard({ provider, status }: { provider: ImageProvider; status
             className={INPUT_CLASS}
           />
           <button type="button" onClick={() => void saveUrl()} disabled={saving || url === null} className={BUTTON_CLASS}>
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}{t("common.save")}
+            {saving && <Loader2 size={13} className="animate-spin" />}{t("common.save")}
           </button>
         </div>
       )}
@@ -347,14 +347,14 @@ function ProviderKeyCard({ provider, status }: { provider: ImageProvider; status
           className={INPUT_CLASS}
         />
         <button type="button" onClick={() => void saveKey(value.trim())} disabled={saving || !value.trim()} className={BUTTON_CLASS}>
-          {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}{t("common.save")}
+          {saving && <Loader2 size={13} className="animate-spin" />}{t("common.save")}
         </button>
         {configured && (
           <button
             type="button"
             onClick={() => void test()}
             disabled={testing || saving}
-            className="flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-hairline/40 px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised/50 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-button shrink-0"
           >
             {testing ? t("keys.testing") : t("keys.test")}
           </button>

@@ -13,6 +13,8 @@ import { registerDesktopPrefs } from "../../electron/desktop-prefs.mjs";
 const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], state: {} as any, updater: null as any, dispatch: null as any, brand: "default",
   viewerEmail: undefined as string | null | undefined }));
 vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
+vi.mock("./NoticeStack", () => ({ InNoticeStack: ({ children }: { children: ReactNode }) => children }));
+vi.mock("./DialogScrim", () => ({ DialogScrim: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./Layer", () => ({ Layer: ({ children }: { children: ReactNode }) => children, useIsTopLayer: () => () => true }));
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(),
   useId: () => "test-id",

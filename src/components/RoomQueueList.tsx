@@ -27,7 +27,7 @@ export function roomMemberQueueTitle(group: Group, members: Bot[], bot: Bot): st
 export function RoutedByLine({ routedBy }: { routedBy: NonNullable<Message["routedBy"]> }) {
   const percent = Math.round(Math.min(1, Math.max(0, routedBy.probability)) * 100);
   return (
-    <div data-testid="routed-by" className="mt-1 px-1 text-[11px] text-ink-secondary">
+    <div data-testid="routed-by" className="mt-1 px-1 text-[12px] text-ink-secondary">
       {t(routedBy.provider === "openrouter" ? "room.routedBy.openrouter" : routedBy.provider === "workersai" ? "room.routedBy.workersai" : "room.routedBy", { percent: String(percent) })}
     </div>
   );

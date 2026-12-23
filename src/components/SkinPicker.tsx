@@ -104,7 +104,7 @@ export function SkinPicker() {
               <div className="flex items-start gap-1.5 px-0.5 pb-0.5">
                 <div className="min-w-0 flex-1">
                   <div className="text-[13px] font-medium text-ink">{skin.name}</div>
-                  <div className="mt-0.5 text-[11px] leading-snug text-ink-secondary">
+                  <div className="mt-0.5 text-[12px] leading-snug text-ink-secondary">
                     {tFromServer(`skins.tagline.${skin.id}`, skin.tagline)}
                   </div>
                 </div>

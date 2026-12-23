@@ -86,7 +86,8 @@ describe("room header", () => {
     const row = /data-roomhead-row="[^"]*" class="([^"]*)"/.exec(markup)!;
     expect(row[1].split(" ")).toContain("@max-3xl/roomhead:flex-wrap");
     const identity = /data-roomhead-identity="[^"]*" class="([^"]*)"/.exec(markup)!;
-    expect(identity[1].split(" ")).toEqual(expect.arrayContaining(["min-w-0", "@max-3xl/roomhead:basis-full"]));
+    expect(identity[1].split(" ")).toEqual(expect.arrayContaining(["min-w-0"]));
+    expect(identity[1]).not.toContain("basis-full");
     const controls = /data-roomhead-controls="[^"]*" class="([^"]*)"/.exec(markup)!;
     expect(controls[1].split(" ")).toEqual(expect.arrayContaining(["@max-3xl/roomhead:ml-auto", "@max-3xl/roomhead:flex-wrap"]));
     expect(markup).toContain("Launch planning");

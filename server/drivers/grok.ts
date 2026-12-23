@@ -1,6 +1,7 @@
 // xAI API driver over the OpenAI chat-completions contract, with the shared retry policy.
 import type { ProviderDriver } from "../contracts.ts";
 import { savedKeyGoesTo } from "../credential-env.ts";
+import { listedCatalog, listedChatModels } from "./listed-models.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
 const DRIVER_KIND = "grok";
@@ -41,13 +42,19 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
   async create(input) {
     const { config } = input;
     const apiKey = input.environment[config.apiKeyEnv] ?? (savedKeyGoesTo(config.url, DEFAULT_URL) ? process.env[config.apiKeyEnv] : undefined) ?? "";
+    let models = MODELS;
+    const refreshModels = async () => {
+      const listed = await listedChatModels({ url: config.url, apiKey, known: MODELS.options });
+      if (listed) models = listedCatalog(listed, MODELS.default);
+    };
     return createOpenAIChatRuntime({
       input,
       driverKind: DRIVER_KIND,
       apiKey,
       apiUrl: config.url,
       tools: config.tools,
-      models: () => MODELS,
+      models: () => models,
+      refreshModels,
       requestBody: (model, messages, stream) => ({ model, messages, stream }),
       httpErrorLabel: "xAI",
       missingKeyError: `Save an xAI API key in Settings → API keys, or set ${config.apiKeyEnv}.`,

@@ -66,6 +66,6 @@ describe("the line after the app updated itself", () => {
     await act(async () => root.render(createElement(UpdateBanner)));
     await act(async () => push({ status: "downloaded", version: "0.1.131", updated: "0.1.130", installsByItself: true }));
     expect(line()).toBeNull();
-    expect(host.textContent).toContain("Perseva 0.1.131 is ready");
+    expect(document.body.textContent).toContain("Perseva 0.1.131 is ready");
   });
 });

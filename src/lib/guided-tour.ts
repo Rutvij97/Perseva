@@ -58,21 +58,25 @@ const SIMPLE_STEPS: Partial<Record<TourStepId, Partial<TourStep>>> = {
 
 const SIMPLE_TOUR_STEPS: TourStep[] = TOUR_STEPS.map((step) => ({ ...step, ...SIMPLE_STEPS[step.id] }));
 
-/** The steps as the current mode draws them: the same ids and order, so progress carries across a mode switch. */
-export function tourSteps(advanced: boolean): TourStep[] {
-  return advanced ? TOUR_STEPS : SIMPLE_TOUR_STEPS;
+const SIDEBAR_STEPS: ReadonlySet<TourStepId> = new Set<TourStepId>(["tour.tools", "tour.apps", "tour.automations"]);
+
+/** The steps as the current mode draws them: the same ids and order, so progress carries across a mode switch. A phone
+ * covers the sidebar with the chat, so its tour leaves out the steps that point at it. */
+export function tourSteps(advanced: boolean, phone = false): TourStep[] {
+  const steps = advanced ? TOUR_STEPS : SIMPLE_TOUR_STEPS;
+  return phone ? steps.filter((step) => !SIDEBAR_STEPS.has(step.id)) : steps;
 }
 
 function stepDone(record: OnboardingStatus | undefined, id: TourStepId): boolean {
   return (record?.hintsSeen ?? []).includes(id);
 }
 
-export function currentStep(record: OnboardingStatus | undefined, advanced = true): TourStep | null {
-  return tourSteps(advanced).find((step) => !stepDone(record, step.id)) ?? null;
+export function currentStep(record: OnboardingStatus | undefined, advanced = true, phone = false): TourStep | null {
+  return tourSteps(advanced, phone).find((step) => !stepDone(record, step.id)) ?? null;
 }
 
-export function stepNumber(step: TourStep): { current: number; total: number } {
-  const visible = TOUR_STEPS.filter((s) => s.id !== "tour.done");
+export function stepNumber(step: TourStep, phone = false): { current: number; total: number } {
+  const visible = tourSteps(true, phone).filter((s) => s.id !== "tour.done");
   const index = visible.findIndex((s) => s.id === step.id);
   return { current: index < 0 ? visible.length : index + 1, total: visible.length };
 }

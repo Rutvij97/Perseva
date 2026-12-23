@@ -9,7 +9,7 @@ import type { ModelCatalog, ProviderInstance } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { addServerLinePacks, setConversationLanguage } from "../server-lines.ts";
-import { claudeAccountFiles, createOrgModelBlocks, modelSwapNotice, otherModelAnswered, parseOrgBlockedModels, withOrgBlocks } from "./claude-model-access.ts";
+import { claudeAccountFiles, createOrgModelBlocks, modelSwapNotice, otherModelAnswered, parseCliKnownModels, parseOrgBlockedModels, withCliKnownModels, withOrgBlocks } from "./claude-model-access.ts";
 import { ClaudeDriver } from "./claude.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-claude-cli.ts");
@@ -237,5 +237,49 @@ describe("the Claude driver", () => {
     await instance.adapter.sendTurn({ threadId: "t-later", text: "hi", model: "claude-sonnet-5" });
     await recorder.until((event) => event.type === "turn.completed");
     await vi.waitFor(() => expect(instance.models.options.find((option) => option.id === "claude-opus-5")?.orgBlocked).toBe(true));
+  });
+});
+
+describe("models the installed CLI knows and the shipped list does not", () => {
+  const shipped: ModelCatalog = {
+    default: "claude-sonnet-5",
+    options: [
+      { id: "claude-fable-5-2", label: "Claude Fable 5.2" },
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+      { id: "claude-opus-5", label: "Claude Opus 5" },
+      { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
+      { id: "my-opus", label: "my-opus", custom: true },
+    ],
+  };
+  const ids = (catalog: ModelCatalog) => catalog.options.map((option) => option.id);
+
+  it("reads the CLI's own price list, and nothing from a file without one", () => {
+    const text = JSON.stringify({ additionalModelCostsCache: { "claude-opus-5-6": {}, "claude-haiku-4-5-20251001": {}, "claude-opus-5-6[1m]": {}, "gpt-9": {}, "claude-x": {} } });
+    expect(parseCliKnownModels(text)).toEqual(["claude-opus-5-6", "claude-haiku-4-5"]);
+    expect(parseCliKnownModels("{}")).toEqual([]);
+    expect(parseCliKnownModels("not json")).toEqual([]);
+    expect(parseCliKnownModels(JSON.stringify({ additionalModelCostsCache: ["claude-opus-5-6"] }))).toEqual([]);
+  });
+
+  it("adds a release newer than the shipped ones of its family, newest first, with a readable name", () => {
+    const next = withCliKnownModels(shipped, ["claude-opus-5-10", "claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-6"]);
+    expect(ids(next)).toEqual(["claude-fable-5-2", "claude-opus-6", "claude-opus-5-10", "claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-6", "claude-sonnet-5", "my-opus"]);
+    expect(next.options.find((option) => option.id === "claude-opus-5-6")).toEqual({ id: "claude-opus-5-6", label: "Claude Opus 5.6" });
+    expect(next.options.find((option) => option.id === "claude-opus-6")?.label).toBe("Claude Opus 6");
+    expect(next.default).toBe("claude-sonnet-5");
+  });
+
+  it("leaves out retired models, ones already listed, and families the shipped list does not have", () => {
+    expect(withCliKnownModels(shipped, ["claude-opus-4-8", "claude-opus-5-5", "claude-opus-5", "claude-haiku-5-5", "claude-newthing-9"])).toBe(shipped);
+    const once = withCliKnownModels(shipped, ["claude-opus-5-6"]);
+    expect(withCliKnownModels(once, ["claude-opus-5-6"])).toBe(once);
+  });
+
+  it("hands both the blocked and the known models to the catalog when the account file is read", async () => {
+    const home = tempDir();
+    writeFileSync(join(home, ".claude.json"), JSON.stringify({ modelAccessCache: [{ apiName: "claude-opus-5", entitled: false }], additionalModelCostsCache: { "claude-opus-5-6": {} } }));
+    const seen: Array<{ blocked: string[]; known: readonly string[] | undefined }> = [];
+    await createOrgModelBlocks(() => [{ HOME: home, USERPROFILE: home }], (blocked, known) => seen.push({ blocked: [...blocked], known })).refresh();
+    expect(seen).toEqual([{ blocked: ["claude-opus-5"], known: ["claude-opus-5-6"] }]);
   });
 });

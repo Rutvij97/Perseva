@@ -76,7 +76,7 @@ function useRoomMoreItems(group: Group): { items: SidebarMenuItem[]; on: boolean
       icon: <Copy size={16} />,
       disabled: !hasMessages,
       keepOpen: true,
-      trailing: copyStatus && <span role="status" className="text-[11px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
+      trailing: copyStatus && <span role="status" className="text-[12px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
       onSelect: () => { void transcript().then(copyTranscriptToClipboard).then((ok) => setCopyStatus(ok ? "copied" : "failed"), () => setCopyStatus("failed")); },
     },
     {
@@ -132,8 +132,8 @@ function RoundRoomMoreMenu({ group }: { group: Group }) {
         <span
           data-testid="room-more"
           className={cn(
-            "flex size-8 items-center justify-center rounded-full bg-raised/50 transition-colors hover:bg-raised",
-            "max-md:size-9 max-md:border max-md:border-hairline max-md:bg-card",
+            "ui-icon-button",
+            "max-md:size-9 max-md:bg-composer max-md:ring-1 max-md:ring-inset max-md:ring-ink/[0.07]",
             open || on ? "text-accent" : "text-ink",
           )}
         >

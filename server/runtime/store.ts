@@ -211,6 +211,12 @@ export function openRuntimeStore(path: string): RuntimeStore {
   }
   db.exec(SCHEMA);
 
+  const filtered = new Map<string, ReturnType<DatabaseSync["prepare"]>>();
+  const filteredStatement = (sql: string) => {
+    let statement = filtered.get(sql);
+    if (!statement) filtered.set(sql, statement = db.prepare(sql));
+    return statement;
+  };
   const statements = {
     get: db.prepare("SELECT id, json FROM assignments WHERE id = ?"),
     children: db.prepare("SELECT id, json FROM assignments WHERE parent_id = ? ORDER BY created_at, rowid"),
@@ -298,7 +304,7 @@ export function openRuntimeStore(path: string): RuntimeStore {
       if (filter.roots) where.push("parent_id IS NULL");
       if (filter.openSince !== undefined) { where.push("(finished_at IS NULL OR finished_at >= ?)"); params.push(filter.openSince); }
       const sql = `SELECT id, json FROM assignments${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at, rowid`;
-      return (db.prepare(sql).all(...params) as Row[]).map(readAssignment);
+      return (filteredStatement(sql).all(...params) as Row[]).map(readAssignment);
     },
     insert(a, event) {
       transaction(() => {
@@ -330,7 +336,7 @@ export function openRuntimeStore(path: string): RuntimeStore {
       if (where.length === 0) return [];
       if (undeliveredOnly) where.push("delivered_at IS NULL");
       const sql = `SELECT * FROM inbox WHERE ${where.join(" AND ")} ORDER BY created_at, rowid`;
-      return (db.prepare(sql).all(...params) as Row[]).map(readInbox);
+      return (filteredStatement(sql).all(...params) as Row[]).map(readInbox);
     },
     markDelivered(ids, at) {
       if (ids.length === 0) return;

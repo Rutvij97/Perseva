@@ -48,14 +48,14 @@ export function PhonesList() {
                     disabled={removing !== null}
                     onClick={() => remove(phone.key)}
                     aria-label={t("remote.phones.remove", { name })}
-                    className="shrink-0 rounded p-1.5 text-ink-secondary hover:bg-control hover:text-danger disabled:opacity-40"
+                    className="ui-icon-button ui-icon-button-md shrink-0"
                   >
                     <Trash2 size={14} />
                   </button>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {phoneAppChips(phone).map((cap) => (
-                    <span key={cap} className="rounded-full bg-control px-2 py-0.5 text-[11px] text-ink-secondary">
+                    <span key={cap} className="rounded-full bg-control px-2 py-0.5 text-[12px] text-ink-secondary">
                       {t(`botAccess.phone.cap.${cap}`)}
                     </span>
                   ))}

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 the Perseva authors.
 import { describe, expect, it } from "vitest";
 
-import { NEW_BOT_PART_BUDGETS, NEW_BOT_PROMPT_BUDGET, overBudget, partSizes } from "./budgets.ts";
+import { NEW_BOT_PART_BUDGETS, NEW_BOT_PROMPT_BUDGET, overBudget, partSizes } from "../testing/budgets.ts";
 import { LONG_COMMANDS_BUDGET, SKILLS_BUDGET } from "./rules.ts";
 
 describe("the budgets of a new bot's prompt", () => {

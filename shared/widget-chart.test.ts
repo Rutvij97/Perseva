@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { VEGA_CATEGORY_RANGE, vegaConfig } from "./vega-config.ts";
 import { parseWidgetInput, type WidgetNode } from "./widget.ts";
 import { widgetChartHeight, widgetChartSpec } from "./widget-chart.ts";
-import { WIDGET_SAMPLES } from "./widget-samples.ts";
+import { WIDGET_SAMPLES } from "./testing/widget-samples.ts";
 
 const data = [
   { day: "Mon", a: 4, b: 1 }, { day: "Tue", a: 6, b: 2 }, { day: "Wed", a: 9, b: 3 }, { day: "Thu", a: 5, b: 0 }, { day: "Fri", a: 2, b: 4 },

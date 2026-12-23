@@ -84,9 +84,9 @@ describe("computer inventory request wiring", () => {
     }
   });
 
-  it("does not expose a destructive request when confirmation is cancelled", () => {
+  it("does not expose a destructive request when confirmation is cancelled", async () => {
     const confirm = vi.fn(() => false);
-    const request = confirmComputerAction(perBotLocalVmDeletePlan(cloudVm), confirm);
+    const request = await confirmComputerAction(perBotLocalVmDeletePlan(cloudVm), confirm);
 
     expect(request).toBeNull();
     expect(confirm).toHaveBeenCalledOnce();
@@ -95,13 +95,13 @@ describe("computer inventory request wiring", () => {
     );
   });
 
-  it("builds the exact confirmed Local VM, Boat, and VPS lifecycle requests", () => {
+  it("builds the exact confirmed Local VM, Boat, and VPS lifecycle requests", async () => {
     const confirm = vi.fn(() => true);
-    const local = confirmComputerAction(perBotLocalVmDeletePlan(cloudVm), confirm);
-    const cloudDelete = confirmComputerAction(cloudComputerActionPlan("delete", ownedCloudComputer), confirm);
-    const cloudSleep = confirmComputerAction(cloudComputerActionPlan("sleep", ownedCloudComputer), confirm);
+    const local = await confirmComputerAction(perBotLocalVmDeletePlan(cloudVm), confirm);
+    const cloudDelete = await confirmComputerAction(cloudComputerActionPlan("delete", ownedCloudComputer), confirm);
+    const cloudSleep = await confirmComputerAction(cloudComputerActionPlan("sleep", ownedCloudComputer), confirm);
     const vpsName = "perseva-vps-current-123456abcdef";
-    const vps = confirmComputerAction(vpsComputerRemovePlan({
+    const vps = await confirmComputerAction(vpsComputerRemovePlan({
       name: vpsName,
       state: "running",
       vpsAlias: "alpha-vps",
@@ -570,7 +570,7 @@ describe("VPS computer inventory UI", () => {
 
 describe("Settings → Computers on an OMB Cloud home", () => {
   afterEach(() => { storeFixture.config = null; });
-  const cards = () => [...renderToStaticMarkup(createElement(LocalComputerSection)).matchAll(/<div class="text-\[16px\] font-semibold text-ink[^"]*">([^<]+)<\/div>/g)].map((match) => match[1]);
+  const cards = () => [...renderToStaticMarkup(createElement(LocalComputerSection)).matchAll(/<div class="text-\[15px\] font-semibold text-ink[^"]*">([^<]+)<\/div>/g)].map((match) => match[1]);
 
   it("sets up a Local VM on a desktop or self-hosted server", () => {
     expect(cards()).toEqual(expect.arrayContaining(["Cloud desktops", "Private desktops", "Setup"]));

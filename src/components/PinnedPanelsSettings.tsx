@@ -6,7 +6,7 @@ import { MAX_WEB_PANELS, MAX_WEB_PANEL_NAME, newWebPanelId, validateWebPanel } f
 
 import { Card } from "./SettingsPrimitives";
 
-const field = "min-w-0 rounded-lg border bg-inset px-3 py-2 text-[14px] text-ink focus:outline-none";
+const field = "ui-field min-w-0";
 
 /** Settings → General: pages pinned to the sidebar (Advanced mode). */
 export function PinnedPanelsSettings() {

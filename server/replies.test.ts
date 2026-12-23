@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WIDGET_SAMPLES } from "../shared/widget-samples.ts";
+import { WIDGET_SAMPLES } from "../shared/testing/widget-samples.ts";
 import { parseWidgetInput, widgetActions, widgetToText, type WidgetAction, type WidgetRoot } from "../shared/widget.ts";
 import { cardRecords, SETUP_RECORDS_SOURCE } from "./records-block.ts";
 import { promptWithReply, replyExcerpt, replyTargetIn, transcriptText, type ReplyTarget } from "./replies.ts";

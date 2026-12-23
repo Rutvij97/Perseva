@@ -66,9 +66,7 @@ export function SkillReviewSettings() {
           {t("settings.experimental.skillReviewSteps")}
         </label>
         <div
-          className={`flex w-[96px] items-center rounded-lg border bg-inset ${
-            error ? "border-danger/60" : "border-hairline/40 focus-within:border-focus"
-          }`}
+          className="ui-field flex w-[96px] items-center p-0"
         >
           <input
             id="skill-review-steps"

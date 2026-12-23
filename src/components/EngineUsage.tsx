@@ -133,7 +133,7 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
           <span className="flex shrink-0 flex-col items-end gap-1.5">
             <button type="button" data-usage-check disabled={checking} aria-busy={checking}
               onClick={() => { setChecking(true); void loadLimits(true).finally(() => setChecking(false)); }}
-              className="font-medium text-ink underline underline-offset-2 hover:text-ink-secondary disabled:cursor-wait disabled:opacity-60">
+              className="font-medium text-ink underline underline-offset-2 hover:text-ink-secondary disabled:cursor-wait disabled:opacity-50">
               {t("common.checkAgain")}
             </button>
             {limit.held && <button type="button" data-usage-release disabled={checking} aria-busy={checking}
@@ -143,7 +143,7 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
                   .catch((cause) => dispatch({ type: "error", message: cause instanceof Error ? cause.message : String(cause) }))
                   .finally(() => setChecking(false));
               }}
-              className="font-medium text-ink underline underline-offset-2 hover:text-ink-secondary disabled:cursor-wait disabled:opacity-60">
+              className="font-medium text-ink underline underline-offset-2 hover:text-ink-secondary disabled:cursor-wait disabled:opacity-50">
               {t("limits.tryAgainNow")}
             </button>}
           </span>
@@ -168,7 +168,7 @@ function UsageCard({ limit, anchor, onEnter, onLeave }: { limit: EngineLimit; an
   };
   // A portal still bubbles React events to the model button it was opened from, which would open the model menu.
   return (
-    <div data-usage-card role="group" aria-label={limit.name} style={style} className="menu-surface z-[90] px-3 py-2.5"
+    <div data-usage-card role="group" aria-label={limit.name} style={style} className="menu-surface z-60 px-3 py-2.5"
       onPointerEnter={onEnter} onPointerLeave={onLeave} onPointerDown={keep} onMouseDown={keep} onClick={keep} onKeyDown={keep}>
       <UsageRows limit={limit} />
     </div>
@@ -224,7 +224,7 @@ export function UsageAlert({ engine }: { engine: string | undefined }) {
   const line = limitLine(limit, Date.now(), ", ");
   return (
     <button type="button" data-usage-alert aria-label={line} title={line} onClick={() => openBotSettings(dispatch, "model")}
-      className="flex size-9 shrink-0 items-center justify-center rounded-full border border-hairline bg-card">
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-composer ring-1 ring-inset ring-ink/[0.07]">
       <UsageGlyph limit={limit} />
     </button>
   );

@@ -13708,10 +13708,11 @@ describe("message pages", () => {
     return after.body.groups.find((g: { id: string }) => g.id === groupId);
   };
 
-  it("returns the whole transcript when nothing is asked for", async () => {
-    const room = await seedRoom(6);
-    expect(room.messages).toHaveLength(6);
-    expect(room).not.toHaveProperty("hasMore");
+  it("returns the newest fifty when nothing is asked for", async () => {
+    const room = await seedRoom(52);
+    expect(room.messages).toHaveLength(50);
+    expect(room.messages.at(-1).text).toBe("page probe 51");
+    expect(room.hasMore).toBe(true);
   });
 
   it("returns only the newest n when asked", async () => {
@@ -13817,7 +13818,8 @@ describe("message pages", () => {
 
   it("keeps the switch frame bounded, so a paged switch never emits the whole thread", async () => {
     // Longer than one default page: a frame carrying all of it is the payload the bounded page exists to avoid.
-    const full = await seedRoom(60);
+    const seeded = 60;
+    const full = await seedRoom(seeded);
     const created = await api("POST", `/api/groups/${full.id}/tasks`, { title: "Second" });
     await api("POST", `/api/groups/${full.id}/tasks/${created.body.task.threadId}`);
 
@@ -13833,10 +13835,10 @@ describe("message pages", () => {
         && f.group?.threadId === full.threadId
         && Array.isArray(f.group?.messages));
       expect(frame.group.messages.length).toBeLessThanOrEqual(50);
-      expect(frame.group.messages.length).toBeLessThan(full.messages.length);
+      expect(frame.group.messages.length).toBeLessThan(seeded);
       expect(frame.group.hasMore).toBe(true);
       expect(frame.group.messages.at(-1).id).toBe(full.messages.at(-1).id);
-      expect(stream.frames.every((f: any) => (f.group?.messages?.length ?? 0) < full.messages.length)).toBe(true);
+      expect(stream.frames.every((f: any) => (f.group?.messages?.length ?? 0) < seeded)).toBe(true);
     } finally {
       stream.close();
       await api("DELETE", `/api/groups/${full.id}`);

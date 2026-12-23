@@ -133,7 +133,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
           title={t("botPanel.conversations.search")}
           aria-pressed={searching}
           onClick={() => (searching ? stopSearching() : setSearching(true))}
-          className={cn("-me-1 flex size-6 shrink-0 items-center justify-center rounded-[6px] text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink", searching && "bg-ink/[0.06] text-ink")}
+          className={cn("ui-icon-button ui-icon-button-sm -me-1 shrink-0", searching && "bg-ink/[0.06] text-ink")}
         >
           <Search size={14} aria-hidden="true" />
         </button>
@@ -167,7 +167,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
           }}
           placeholder={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
           aria-label={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
-          className="mb-1.5 w-full rounded-[8px] border border-hairline/60 bg-inset px-3 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-focus"
+          className="ui-field mb-1.5"
         />
       )}
       {listed && <div role="list" aria-label={t("botPanel.conversations.title")} className={cn("flex flex-col gap-px", PANEL_ROW_LOOK)}>
@@ -182,7 +182,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
           data-conversations-more
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
-          className="mt-0.5 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.04] hover:text-ink"
+          className="ui-button ui-button-quiet mt-0.5"
         >
           {expanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
           {expanded ? t("botPanel.conversations.showFewer") : t("botPanel.conversations.showMore", { count: hidden })}
@@ -194,7 +194,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
           data-conversations-archived
           aria-expanded={showArchived}
           onClick={() => setShowArchived((open) => !open)}
-          className="mt-0.5 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.04] hover:text-ink"
+          className="ui-button ui-button-quiet mt-0.5"
         >
           {showArchived ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
           {t("task.archivedList", { count: archived.length })}

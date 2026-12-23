@@ -30,6 +30,17 @@ const open = (path = ":memory:") => { const s = openRuntimeStore(path); stores.p
 afterEach(() => { for (const s of stores.splice(0)) s.close(); });
 
 describe("runtime store", () => {
+  it("answers a repeated filter with the rows as they are at each call", () => {
+    const store = open();
+    store.insert(assignment("first"), { kind: "enqueued", at: 1_000 });
+    expect(store.all({ nonTerminal: true }).map((a) => a.id)).toEqual(["first"]);
+    store.insert(assignment("second", { createdAt: 2_000 }), { kind: "enqueued", at: 2_000 });
+    store.update({ ...assignment("first"), status: "completed", finishedAt: 3_000 });
+    expect(store.all({ nonTerminal: true }).map((a) => a.id)).toEqual(["second"]);
+    expect(store.all({ ownerThreadId: "chief-chat" }).map((a) => a.id)).toEqual(["first", "second"]);
+    expect(store.all({ ownerThreadId: "elsewhere" })).toEqual([]);
+  });
+
   it("round-trips a row with its event, and reads children in createdAt order", () => {
     const store = open();
     const root = assignment("root", { status: "running", startedAt: 1_000, budgets: { since: 1_000, requests: 0, executions: 1, wakes: 0 } });

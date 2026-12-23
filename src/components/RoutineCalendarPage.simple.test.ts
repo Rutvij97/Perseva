@@ -1,3 +1,4 @@
+import { DialogScrim } from "./DialogScrim";
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -206,9 +207,9 @@ describe("Automations page", () => {
     const { WebhookEditor } = await import("./WebhookTrigger");
     fixture.values = [];
     const tree = capture(() => WebhookEditor({ bots: [bot], onClose: vi.fn(), onCredential: vi.fn() }));
-    const overlay = tree.find((node) => String(node.props.className ?? "").includes("fixed inset-0"))!;
-    expect(overlay.props.className).toContain("bg-black/60");
-    expect(overlay.props.className).not.toMatch(/backdrop-blur|backdrop-filter/);
+    const overlay = tree.find((node) => node.type === DialogScrim)!;
+    expect(overlay).toBeDefined();
+    expect(String(overlay.props.className ?? "")).not.toMatch(/backdrop-blur|backdrop-filter/);
   });
 
   it("greets an empty list, and its example fills the New box", () => {

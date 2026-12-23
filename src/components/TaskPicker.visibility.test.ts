@@ -15,7 +15,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({ state: { bots: fixture.bots, pendingQueued: fixture.queued }, dispatch: fixture.dispatch }),
 }));
 
-const { TaskPicker, BotActivityPicker, GroupTaskPicker } = await import("./TaskPicker");
+const { BotActivityPicker, GroupTaskPicker } = await import("./TaskPicker");
 const bot: Bot = {
   id: "pepper", name: "Pepper", color: "green", threadId: "current", title: "", description: "",
   notifications: true, unread: false, busy: true, messages: [], modelSelection: { instanceId: "fake", model: "fake" },
@@ -124,14 +124,9 @@ describe("task picker IME keyboard handling", () => {
 });
 
 describe("optional bot thread picker", () => {
-  it("keeps the usual picker when threads are shown", () => {
-    expect(renderToStaticMarkup(createElement(TaskPicker, { bot }))).toContain('aria-label="All threads"');
-  });
-
   it("hides quiet histories and creation but keeps sibling activity reachable", () => {
     fixture.showThreads = false;
     fixture.queued = { queued: [{ queueId: "pending" }] };
-    expect(renderToStaticMarkup(createElement(TaskPicker, { bot }))).toBe("");
     const markup = renderToStaticMarkup(createElement(BotActivityPicker, { bot }));
     expect(markup).toContain('aria-label="Other activity (4)"');
     expect(markup).toContain('value="waiting">Approval needed · Waiting');

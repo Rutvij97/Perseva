@@ -3,6 +3,7 @@ import { useStore, type Group } from "@/state/store";
 import { BotPickerList } from "./BotPickerList";
 import { nextMemberIds } from "@/lib/room-members";
 import { t } from "@/lib/i18n";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export function ManageMembersPanel({
   group,
@@ -90,8 +91,7 @@ export function ManageMembersPanel({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/40"
+    <DialogScrim
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -99,7 +99,7 @@ export function ManageMembersPanel({
         role="dialog"
         aria-modal="true"
         aria-label={t("room.members.dialogLabel", { name: group.name })}
-        className="w-[340px] rounded-2xl border border-hairline/50 bg-card p-4 shadow-2xl"
+        className="ui-modal w-full max-w-[420px] p-4"
       >
         <div className="mb-1 text-[15px] font-semibold text-ink">{t("room.members.title")}</div>
         <div className="mb-3 truncate text-[13px] text-ink-secondary">{group.name}</div>
@@ -110,22 +110,22 @@ export function ManageMembersPanel({
             {saveError}
           </div>
         )}
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex justify-end gap-2">
           <button
             onClick={onClose}
-            className="flex-1 rounded-lg bg-raised py-2 text-[14px] font-medium text-ink hover:brightness-110"
+            className="ui-button ui-button-quiet"
           >
             {t("common.cancel")}
           </button>
           <button
             onClick={save}
             disabled={!memberIds.length}
-            className="flex-1 rounded-lg bg-accent py-2 text-[14px] font-medium text-white hover:brightness-110 disabled:opacity-40"
+            className="ui-button ui-button-primary"
           >
             {!memberIds.length ? t("common.save") : memberIds.length === 1 ? t("room.members.saveOne") : t("room.members.saveMany", { count: memberIds.length })}
           </button>
         </div>
       </div>
-    </div>
+    </DialogScrim>
   );
 }

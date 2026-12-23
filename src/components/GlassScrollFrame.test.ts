@@ -114,7 +114,7 @@ describe("the scroll fade", () => {
     expect(html).not.toContain("glass-scroller");
     const band = (edge: string) => new RegExp(`data-scroll-fade-edge="${edge}" class="([^"]*)"`).exec(html)![1]!;
     for (const edge of ["top", "bottom"]) {
-      expect(band(edge)).toMatch(/^pointer-events-none absolute inset-x-0 z-10 h-6 bg-\[var\(--scroll-fade-surface,var\(--color-panel\)\)\] opacity-0 transition-opacity duration-150 ease-out /);
+      expect(band(edge)).toMatch(/^pointer-events-none absolute inset-x-0 z-10 h-6 bg-\[var\(--scroll-fade-surface,var\(--color-panel\)\)\] opacity-0 transition-opacity ease-out /);
       expect(band(edge)).not.toMatch(/blur|backdrop|shadow/);
     }
     expect(band("top")).toContain("top-0 [mask-image:linear-gradient(to_bottom,black,transparent)]");
@@ -142,11 +142,11 @@ describe("a fading bar", () => {
     expect(glass).not.toContain("data-glass-fade");
   });
 
-  it("fades into the canvas with no tint or blur: hidden at the edge, full strength over its last 60px", () => {
+  it("fades into the canvas with no tint or blur: hidden at the edge, full strength over its last 24px", () => {
     const fade = rule('.glass-bar[data-glass-fade]::before');
     expect(fade).toContain("linear-gradient(to bottom, var(--color-app), var(--color-app) calc(100% - var(--glass-fade)), transparent)");
     expect(fade).toMatch(/[^-]backdrop-filter: none/);
     expect(fade).toContain("mask-image: none");
-    expect(rule('.glass-bar[data-glass-fade]')).toContain("--glass-fade: 60px");
+    expect(rule('.glass-bar[data-glass-fade]')).toContain("--glass-fade: 24px");
   });
 });

@@ -16,9 +16,9 @@ export const TEXT_SIZE: Record<string, readonly [string, number]> = {
   xs: ["text-[12px] leading-4", 16], sm: ["text-[13px] leading-[18px]", 18], md: ["text-[14px] leading-5", 20], lg: ["text-[16px] leading-[22px]", 22], xl: ["text-[18px] leading-[26px]", 26],
 };
 export const TITLE_SIZE: Record<string, readonly [string, number]> = {
-  sm: ["text-[15px] leading-[22px] tracking-[-0.01em]", 22], md: ["text-[17px] leading-6 tracking-[-0.01em]", 24], lg: ["text-[20px] leading-7 tracking-[-0.01em]", 28],
-  xl: ["text-[24px] leading-8 tracking-[-0.02em]", 32], "2xl": ["text-[28px] leading-9 tracking-[-0.02em]", 36], "3xl": ["text-[32px] leading-10 tracking-[-0.02em]", 40],
-  "4xl": ["text-[40px] leading-[44px] tracking-[-0.02em]", 44], "5xl": ["text-[48px] leading-[52px] tracking-[-0.02em]", 52],
+  sm: ["text-[15px] leading-[22px]", 22], md: ["text-[17px] leading-6", 24], lg: ["text-[20px] leading-7", 28],
+  xl: ["text-[24px] leading-8", 32], "2xl": ["text-[28px] leading-9", 36], "3xl": ["text-[32px] leading-10", 40],
+  "4xl": ["text-[40px] leading-[44px]", 44], "5xl": ["text-[48px] leading-[52px]", 52],
 };
 export const CAPTION_SIZE: Record<string, readonly [string, number]> = { sm: ["text-[12px] leading-4", 16], md: ["text-[13px] leading-[18px]", 18], lg: ["text-[14px] leading-5", 20] };
 export const ICON_SIZE: Record<string, number> = { xs: 12, sm: 14, md: 16, lg: 20, xl: 24, "2xl": 28, "3xl": 32 };

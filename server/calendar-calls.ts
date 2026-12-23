@@ -7,44 +7,9 @@ import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import { nextOccurrence } from "./routines.ts";
+import type { CalendarCall, CalendarCallAttachment, CalendarCallInput, CalendarCallSchedule } from "../shared/calendar-calls.ts";
 
-export type CalendarCallSchedule =
-  | { type: "once"; at: number }
-  | { type: "daily"; time: string; weekdays: number[] };
-
-export type CalendarCallAttachmentKind = "file" | "image";
-
-export interface CalendarCallAttachment {
-  id: string;
-  name: string;
-  /** Stored as opaque event-reference metadata; this manager never opens the path. */
-  path: string;
-  size: number;
-  kind: CalendarCallAttachmentKind;
-}
-
-export interface CalendarCall {
-  id: string;
-  name: string;
-  description: string;
-  botIds: string[];
-  schedule: CalendarCallSchedule;
-  durationMinutes: number;
-  attachments: CalendarCallAttachment[];
-  roomId?: string;
-  nextRunAt: number | null;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export interface CalendarCallInput {
-  name: string;
-  description?: string;
-  botIds: string[];
-  schedule: CalendarCallSchedule;
-  durationMinutes?: number;
-  attachments?: CalendarCallAttachment[];
-}
+export type { CalendarCall, CalendarCallAttachment, CalendarCallAttachmentKind, CalendarCallInput, CalendarCallSchedule } from "../shared/calendar-calls.ts";
 
 export type CalendarCallPatch = Partial<CalendarCallInput>;
 

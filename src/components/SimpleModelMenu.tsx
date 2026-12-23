@@ -250,7 +250,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
           />
           {query && (
             <button type="button" aria-label={t("model.simple.clearSearch")} onClick={() => props.onQuery("")}
-              className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
+              className="ui-icon-button ui-icon-button-sm shrink-0">
               <X size={14} strokeWidth={MENU_STROKE} aria-hidden="true" />
             </button>
           )}

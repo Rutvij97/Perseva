@@ -39,10 +39,13 @@ const enabled = process.env.OMB_UI_E2E === "1" || Boolean(resolveAgentBrowserBin
     const toggleTeams = () => ui("eval", "--js", "document.querySelector('[data-bot-settings-section=permissions] summary').click()");
     const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const clickRole = async (role: string, name: string | RegExp) => {
-      const refs = (await ui("snapshot")).refs as Record<string, { role: string; name: string }>;
-      const match = Object.entries(refs).find(([, entry]) => entry.role === role && (typeof name === "string" ? entry.name === name : name.test(entry.name)));
-      expect(match).toBeDefined();
-      return ui("click", "--ref", "@" + match![0]);
+      let ref: string | undefined;
+      await expect.poll(async () => {
+        const refs = (await ui("snapshot")).refs as Record<string, { role: string; name: string }>;
+        ref = Object.entries(refs).find(([, entry]) => entry.role === role && (typeof name === "string" ? entry.name === name : name.test(entry.name)))?.[0];
+        return ref;
+      }, { timeout: 5_000 }).toBeDefined();
+      return ui("click", "--ref", "@" + ref);
     };
     const saved = async () => (await api("/api/bots?messages=0")).bots.find((bot: any) => bot.id === info.botId);
     await api(`/api/bots/${info.botId}`, { name: "Clive", section: "Office", chiefOfStaff: true });
@@ -67,6 +70,7 @@ const enabled = process.env.OMB_UI_E2E === "1" || Boolean(resolveAgentBrowserBin
     // The server update remounts the controlled list so another bot's old
     // selection can never be saved from a stale dialog.
     await toggleTeams();
+    await expect.poll(snapshot, { timeout: 5_000 }).toContain('checkbox "Engineering"');
     const granted = await snapshot();
     expect(granted).toContain('checkbox "Engineering" [checked=true');
     expect(granted).toContain('checkbox "Research" [checked=true');

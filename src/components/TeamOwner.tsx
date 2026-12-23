@@ -1,10 +1,12 @@
 // Who looks after a bot on a Team Cloud: the picker that changes it (for an Admin, or the person looking after it now),
 // a teammate's face, and this person's Needs you.
-import { useCallback, useEffect, useState } from "react";
+import { OnPhoneBody } from "@/components/OnPhoneBody";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bell, Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useKeepOnScreen } from "@/lib/keep-on-screen";
 import { api, useStore, openThread, type Bot } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -54,6 +56,8 @@ export function OwnerPicker({ target, onClose }: { target: OwnerPickerTarget | n
   const team = useTeamPeople();
   const motion = useHeldMenuMotion(target);
   const shown = motion.value;
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useKeepOnScreen(pickerRef, shown);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!target) return;
@@ -82,10 +86,8 @@ export function OwnerPicker({ target, onClose }: { target: OwnerPickerTarget | n
       setBusy(false);
     }
   };
-  const top = Math.max(8, Math.min(shown.y, window.innerHeight - 320));
-  const left = Math.max(8, Math.min(shown.x, window.innerWidth - 260));
   return createPortal(
-    <div data-owner-picker role="menu" aria-label={shown.title} style={{ top, left }}
+    <div ref={pickerRef} data-owner-picker role="menu" aria-label={shown.title}
       className={cn("fixed z-50 w-[248px] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}>
       <div className={MENU_HEADING}>{shown.title}</div>
       <div className="flex max-h-[260px] flex-col gap-1 overflow-y-auto">
@@ -96,7 +98,7 @@ export function OwnerPicker({ target, onClose }: { target: OwnerPickerTarget | n
             <PersonFace person={person} size={20} />
             <span className="min-w-0 flex-1">
               <span className="block truncate">{person.you ? t("owner.you", { name: person.name }) : person.name}</span>
-              <span className="block truncate text-[11px] text-ink-secondary">{person.email}</span>
+              <span className="block truncate text-[12px] text-ink-secondary">{person.email}</span>
             </span>
             {person.email === shown.current && <Check size={14} className="shrink-0 text-accent" />}
           </button>
@@ -178,12 +180,12 @@ export function NeedsYouButton({ compact = false }: { compact?: boolean }) {
         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium text-warning hover:bg-raised/60">
         <Bell size={15} aria-hidden="true" className="shrink-0" />
         {!compact && <span className="min-w-0 flex-1 truncate">{t("needsYou.title")}</span>}
-        <span className="rounded-full bg-warning px-1.5 text-[11px] font-semibold tabular-nums text-panel">{items.length}</span>
+        <span className="rounded-full bg-warning px-1.5 text-[12px] font-semibold tabular-nums text-panel">{items.length}</span>
       </button>
       {open && (
-        <div role="menu" aria-label={t("needsYou.title")} className={cn("absolute left-2 right-2 top-full z-40 mt-1 max-h-[340px] overflow-y-auto", MENU_SHEET)}>
+        <OnPhoneBody><div data-needs-you role="menu" aria-label={t("needsYou.title")} className={cn("absolute left-2 right-2 top-full z-40 mt-1 max-h-[340px] overflow-y-auto", MENU_SHEET)}>
           {items.map((item) => <NeedsYouLine key={`${item.kind}:${item.id}`} item={item} onOpened={() => setOpen(false)} />)}
-        </div>
+        </div></OnPhoneBody>
       )}
     </div>
   );

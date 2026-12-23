@@ -109,13 +109,13 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
   // A phone shows the filters on the List only: a filter that cannot be seen or changed filters nothing.
   const filtersShown = !(phone && mode !== "list");
   const dateValue = (at: number) => { const day = new Date(at); return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`; };
-  const step = "flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus";
+  const step = "ui-icon-button shrink-0";
 
   return (
     <main className="flex h-full min-w-0 flex-1 flex-col bg-app animate-workspace-in">
       <header className="shrink-0 border-b border-hairline/35 bg-app px-4 py-3 max-md:pb-2 max-md:pt-0" style={windowDragStyle}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 ref={titleRef} tabIndex={-1} data-tour="automations-page" className="text-[18px] font-semibold tracking-tight text-ink outline-none max-md:flex max-md:h-16 max-md:flex-1 max-md:items-center max-md:text-[22px]">{t("calendar.title")}</h1>
+          <h1 ref={titleRef} tabIndex={-1} data-tour="automations-page" className="text-[17px] font-semibold text-ink outline-none max-md:flex max-md:h-16 max-md:flex-1 max-md:items-center max-md:text-[22px]">{t("calendar.title")}</h1>
           {phone && <button type="button" onClick={() => setNewText("")} aria-label={t("calendar.newRoutine")} title={t("calendar.newRoutine")} className={PHONE_TOP_BUTTON} style={windowNoDragStyle}><Plus size={20} strokeWidth={2} aria-hidden="true" /></button>}
           <div role="group" aria-label={t("automations.view")} data-calendar-modes className={cn(SEGMENTS, "max-md:w-full")} style={windowNoDragStyle}>
             {modes.map((option) => (
@@ -130,10 +130,10 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
               <button type="button" onClick={() => setAnchor((current) => addDays(current, -days))} className={step} aria-label={t("routines.previous")}><ChevronLeft size={16} aria-hidden="true" /></button>
               <button type="button" onClick={() => setAnchor((current) => addDays(current, days))} className={step} aria-label={t("routines.next")}><ChevronRight size={16} aria-hidden="true" /></button>
               <div className="min-w-0 truncate px-1 text-[14px] font-medium text-ink" aria-live="polite">{calendarRangeLabel(rangeStart, days)}</div>
-              <button type="button" onClick={() => setAnchor(startOfDay(Date.now()))} className="ml-1 rounded-lg border border-hairline/50 px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-raised touch:py-2">{t("routines.today")}</button>
+              <button type="button" onClick={() => setAnchor(startOfDay(Date.now()))} className="ui-button ui-button-md ml-1">{t("routines.today")}</button>
               <input type="date" data-calendar-jump aria-label={t("calendar.goToDate")} title={t("calendar.goToDate")} value={dateValue(anchor)}
                 onChange={(event) => { const [year, month, day] = event.target.value.split("-").map(Number); if (year && month && day) setAnchor(startOfDay(new Date(year, month - 1, day).getTime())); }}
-                className="rounded-lg border border-hairline/50 bg-transparent px-2 py-[3px] text-[12px] font-medium text-ink hover:bg-raised max-lg:hidden" />
+                className="ui-field font-medium max-lg:hidden w-auto" />
             </div>
           )}
           <div className={cn("ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2", phone && mode !== "list" && "hidden")} style={windowNoDragStyle}>
@@ -150,7 +150,7 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
                 {departmentBots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
               </Select>
             )}
-            {!phone && <button type="button" data-calendar-new onClick={() => setNewText("")} className="flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-accent-ink hover:brightness-110"><Plus size={15} aria-hidden="true" />{t("calendar.newRoutine")}</button>}
+            {!phone && <button type="button" data-calendar-new onClick={() => setNewText("")} className="ui-button ui-button-primary"><Plus size={15} aria-hidden="true" />{t("calendar.newRoutine")}</button>}
           </div>
         </div>
       </header>
@@ -166,10 +166,10 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
                   <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-accent/10 text-accent"><Zap size={22} /></div>
                   <h2 className="text-[17px] font-semibold text-ink">{t("automations.empty.title")}</h2>
                   <button type="button" onClick={() => setNewText(t("automations.empty.example"))} className="mt-3 text-[14px] text-accent-text underline-offset-2 hover:underline touch:py-2">{t("automations.empty.try")}</button>
-                  <div><button type="button" onClick={() => setNewText("")} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-medium text-accent-ink hover:brightness-110"><Plus size={15} />{t("calendar.newRoutine")}</button></div>
+                  <div><button type="button" onClick={() => setNewText("")} className="ui-button ui-button-primary ui-button-lg mt-6"><Plus size={15} />{t("calendar.newRoutine")}</button></div>
                 </section>
               ) : (
-                <ul aria-label={t("calendar.routines")} className="divide-y divide-hairline/30 overflow-hidden rounded-2xl border border-hairline/40 bg-card">
+                <ul aria-label={t("calendar.routines")} className="divide-y divide-hairline/30 overflow-hidden ui-card">
                   {listed.map((automation) => {
                     const status = automationStatus(automation);
                     const name = automation.name.trim();
@@ -202,7 +202,7 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
           </div>
         )}
         {open && (
-          <div className="absolute inset-y-0 right-0 z-30 flex shadow-2xl lg:static lg:shadow-none">
+          <div className="absolute inset-y-0 right-0 z-30 flex shadow-menu lg:static lg:shadow-none">
             <AutomationPanel key={open.id} automation={open} sentence={sentenceOf(open)} onClose={() => setOpenId(null)} onDeleted={() => setOpenId(null)} onEdit={() => setEditing({ kind: open.kind, id: open.id })} />
           </div>
         )}

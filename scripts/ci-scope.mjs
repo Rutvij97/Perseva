@@ -126,10 +126,10 @@ export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 // anything. English is the source every test reads, so en.json is web.
 const AREAS = [
   [DOCS, "docs"],
-  [/^(?:apps\/)?docs\//, "docs"],
+  [/^docs\//, "docs"],
   [/^scripts\/.+\.test\.[cm]?[jt]sx?$/, "script-tests"],
   [/^src\/locales\/(?:(?!en\.json$)[^/]+\.json|[^/]+\.test\.ts)$/, "locales"],
-  [/^(?:src|public|previews)\//, "web"],
+  [/^(?:src|public)\//, "web"],
   [/^companion\/src\/e2e\/vectors\//, "e2e-vectors"],
   [/^(?:server|shared|enterprise|companion|skills|deploy|cloudflare\/(?:composio-broker|error-reports|testing))\/|^(?:Dockerfile|\.dockerignore|compose\.yaml)$/, "server"],
   [/^electron\/(?:cua|cua-failure|cua-connection|capabilities|screen-status|shared-cua-connection|shared-computer-access|lent-screen-tools|lent-screen-failures|paced-typing)\.[cm]js$/, "windows-computer-control"],

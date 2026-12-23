@@ -62,21 +62,21 @@ function Fixture() {
     <label><input type="checkbox" checked={delayReads} onChange={toggleDelay} /> Delay profile reads</label>
     <label className="ml-3">Read delay (ms) <input type="number" defaultValue={1500} min={0} className="w-24 bg-control" onChange={(event) => { readDelayMs = Number(event.target.value); }} /></label>
     <div className="my-4 flex flex-wrap gap-3">
-      {state.bots.map((candidate, index) => <button key={candidate.id} className="rounded bg-control px-3 py-2" onClick={() => dispatch({ type: "select", id: candidate.id })}>
+      {state.bots.map((candidate, index) => <button key={candidate.id} className="ui-button" onClick={() => dispatch({ type: "select", id: candidate.id })}>
         {index + 1}: {candidate.name}
       </button>)}
     </div>
     {bot && <div className="flex flex-wrap gap-3">
-      <button className="rounded bg-control px-3 py-2" onClick={() => dispatch({ type: "toggleSettings", open: true })}>Open settings</button>
-      <button className="rounded bg-control px-3 py-2" onClick={() => dispatch({ type: "duplicateBot", botId: bot.id })}>Duplicate selected bot</button>
-      <button className="rounded bg-control px-3 py-2" onClick={() => void api(`/__fixture/drift/${bot.id}`, { method: "POST" })}>Edit SOUL file outside app</button>
-      <button className="rounded bg-control px-3 py-2" onClick={() => void readSaved()}>Read saved profiles</button>
+      <button className="ui-button" onClick={() => dispatch({ type: "toggleSettings", open: true })}>Open settings</button>
+      <button className="ui-button" onClick={() => dispatch({ type: "duplicateBot", botId: bot.id })}>Duplicate selected bot</button>
+      <button className="ui-button" onClick={() => void api(`/__fixture/drift/${bot.id}`, { method: "POST" })}>Edit SOUL file outside app</button>
+      <button className="ui-button" onClick={() => void readSaved()}>Read saved profiles</button>
     </div>}
     <p className="my-3">Selected: {bot?.name ?? "Loading…"}</p>
     <button onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: "general" })}>Open app settings</button>
     {state.appSettingsOpen && <SettingsModal />}
     <DefaultBotSettings />
-    <button className="rounded bg-control px-3 py-2" onClick={() => dispatch({ type: "newBot" })}>New bot</button>
+    <button className="ui-button" onClick={() => dispatch({ type: "newBot" })}>New bot</button>
     {state.error && <p role="alert" className="text-danger">{state.error}</p>}
     <pre aria-label="Saved profiles" className="my-4 whitespace-pre-wrap">{JSON.stringify(saved.map(({ id, name, description, soul }) => ({ id, name, description, soul })), null, 2)}</pre>
     {state.settingsOpen && bot && <BotSettingsDialog key={bot.id} bot={bot} />}

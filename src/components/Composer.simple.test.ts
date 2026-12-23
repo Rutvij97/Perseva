@@ -113,8 +113,8 @@ describe("the Simple composer in a bot chat", () => {
     render({ bot });
     expect(plus()?.getAttribute("aria-label")).toBe("Add");
     const pill = container.querySelector('[data-tour="composer"]')!.className.split(" ");
-    expect(pill).toEqual(expect.arrayContaining(["rounded-[22px]", "bg-composer", "p-2", "ring-[0.5px]", "hover:ring-ink/[0.22]", "focus-within:ring-ink/[0.22]",
-      "[transition:border-radius_300ms,box-shadow_150ms]"]));
+    expect(pill).toEqual(expect.arrayContaining(["rounded-composer", "bg-composer", "p-2", "ring-[0.5px]", "hover:ring-ink/[0.22]", "focus-within:ring-ink/[0.22]",
+      "[transition:border-radius_180ms,box-shadow_120ms]"]));
     expect(pill.filter((name) => name.startsWith("shadow"))).toEqual(["shadow-[0_2px_8px_-1px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03),0_0_0_1px_rgb(228_228_228/0.04)]"]);
     expect(container.querySelector("[data-composer-row]")!.className).not.toContain("flex-wrap");
     expect(container.querySelector("[data-composer-actions]")!.className.split(" ")).toContain("gap-2");
@@ -128,8 +128,8 @@ describe("the Simple composer in a bot chat", () => {
     expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach"]);
     expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["Attach files", "Work until done", "Teach a task"]);
     const row = menu()!.querySelector("[data-menu-key='attach']")!.className.split(" ");
-    expect(row).toEqual(expect.arrayContaining(["h-[34px]", "gap-2", "px-3", "text-[15px]"]));
-    expect(menu()!.className.split(" ")).toEqual(expect.arrayContaining(["popover-surface", "rounded-[12px]", "w-max", "min-w-[200px]", "max-w-[280px]"]));
+    expect(row).toEqual(expect.arrayContaining(["min-h-[30px]", "gap-2", "px-2", "text-[14px]"]));
+    expect(menu()!.className.split(" ")).toEqual(expect.arrayContaining(["popover-surface", "w-max", "min-w-[200px]", "max-w-[280px]"]));
   });
 
   it("starts a /learn draft from Teach a task, ahead of anything already typed", () => {
@@ -164,7 +164,7 @@ describe("the Simple composer in a bot chat", () => {
     render({ bot });
     const pill = container.querySelector('[data-tour="composer"]')!;
     expect(pill.hasAttribute("data-multiline")).toBe(true);
-    expect(pill.className.split(" ")).toContain("rounded-[18px]");
+    expect(pill.className.split(" ")).toContain("rounded-bubble");
   });
 
   it("sets the composer on plain canvas from its top edge down, with no fade above it", () => {
@@ -291,7 +291,7 @@ describe("the Advanced composer", () => {
     fixture.advanced = true;
     render({ bot });
     expect(plus()).toBeNull();
-    expect(container.querySelector('[data-tour="composer"]')!.className.split(" ")).toEqual(expect.arrayContaining(["rounded-2xl", "bg-composer", "ring-[0.5px]", "shadow-(--shadow-float)"]));
+    expect(container.querySelector('[data-tour="composer"]')!.className.split(" ")).toEqual(expect.arrayContaining(["rounded-composer", "bg-composer", "ring-[0.5px]"]));
     expect(container.querySelector('button[aria-label="Attach a file"]')).not.toBeNull();
     expect(container.querySelector('[aria-haspopup="menu"][aria-label$="for Claude"]')).not.toBeNull();
     expect(fixture.call).toMatchObject({ placement: "composer" });

@@ -121,8 +121,7 @@ function forgottenIn(file: LearnedFile): (text: string) => boolean {
   return (text) => matchers.some((matches) => matches(text));
 }
 
-/** The check as last built, for as long as the file has not changed: recall asks once per line it might show, and each
- * ask used to read the file and rebuild every matcher. */
+/** The check as last built, for as long as the file has not changed: recall asks once per line it might show. */
 let forgottenCheck: { stamp: string; matches: (text: string) => boolean } | undefined;
 
 export function isForgotten(text: string): boolean {

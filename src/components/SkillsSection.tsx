@@ -8,6 +8,7 @@ import { Card, Switch } from "./SettingsPrimitives";
 import type { SkillsLibrarySkillWire } from "../../shared/wire";
 import { Layer } from "./Layer";
 import { Select } from "./Select";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export function filterLibrarySkills(
   skills: readonly SkillsLibrarySkillWire[],
@@ -24,12 +25,12 @@ export function filterLibrarySkills(
 
 export function LibrarySkillMeta({ skill }: { skill: SkillsLibrarySkillWire }) {
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary">
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-secondary">
       <span className="truncate" title={skill.source}>{t("skills.source", { source: skill.source })}</span>
       <span>{skill.version ? t("skills.library.version", { version: skill.version }) : t("skills.library.noVersion")}</span>
       <span>{t("skills.library.importedAt", { date: new Date(skill.importedAt).toLocaleDateString(intlLocale()) })}</span>
       {skill.tags.map((tag) => (
-        <span key={tag} className="rounded bg-control px-1.5 py-0.5 font-mono">{tag}</span>
+        <span key={tag} className="rounded-sm bg-control px-1.5 py-0.5 font-mono">{tag}</span>
       ))}
     </div>
   );
@@ -203,8 +204,7 @@ export function SkillsSection() {
     }
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink placeholder:text-ink-secondary focus:outline-none";
+  const inputClass = "ui-field";
 
   return (
     <div className="flex flex-col gap-4">
@@ -301,7 +301,7 @@ export function SkillsSection() {
                             title={t("skills.library.removeAssignment", { bot: bot.name })}
                             disabled={Boolean(working || importing)}
                             onClick={() => void unassign(skill, bot.id)}
-                            className="flex size-4 items-center justify-center rounded-full text-ink-secondary hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                            className="ui-icon-button ui-icon-button-sm"
                           >
                             <X size={11} />
                           </button>
@@ -328,7 +328,7 @@ export function SkillsSection() {
                         type="button"
                         disabled={!assignBot || Boolean(working || importing)}
                         onClick={() => void assign(skill)}
-                        className="rounded-lg bg-control px-2.5 py-1 text-[12px] text-ink hover:bg-raised-hover disabled:opacity-50"
+                        className="ui-button ui-button-md"
                       >
                         {t("skills.library.assign")}
                       </button>
@@ -362,7 +362,7 @@ export function SkillsSection() {
             <button
               type="submit"
               disabled={importing || Boolean(working) || !importText.trim()}
-              className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+              className="ui-button shrink-0"
             >
               {importing ? t("skills.library.importing") : t("skills.library.importButton")}
             </button>
@@ -385,22 +385,22 @@ function SkillSourceDialog({ viewing, error, working, onClose, onEnable }: {
   const dialogRef = useRef<HTMLDivElement>(null);
   useModalDialog(dialogRef, onClose);
   return (
-        <div
+        <DialogScrim
           ref={dialogRef}
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="skills-library-view-title"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-6"
+          className="z-60"
         >
-          <div className="flex max-h-[min(760px,90vh)] w-full max-w-2xl flex-col rounded-2xl bg-card p-5 shadow-2xl">
+          <div className="ui-modal flex max-h-[min(760px,90vh)] w-full max-w-[760px] flex-col p-5">
             <div className="flex items-center justify-between gap-3">
-              <div id="skills-library-view-title" className="text-[16px] font-semibold text-ink">{viewing.review ? t("skills.reviewTitle", { name: viewing.skill.name }) : viewing.skill.name}</div>
+              <div id="skills-library-view-title" className="text-[15px] font-semibold text-ink">{viewing.review ? t("skills.reviewTitle", { name: viewing.skill.name }) : viewing.skill.name}</div>
               <button
                 type="button"
                 disabled={working}
                 onClick={onClose}
-                className="rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink"
+                className="ui-button ui-button-quiet ui-button-md"
               >
                 {t("skills.library.close")}
               </button>
@@ -415,8 +415,8 @@ function SkillSourceDialog({ viewing, error, working, onClose, onEnable }: {
               {viewing.text}
             </pre>
             {error && <div role="alert" className="mt-2 text-[12px] text-danger">{error}</div>}
-            {viewing.review && <button type="button" disabled={working} onClick={onEnable} className="mt-4 self-end rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-40">{t("skills.enableReviewed")}</button>}
+            {viewing.review && <button type="button" disabled={working} onClick={onEnable} className="ui-button ui-button-primary mt-4 self-end">{t("skills.enableReviewed")}</button>}
           </div>
-        </div>
+        </DialogScrim>
   );
 }

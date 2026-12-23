@@ -78,11 +78,11 @@ export function NotificationBell({ bar }: { bar?: string }) {
       aria-label={unread > 0 ? t("notifications.railUnread", { count: unread }) : t("notifications.title")}
       title={t("notifications.title")}
       aria-pressed={state.notificationsOpen}
-      className={cn("relative", bar ?? "flex size-8 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink", bar && state.notificationsOpen && "text-accent hover:text-accent")}
+      className={cn("relative", bar ?? "ui-icon-button", bar && state.notificationsOpen && "text-accent hover:text-accent")}
     >
       <Bell size={bar ? 15 : 17} strokeWidth={bar ? 1.75 : undefined} aria-hidden="true" />
       {unread > 0 && (
-        <span className={cn("absolute flex items-center justify-center rounded-full bg-accent font-semibold text-accent-ink", bar ? "-right-1 -top-0.5 h-[13px] min-w-[13px] px-0.5 text-[9px]" : "-right-0.5 -top-0.5 h-[15px] min-w-[15px] px-1 text-[10px]")}>
+        <span className={cn("absolute flex items-center justify-center rounded-full bg-accent font-semibold text-accent-ink", bar ? "-right-1 -top-0.5 h-[13px] min-w-[13px] px-0.5 text-[11px]" : "-right-0.5 -top-0.5 h-[15px] min-w-[15px] px-1 text-[11px]")}>
           {unread > 99 ? "99+" : unread}
         </span>
       )}
@@ -95,7 +95,7 @@ export function NotificationRail() {
   const { state } = useStore();
   if (state.notificationsOpen) return null;
   return (
-    <aside aria-label={t("notifications.title")} className="absolute right-0 top-1/2 z-20 -translate-y-1/2 rounded-l-lg border border-r-0 border-hairline/40 bg-panel p-1 shadow-sm">
+    <aside aria-label={t("notifications.title")} className="absolute right-0 top-1/2 z-20 -translate-y-1/2 rounded-l-lg border border-r-0 border-hairline/40 bg-panel p-1">
       <NotificationBell />
     </aside>
   );
@@ -171,7 +171,7 @@ export function NotificationsPanel() {
           aria-pressed={state.notificationsPinned}
           title={state.notificationsPinned ? t("notifications.unpin") : t("notifications.pin")}
           className={cn(
-            "flex size-[26px] shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink",
+            "ui-icon-button ui-icon-button-md shrink-0",
             state.notificationsPinned && "text-accent",
           )}
         >
@@ -182,7 +182,7 @@ export function NotificationsPanel() {
           onClick={() => dispatch({ type: "toggleNotifications", open: false })}
           aria-label={t("notifications.close")}
           title={t("notifications.close")}
-          className="flex size-[26px] shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink"
+          className="ui-icon-button ui-icon-button-md shrink-0"
         >
           <X size={14} />
         </button>
@@ -243,10 +243,10 @@ function NotificationRow({ entry, title, now, bot, threadName, onOpen }: { entry
           ) : (
             <span className="min-w-0 flex-1 truncate">{title}</span>
           )}
-          <span className={cn("shrink-0 text-[11px] font-medium", className)}>{t(status)}</span>
+          <span className={cn("shrink-0 text-[12px] font-medium", className)}>{t(status)}</span>
         </span>
         {entry.body && <span className="mt-0.5 block truncate text-[12px] text-ink-secondary">{plainPreviewText(entry.body)}</span>}
-        <span className="mt-0.5 block text-[11px] text-ink-tertiary">{threadUpdatedLabel(entry.at, now)}</span>
+        <span className="mt-0.5 block text-[12px] text-ink-tertiary">{threadUpdatedLabel(entry.at, now)}</span>
       </span>
     </button>
   );

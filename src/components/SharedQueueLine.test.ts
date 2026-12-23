@@ -1,14 +1,10 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { SharedQueueLine, nextLine } from "./SharedQueueLine";
+import { nextLine } from "./SharedQueueLine";
 import { stoppedWords } from "./CancelledTurnRow";
 import { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../../shared/client-cancel";
 
 const priya = { name: "Priya", id: "p_priya" }, tom = { name: "Tom", id: "p_tom" }, sam = { name: "Sam", id: "p_sam" };
-const line = (waiting: Array<{ queueId: string; text: string; sender?: { name: string; id?: string } }>, viewer: string) =>
-  renderToStaticMarkup(createElement(SharedQueueLine, { waiting, viewer, onRemove: () => {} }));
 
 describe("the shared chat's quiet queue line", () => {
 
@@ -19,19 +15,6 @@ describe("the shared chat's quiet queue line", () => {
     expect(nextLine([w("q1", tom), w("q2", sam), w("q3", priya)], "p_priya")).toBe("Next: Tom's request, then 2 more");
     expect(nextLine([w("q1", tom)], "p_tom")).toBe("Next: your request");
     expect(nextLine([w("q1", tom), w("q2", sam)], "p_tom")).toBe("Next: your request, then 1 more");
-  });
-
-  it("shows the writer their own waiting words with its remove control, and nobody else those words", () => {
-    const waiting = [{ queueId: "q1", text: "What is due?", sender: tom }, { queueId: "q2", text: "Book the room", sender: sam }];
-    const priyaSees = line(waiting, "p_priya");
-    expect(priyaSees).not.toContain("Remove your waiting message");
-    expect(priyaSees).not.toContain("What is due?");
-    expect(priyaSees).not.toContain("Book the room");
-    const samSees = line(waiting, "p_sam");
-    expect(samSees).toContain("Remove your waiting message");
-    expect(samSees).toContain("Yours: Book the room");
-    expect(samSees).not.toContain("What is due?");
-    expect(line([], "p_sam")).toBe("");
   });
 
   it("names a person with no name set as the People list does", () => {

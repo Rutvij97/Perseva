@@ -48,18 +48,29 @@ export function sectionContextLabel(section?: string | null): string {
 
 /** The file as last read, for readers that only look: every bot's instructions and every list of teams reads it, and
  * it changes only when someone edits a team. A reader that goes on to save always reads it afresh. */
-let lastRead: { stamp: string; file: SectionContextFile } | undefined;
+let lastRead: { stamp: string; file: SectionContextFile | null } | undefined;
+
+function unchangedFile(): SectionContextFile | null {
+  let stamp: string;
+  try { const stat = statSync(SECTION_CONTEXTS_FILE); stamp = `${stat.size}:${stat.mtimeMs}:${stat.ino}`; } catch { return null; }
+  if (lastRead?.stamp !== stamp) lastRead = { stamp, file: parseFile() };
+  return lastRead.file;
+}
 
 function loadFile(forWrite = false): SectionContextFile {
   if (!existsSync(SECTION_CONTEXTS_FILE)) return emptyFile();
   if (forWrite) return readFile(true);
-  let stamp: string;
-  try { const stat = statSync(SECTION_CONTEXTS_FILE); stamp = `${stat.size}:${stat.mtimeMs}:${stat.ino}`; } catch { return emptyFile(); }
-  if (lastRead?.stamp !== stamp) lastRead = { stamp, file: readFile(false) };
-  return lastRead.file;
+  return unchangedFile() ?? emptyFile();
 }
 
 function readFile(forWrite: boolean): SectionContextFile {
+  const file = parseFile();
+  if (file) return file;
+  if (forWrite) throw userErrorThrown("serverError.department.readFailed");
+  return emptyFile();
+}
+
+function parseFile(): SectionContextFile | null {
   try {
     const input: unknown = JSON.parse(readFileSync(SECTION_CONTEXTS_FILE, "utf8"));
     const candidate = sectionContextFileSchema.safeParse(input);
@@ -80,8 +91,7 @@ function readFile(forWrite: boolean): SectionContextFile {
       ...(candidate.data.sections ?? []), ...Object.keys(contexts),
     ].map(sectionContextKey).filter(Boolean))], contexts };
   } catch {
-    if (forWrite) throw userErrorThrown("serverError.department.readFailed");
-    return emptyFile();
+    return null;
   }
 }
 
@@ -109,8 +119,11 @@ export function ensureSectionMemoryKey(section?: string | null): string {
   return data.memoryKeys[name] ?? name;
 }
 export function ensureSections(names: (string | undefined)[]): boolean {
+  const wanted = names.map(sectionContextKey).filter(Boolean);
+  const known = unchangedFile()?.sections;
+  if (known && wanted.every((name) => known.includes(name))) return false;
   const data = loadFile(true);
-  const sections = [...new Set([...data.sections, ...names.map(sectionContextKey).filter(Boolean)])];
+  const sections = [...new Set([...data.sections, ...wanted])];
   if (sections.length === data.sections.length) return false;
   for (const name of sections) if (!data.sections.includes(name)) data.memoryKeys[name] = `team:${randomUUID()}`;
   saveFile({ ...data, sections });

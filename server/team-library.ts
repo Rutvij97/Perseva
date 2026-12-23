@@ -7,7 +7,6 @@ import { parseTeamManifest, type ParsedTeamManifest } from "./team-manifest.ts";
 export interface TeamLibrarySource { repository: string; root: string }
 /** The library this edition reads. Empty: it publishes none yet, so the catalogue is empty and nothing is fetched. */
 export const TEAM_LIBRARY: TeamLibrarySource = { repository: "", root: "" };
-export const TEAM_LIBRARY_RAW_ROOT = TEAM_LIBRARY.root;
 
 const MAX_CATALOG_BYTES = 256_000;
 const MAX_MANIFEST_BYTES = 1_000_000;

@@ -24,13 +24,3 @@ export interface EngineUsage {
   /** True when the connector reported nothing and the figures are estimates. */
   estimated?: boolean;
 }
-
-export interface EngineCapabilities {
-  steer: boolean;
-  compactOnRequest: boolean;
-  confinedTurns: boolean;
-  reportsUsage: boolean;
-  /** How the harness can replace an engine-owned history with a tidied one. */
-  tidy: "send-next" | "cold-point" | "none";
-  contextWindowTokens: number;
-}

@@ -20,7 +20,7 @@ function StatusIcon({ status }: { status: RunStep["status"] }) {
 }
 
 const ICON_BUTTON =
-  "flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60";
+  "ui-icon-button ui-icon-button-md shrink-0";
 
 export function VerifyCard({
   steps,
@@ -42,7 +42,7 @@ export function VerifyCard({
   return (
     <section
       aria-label={t("chat.verify.aria")}
-      className="pointer-events-auto w-[22rem] max-w-full rounded-2xl border border-hairline/40 bg-raised/95 text-ink shadow-lg backdrop-blur-sm"
+      className="pointer-events-auto w-[22rem] max-w-full rounded-2xl border border-hairline/40 bg-raised/95 text-ink shadow-menu backdrop-blur-sm"
     >
       <div className="flex items-center gap-2 px-3 py-2">
         <ListChecks size={14} className="shrink-0 text-accent" aria-hidden="true" />
@@ -78,7 +78,7 @@ export function VerifyCard({
                 <StatusIcon status={step.status} />
                 <span className="shrink-0 text-[13px] font-medium">{step.label}</span>
                 {step.verified && (
-                  <span className="shrink-0 text-[11px] uppercase tracking-wide text-success">{t("chat.verify.verifiedTag")}</span>
+                  <span className="shrink-0 text-[12px] uppercase tracking-wide text-success">{t("chat.verify.verifiedTag")}</span>
                 )}
                 <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink-secondary" title={step.command}>
                   {step.command}
@@ -95,7 +95,7 @@ export function VerifyCard({
               <button
                 type="button"
                 onClick={onSave}
-                className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-secondary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="ui-button ui-button-quiet ui-button-md shrink-0"
               >
                 <BookmarkPlus size={13} aria-hidden="true" />
                 {t("chat.verify.save")}

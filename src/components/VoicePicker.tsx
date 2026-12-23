@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
+import { whenViewMoves } from "@/lib/per-frame";
 
 export interface PickerVoice {
   id: string;
@@ -144,12 +145,8 @@ export function VoicePicker({
       setPlace(voiceListPlace(trigger.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, isRtl(trigger)));
     };
     measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
+    const stop = whenViewMoves(measure);
+    return stop;
   }, [open]);
 
   // A hidden sheet cannot take focus: the search box takes it once the sheet is placed.
@@ -188,8 +185,8 @@ export function VoicePicker({
 
   const heading = (text: string, hint?: string) => (
     <div role="presentation" className="px-2.5 pb-1 pt-2">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">{text}</div>
-      {hint && <div className="mt-0.5 text-[11px] leading-4 text-ink-tertiary">{hint}</div>}
+      <div className="text-[12px] font-medium text-ink-secondary">{text}</div>
+      {hint && <div className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{hint}</div>}
     </div>
   );
 
@@ -199,8 +196,8 @@ export function VoicePicker({
       <div role="status" aria-label={t("voice.loading")}>
         {Array.from({ length: SKELETON_ROWS }, (_, row) => (
           <div key={row} data-voice-skeleton className="animate-pulse px-2.5 py-2">
-            <span className="block h-3.5 w-2/5 rounded bg-raised" />
-            <span className="mt-1.5 block h-3 w-4/5 rounded bg-raised/70" />
+            <span className="block h-3.5 w-2/5 rounded-sm bg-raised" />
+            <span className="mt-1.5 block h-3 w-4/5 rounded-sm bg-raised/70" />
           </div>
         ))}
       </div>
@@ -257,12 +254,12 @@ export function VoicePicker({
       {...motion.exitProps}
       style={{ position: "fixed", ...place, visibility: place ? undefined : "hidden" }}
       className={cn(
-        "popover-surface z-[70] flex flex-col overflow-hidden rounded-xl border border-hairline/50 bg-menu shadow-2xl shadow-black/50",
+        "popover-surface z-[70] flex flex-col overflow-hidden rounded-xl border border-hairline/50 bg-menu shadow-menu",
         motion.className,
       )}
     >
       <div className="shrink-0 p-1.5">
-        <div className="flex items-center gap-2 rounded-lg border border-hairline/40 bg-inset px-2.5 py-1.5 focus-within:border-focus">
+        <div className="ui-search">
           {loading ? (
             <Loader2 size={13} aria-hidden className="shrink-0 animate-spin text-ink-secondary" />
           ) : (

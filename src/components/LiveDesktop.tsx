@@ -104,13 +104,13 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
 
   const label = t("computer.viewerTitle", { name });
   const pill = (
-    <span className="pointer-events-none flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
+    <span className="pointer-events-none flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[12px] font-medium text-white">
       <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
       {t("computer.inControl")}
     </span>
   );
   const iconButton = cn("flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50", touch && "min-h-11 min-w-11");
-  const key = "min-h-11 min-w-11 rounded-lg bg-black/70 px-2.5 text-[12px] font-medium text-white shadow-sm";
+  const key = "min-h-11 min-w-11 rounded-lg bg-black/70 px-2.5 text-[12px] font-medium text-white";
   // The keys a phone's keyboard lacks, or the way to raise it. Held with the pointer so pressing one does not take the
   // caret, which would close the keyboard. Over the picture's corner in the panel; in the header in full screen, where
   // it covers nothing of the desktop.
@@ -134,7 +134,7 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
       {pasteField && (
         <input
           autoFocus data-desktop-paste-field placeholder={t("desktopViewer.pasteHere")} aria-label={t("desktopViewer.pasteHere")} value="" onChange={() => {}}
-          className="min-h-11 w-56 max-w-full rounded-lg border border-hairline bg-panel px-2.5 text-base text-ink outline-none focus:border-focus"
+          className="ui-field min-h-11 w-56 max-w-full"
           // The bar keeps the caret where it is for its keys; this field has to take it.
           onPointerDown={(event) => event.stopPropagation()}
           onBlur={() => setPasteField(false)}
@@ -158,7 +158,7 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
       role={expanded ? "dialog" : undefined}
       aria-modal={expanded || undefined}
       aria-label={expanded ? label : undefined}
-      className={cn(expanded ? "fixed inset-0 z-[65] flex flex-col bg-app" : "relative h-full w-full")}
+      className={cn(expanded ? "fixed inset-0 z-60 flex flex-col bg-app" : "relative h-full w-full")}
       onKeyDown={(event) => {
         if (!expanded || event.key !== "Escape" || event.target instanceof HTMLCanvasElement) return;
         event.preventDefault();
@@ -190,7 +190,7 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
               spellCheck={false}
               placeholder={t("desktopViewer.text")}
               aria-label={t("desktopViewer.text")}
-              className="w-44 min-w-0 rounded-lg border border-hairline bg-inset px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-focus max-sm:w-28"
+              className="ui-field w-44 min-w-0 max-sm:w-28"
             />
             <button type="submit" disabled={connection !== "connected" || !text} title={t("desktopViewer.send")} aria-label={t("desktopViewer.send")} className={cn(iconButton, "bg-control text-ink hover:bg-raised-hover")}>
               <Send size={14} aria-hidden="true" />
@@ -277,7 +277,7 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
         {connection === "disconnected" && (
           <div role="alert" className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-card/95 p-3 text-center text-[12px] text-ink-secondary">
             <span>{t("desktopViewer.disconnected")}</span>
-            <button type="button" onClick={() => setAttempt((value) => value + 1)} className="flex items-center gap-1.5 rounded-md bg-control px-3 py-1.5 text-ink hover:bg-raised-hover">
+            <button type="button" onClick={() => setAttempt((value) => value + 1)} className="ui-button">
               <RefreshCw size={13} aria-hidden="true" />
               {t("desktopViewer.reconnect")}
             </button>

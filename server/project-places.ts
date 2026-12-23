@@ -65,5 +65,3 @@ export function createProjectComputers(file: string) {
     },
   };
 }
-
-export type ProjectComputers = ReturnType<typeof createProjectComputers>;

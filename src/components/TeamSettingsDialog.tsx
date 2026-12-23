@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+import { SEGMENTS, segment } from "@/lib/segments";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import {
@@ -28,6 +29,7 @@ import { approvalModeOptions } from "./ApprovalModeSelector";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { effortLabel } from "./ModelPicker";
 import { Select } from "./Select";
+import { DialogScrim } from "@/components/DialogScrim";
 
 type Tab = "approval" | "model" | "access";
 const KEEP = "";
@@ -127,19 +129,18 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
   };
   const close = () => { if (!running) onClose(); };
   const counts = results ? teamResultCounts(results) : null;
-  const tabClass = (active: boolean) => cn("flex-1 rounded-md px-2.5 py-1.5 text-[13px] font-medium",
-    active ? "bg-raised text-ink" : "text-ink-secondary hover:text-ink");
+  const tabClass = (active: boolean) => segment(active, true);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => {
+    <DialogScrim onMouseDown={(event) => {
       if (event.target === event.currentTarget) close();
     }}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="team-settings-title" data-testid="team-settings-dialog"
-        className="max-h-[90vh] w-full max-w-[460px] overflow-y-auto rounded-2xl border border-hairline/50 bg-panel p-5 text-ink shadow-2xl"
+        className="ui-modal max-h-[90vh] w-full max-w-[420px] overflow-y-auto p-5 text-ink"
         onKeyDown={(event) => { if (event.key === "Escape" && !consent) { event.stopPropagation(); close(); } }}>
         <div className="mb-2 flex items-center justify-between gap-3">
           <h2 id="team-settings-title" className="text-[17px] font-semibold">{t("teamSettings.title", { name: team || t("teamSettings.general") })}</h2>
-          <button type="button" aria-label={t("teamSettings.close")} disabled={running} onClick={close} className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised"><X size={18} /></button>
+          <button type="button" aria-label={t("teamSettings.close")} disabled={running} onClick={close} className="ui-icon-button ui-icon-button-md"><X size={18} /></button>
         </div>
         {results && counts ? (
           <>
@@ -148,13 +149,13 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
             </p>
             <TeamSettingsRows rows={results} />
             <div className="mt-4 flex justify-end">
-              <button type="button" onClick={onClose} className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white">{t("teamSettings.done")}</button>
+              <button type="button" onClick={onClose} className="ui-button ui-button-primary">{t("teamSettings.done")}</button>
             </div>
           </>
         ) : (
           <>
             <p className="mb-3 text-[13px] leading-relaxed text-ink-secondary">{t("teamSettings.intro", { count: bots.length })}</p>
-            <div className="mb-3 flex gap-1 rounded-lg bg-inset p-0.5" role="tablist">
+            <div className={cn(SEGMENTS, "mb-3")} role="tablist">
               <button type="button" role="tab" aria-selected={tab === "approval"} disabled={running} className={tabClass(tab === "approval")} onClick={() => setTab("approval")}>{t("teamSettings.tab.approval")}</button>
               <button type="button" role="tab" aria-selected={tab === "model"} disabled={running} className={tabClass(tab === "model")} onClick={() => setTab("model")}>{t("teamSettings.tab.model")}</button>
               {teamName && <button type="button" role="tab" aria-selected={tab === "access"} disabled={running} className={tabClass(tab === "access")} onClick={() => setTab("access")}>{t("teamSettings.tab.access")}</button>}
@@ -225,9 +226,9 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
             )}
             <div className="mt-4 flex items-center justify-end gap-2">
               {running && <span role="status" className="mr-auto text-[12px] text-ink-secondary">{t("teamSettings.progress", { done: progress, count: plan.length })}</span>}
-              <button type="button" disabled={running} onClick={close} className="rounded-lg px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised">{t("common.cancel")}</button>
+              <button type="button" disabled={running} onClick={close} className="ui-button ui-button-quiet">{t("common.cancel")}</button>
               <button type="button" disabled={running || !applying} onClick={apply}
-                className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white disabled:opacity-40">
+                className="ui-button ui-button-primary">
                 {t(applying === 1 ? "teamSettings.applyOne" : "teamSettings.applyMany", { count: applying })}
               </button>
             </div>
@@ -239,6 +240,6 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
         onCancel={() => setConsent(false)}
         onConfirm={() => { setConsent(false); void run(true); }}
       />
-    </div>, document.body,
+    </DialogScrim>, document.body,
   );
 }

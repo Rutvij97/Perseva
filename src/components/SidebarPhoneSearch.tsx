@@ -6,12 +6,11 @@ import type { PhoneChip, PhoneChipItem } from "@/lib/phone-chips";
 
 import { UpdateIndicator } from "./UpdateIndicator";
 
-/** The search field under the phone's Chats title. The places that used to hide behind a grid button beside it are the
- * tabs at the foot of the screen now (PhoneTabBar). */
+/** The search field under the phone's Chats title. */
 export function SidebarPhoneSearch({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   return (
     <div data-sidebar-phone-search className="px-4 pb-2">
-      <div className="flex h-11 min-w-0 items-center gap-2 rounded-full border border-hairline bg-card pl-3.5 pr-1.5 text-ink-secondary focus-within:border-focus">
+      <div className="flex h-11 min-w-0 items-center gap-2 rounded-full bg-composer pl-3.5 pr-1.5 text-ink-secondary ring-1 ring-inset ring-ink/[0.07] focus-within:ring-focus">
         <Search size={17} aria-hidden="true" className="shrink-0" />
         <input
           value={query}
@@ -27,7 +26,7 @@ export function SidebarPhoneSearch({ query, onQuery }: { query: string; onQuery:
             type="button"
             onClick={() => onQuery("")}
             aria-label={t("sidebar.searchClose")}
-            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            className="ui-icon-button ui-icon-button-md shrink-0"
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -42,11 +41,11 @@ export function SidebarPhoneSearch({ query, onQuery }: { query: string; onQuery:
 export function SidebarPhoneChips({ chips, value, onChange }: { chips: PhoneChipItem[]; value: PhoneChip; onChange: (chip: PhoneChip) => void }) {
   if (chips.length === 0) return null;
   return (
-    <div role="group" aria-label={t("phone.chips")} data-sidebar-phone-chips className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div role="group" aria-label={t("phone.chips")} data-sidebar-phone-chips className="-mt-1 flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {chips.map((chip) => (
         <button key={chip.id} type="button" data-phone-chip={chip.id} aria-pressed={chip.id === value} onClick={() => onChange(chip.id)}
-          className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60",
-            chip.id === value ? "border-ink bg-ink text-app" : "border-hairline bg-card text-ink")}>
+          className={cn("touch-area flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60",
+            chip.id === value ? "bg-ink text-app" : "bg-composer text-ink ring-1 ring-inset ring-ink/[0.07]")}>
           {chip.label}{chip.count !== undefined && <span className="tabular-nums">{chip.count}</span>}
         </button>
       ))}

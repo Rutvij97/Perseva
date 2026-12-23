@@ -15,7 +15,6 @@ import { AUTHORITY, fromNote, fromNoteWith, webhookWho } from "./provenance-labe
 export type WebhookTriggerInput = z.input<typeof triggerInputSchema>;
 export type WebhookVerificationSample = z.output<typeof verificationSampleSchema>;
 export type WebhookAttempt = z.output<typeof webhookAttemptSchema>;
-export type WebhookAttemptOutcome = WebhookAttempt["outcome"];
 type StoredWebhookTrigger = z.output<typeof storedWebhookSchema>;
 export type WebhookTrigger = Omit<StoredWebhookTrigger, "secretHash" | "sealedSecret">;
 type DeliveryReceipt = z.output<typeof deliveryReceiptSchema>;

@@ -327,7 +327,7 @@ import { lineNote, PROVENANCE_PROMPT } from "./provenance-label.ts";
 import { openRoomThread } from "./host/room-new-thread.ts";
 import { createLineLabels } from "./host/line-labels.ts";
 import { decideRoomPost, emptyRoomPostBudget, type RoomPostAttempt, type RoomPostBudget } from "./room-post-budget.ts";
-import { messagePages, pageSize, slimMessage } from "./host/message-pages.ts";
+import { messagePages, pageMessage, pageSize, slimMessage } from "./host/message-pages.ts";
 import { coordinateResultMessage, createAsksActingPerson, createTeammatePrompts } from "./host/teammate-prompts.ts";
 import { createPersonalReach } from "./host/personal-reach.ts";
 import { createQueuedReason } from "./host/queued-reason.ts";
@@ -1704,8 +1704,6 @@ function endForeignTurns(threadId: string, generation?: string): void {
   for (const [id, foreign] of foreignTurns) {
     if (foreign.threadId !== threadId || (generation !== undefined && id !== generation)) continue;
     foreignTurns.delete(id);
-    try {  }
-    catch (error) { console.warn(`lending: could not check a bot's memory: ${(error as Error).message}`); }
   }
 }
 
@@ -4827,10 +4825,10 @@ store.onChange((change) => {
       broadcast({ kind: "sections", sections: store.sections });
       break;
     case "message":
-      broadcast({ kind: "message", threadId: change.threadId, message: slimMessage(change.message) });
+      broadcast({ kind: "message", threadId: change.threadId, message: pageMessage(change.message) });
       break;
     case "message.patch":
-      broadcast({ kind: "message.patch", threadId: change.threadId, message: slimMessage(change.message) });
+      broadcast({ kind: "message.patch", threadId: change.threadId, message: pageMessage(change.message) });
       break;
     case "thread":
       broadcast({ kind: "thread", threadId: change.threadId, activeLeafId: change.activeLeafId });

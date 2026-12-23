@@ -9,7 +9,6 @@ import { api, useStore, type Bot } from "@/state/store";
 import { BOT_API_KEY_PLACEHOLDER, BOT_API_UPGRADE, botApiCurl } from "../../../shared/bot-api";
 import { PERSEVA_COLORS } from "@/lib/mascot";
 import { Switch } from "../SettingsPrimitives";
-import { usePanelSurface } from "../bot-panel/rows";
 
 export interface BotApiCall {
   id: string;
@@ -35,7 +34,7 @@ export interface BotApiView {
 /** The key rides only on the answer that made it: nothing keeps it after this view. */
 type Minted = BotApiView & { key: string };
 
-const buttonCls = "rounded-lg bg-control px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50";
+const buttonCls = "ui-button ui-button-md";
 
 export function callsLine(view: Pick<BotApiView, "callCount" | "lastCalledAt">, now = Date.now()): string {
   if (!view.callCount || view.lastCalledAt === undefined) return t("botApi.callsNone");
@@ -108,10 +107,9 @@ export function BotApiCard({ bot, webhooksLink = false, panel = false, className
   const refreshCalls = () => { api<BotApiView>(path).then(setView).catch(() => undefined); };
   const webhookCount = state.webhooks.filter((webhook) => webhook.botId === bot.id).length;
   const canManage = view?.canManage ?? false;
-  const surface = usePanelSurface();
 
   return (
-    <div className={cn(panel ? `${surface} px-3.5 py-[11px]` : "rounded-xl bg-card p-4", className)} data-testid="bot-api">
+    <div className={cn("ui-card", panel ? "px-3.5 py-[11px]" : "p-4", className)} data-testid="bot-api">
       <div className={cn("flex justify-between", panel ? "items-center gap-2.5" : "items-start gap-4")}>
         <div className="min-w-0">
           <div className={cn("font-medium text-ink", panel ? "text-[14px]" : "text-[15px]")}>{t("botApi.title")}</div>

@@ -1,5 +1,6 @@
 // The Team page read as lists. Departments: a card for each, with its bots, its shared instructions and its memory.
 // All bots: every bot in one list. (The map is the canvas, TeamCanvas.)
+import { CARD_SURFACE } from "@/lib/surfaces";
 import { BookOpen, Brain, ChevronRight, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -11,7 +12,6 @@ import { BotAvatar } from "./Avatar";
 export type TeamView = "departments" | "map" | "all";
 export const TEAM_VIEWS: readonly TeamView[] = ["departments", "map", "all"];
 
-const CARD = "rounded-xl border border-hairline/50 bg-card";
 // The rows are clipped to the card's corners; the header is not, so its menu can hang below the card.
 const CLIP = "overflow-hidden rounded-b-xl";
 const ROW = "flex w-full items-center gap-3 px-4 py-2.5 text-left outline-none transition-colors hover:bg-raised/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60";
@@ -48,7 +48,7 @@ export function TeamDepartments({ sections, canManage, onOpen, onInstructions, o
         {shown.map((section) => {
           const bots = [...section.chiefs, ...section.members];
           return (
-            <section key={section.key} data-team-department={section.key} aria-label={section.name} className={CARD}>
+            <section key={section.key} data-team-department={section.key} aria-label={section.name} className={CARD_SURFACE}>
               <header className="flex min-h-11 items-center gap-2 px-4 py-2">
                 <h2 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{section.name}</h2>
                 <span className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{bots.length}</span>
@@ -56,8 +56,8 @@ export function TeamDepartments({ sections, canManage, onOpen, onInstructions, o
                   <details className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.removeAttribute("open"); }}
                     onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.removeAttribute("open"); event.currentTarget.querySelector("summary")?.focus(); } }}>
                     <summary aria-label={t("canvas.manageTeam", { name: section.name })} title={t("canvas.manageTeam", { name: section.name })}
-                      className="flex size-7 cursor-pointer list-none items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink [&::-webkit-details-marker]:hidden touch:size-10"><MoreHorizontal size={16} aria-hidden="true" /></summary>
-                    <div className="absolute right-0 top-full z-40 mt-1 w-56 rounded-xl border border-hairline/60 bg-panel p-1.5 shadow-xl" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>
+                      className="ui-icon-button ui-icon-button-md cursor-pointer list-none hover:bg-raised-hover hover:text-ink [&::-webkit-details-marker]:hidden touch:size-10"><MoreHorizontal size={16} aria-hidden="true" /></summary>
+                    <div className="absolute right-0 top-full z-40 mt-1 w-56 rounded-[var(--radius-menu)] border border-hairline/50 bg-menu p-1.5 shadow-menu" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>
                       <button type="button" className={MENU_ITEM} onClick={() => onEditTeam(section.key)}><Users size={14} aria-hidden="true" />{t("team.moveTo", { name: section.name })}</button>
                       {section.key && <button type="button" className={MENU_ITEM} onClick={() => onEditTeam(section.key, true)}><Pencil size={14} aria-hidden="true" />{t("team.rename")}</button>}
                       {section.key && <button type="button" className={cn(MENU_ITEM, "hover:text-danger")} onClick={() => onDeleteTeam(section.key)}><Trash2 size={14} aria-hidden="true" />{t("team.delete")}</button>}
@@ -97,7 +97,7 @@ export function TeamAllBots({ sections, onOpen }: { sections: TeamMapSection<Bot
       <div className="mx-auto w-full max-w-3xl">
         {rows.length === 0
           ? <p className="px-4 py-16 text-center text-[13px] text-ink-secondary">{t("team.view.empty")}</p>
-          : <div className={cn(CARD, "overflow-hidden")}>{rows.map(({ bot, department }, index) => <div key={bot.id} className={cn(index > 0 && LINE)}><BotRow bot={bot} chief={bot.chiefOfStaff === true} detail={department} onOpen={onOpen} /></div>)}</div>}
+          : <div className={cn(CARD_SURFACE, "overflow-hidden")}>{rows.map(({ bot, department }, index) => <div key={bot.id} className={cn(index > 0 && LINE)}><BotRow bot={bot} chief={bot.chiefOfStaff === true} detail={department} onOpen={onOpen} /></div>)}</div>}
       </div>
     </div>
   );

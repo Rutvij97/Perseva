@@ -4,11 +4,11 @@ import { ChevronLeft, Cloud } from "lucide-react";
 import { cloudColorFill } from "@/lib/cloud-look";
 
 export const PRIMARY_WIDE = "ui-button ui-button-primary ui-button-pill ui-button-lg w-full";
-export const FIELD = "h-9 w-full rounded-[8px] border border-ink/15 bg-transparent px-3 text-[14px] text-ink outline-none transition-[border-color] duration-150 placeholder:text-ink-tertiary disabled:opacity-60 motion-reduce:transition-none";
+export const FIELD = "h-9 w-full rounded-lg border border-ink/15 bg-transparent px-3 text-[14px] text-ink outline-none transition-[border-color] placeholder:text-ink-tertiary disabled:opacity-50 motion-reduce:transition-none";
 
 export function Heading({ title, sub }: { title: string; sub?: ReactNode }) {
   return <div className="flex flex-col gap-1 pe-10">
-    <h2 id="cloud-add-title" tabIndex={-1} className="text-[17px] font-medium leading-6 tracking-[-0.008em] text-ink outline-none! [text-wrap:balance]">{title}</h2>
+    <h2 id="cloud-add-title" tabIndex={-1} className="text-[17px] font-medium leading-6 text-ink outline-none! [text-wrap:balance]">{title}</h2>
     {sub && <p className="text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{sub}</p>}
   </div>;
 }
@@ -23,5 +23,5 @@ export function BackLink({ label, onClick }: { label: string; onClick: () => voi
 /** A saved server's colour as the switcher draws it: a rounded tile with the Cloud mark. */
 export function CloudTile({ color, size = 22 }: { color: unknown; size?: number }) {
   return <span aria-hidden="true" style={{ width: size, height: size, background: cloudColorFill(color) }}
-    className="grid shrink-0 place-items-center rounded-[8px] text-white"><Cloud size={Math.round(size * 0.62)} strokeWidth={2.2} /></span>;
+    className="grid shrink-0 place-items-center rounded-lg text-white"><Cloud size={Math.round(size * 0.62)} strokeWidth={2.2} /></span>;
 }

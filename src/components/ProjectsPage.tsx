@@ -1,5 +1,7 @@
 // Projects: one of the app's fixed places. The page lists them; one opened shows its chats (its Huddle first: the one
 // group chat with all of its bots), its bots, its files and its instructions.
+import { CARD_SURFACE } from "@/lib/surfaces";
+import { EmptyState } from "@/components/EmptyState";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Download, FolderKanban, Plus, Trash2, Upload, UsersRound } from "lucide-react";
 
@@ -16,12 +18,12 @@ import { useStore, type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { ProjectBots } from "./ProjectBots";
 import { PHONE_TOP_BUTTON } from "./SidebarSimpleTop";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
-const FIELD = "w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-[14px] text-ink outline-none focus:border-focus";
-const QUIET = "flex min-h-9 items-center gap-1.5 rounded-lg bg-control px-3 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50 touch:min-h-11";
-const PRIMARY = "flex min-h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-semibold text-accent-ink hover:brightness-110 disabled:opacity-50 touch:min-h-11";
-const ICON = "flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus touch:size-11";
-const CARD = "overflow-hidden rounded-xl border border-hairline/50 bg-card";
+const FIELD = "ui-field";
+const QUIET = "ui-button";
+const PRIMARY = "ui-button ui-button-primary";
+const ICON = "ui-icon-button shrink-0 touch:size-11";
 const ROW = "flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-raised/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 not-first:border-t not-first:border-hairline/50";
 const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
@@ -44,8 +46,8 @@ function Faces({ bots, max = 3 }: { bots: Bot[]; max?: number }) {
   if (bots.length === 0) return null;
   return (
     <span aria-hidden="true" className="flex shrink-0 items-center -space-x-1.5">
-      {bots.slice(0, max).map((bot) => <span key={bot.id} className="rounded-full ring-2 ring-card"><BotAvatar bot={bot} state="happy" size={22} animated={false} /></span>)}
-      {bots.length > max && <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-raised px-1 text-[11px] font-medium text-ink-secondary ring-2 ring-card">+{bots.length - max}</span>}
+      {bots.slice(0, max).map((bot) => <span key={bot.id} className="rounded-full ring-2 ring-surface"><BotAvatar bot={bot} state="happy" size={22} animated={false} /></span>)}
+      {bots.length > max && <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-raised px-1 text-[11px] font-medium text-ink-secondary ring-2 ring-surface">+{bots.length - max}</span>}
     </span>
   );
 }
@@ -58,17 +60,32 @@ function Saved({ value, rows, label, onSave }: { value: string; rows: number; la
   useEffect(() => { if (last.current !== value) { last.current = value; setText(value); } }, [value]);
   return (
     <div className="space-y-2">
-      {rows === 1
-        ? <input aria-label={label} value={text} onChange={(event) => setText(event.target.value)} className={FIELD} />
-        : <textarea aria-label={label} rows={rows} value={text} onChange={(event) => setText(event.target.value)} className={cn(FIELD, "resize-y leading-relaxed")} />}
-      <button type="button" disabled={busy || text === value || (rows === 1 && label === t("projects.name") && !text.trim())} onClick={() => { setBusy(true); void onSave(text).finally(() => setBusy(false)); }} className={PRIMARY}>{t("common.save")}</button>
+      <textarea aria-label={label} rows={rows} value={text} onChange={(event) => setText(event.target.value)} className={cn(FIELD, "resize-y leading-relaxed")} />
+      <button type="button" disabled={busy || text === value} onClick={() => { setBusy(true); void onSave(text).finally(() => setBusy(false)); }} className={PRIMARY}>{t("common.save")}</button>
     </div>
+  );
+}
+
+/** The project's name and its one-line description, saved together. */
+function About({ project, onSave }: { project: Pick<WorkProject, "name" | "description">; onSave: (about: { name: string; description: string }) => Promise<unknown> }) {
+  const [name, setName] = useState(project.name);
+  const [description, setDescription] = useState(project.description);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setName(project.name), [project.name]);
+  useEffect(() => setDescription(project.description), [project.description]);
+  const changed = name !== project.name || description !== project.description;
+  return (
+    <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); setBusy(true); void onSave({ name, description }).finally(() => setBusy(false)); }}>
+      <input aria-label={t("projects.name")} value={name} onChange={(event) => setName(event.target.value)} className={FIELD} />
+      <textarea aria-label={t("projects.description")} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} className={cn(FIELD, "resize-y leading-relaxed")} />
+      <button type="submit" disabled={busy || !changed || !name.trim()} className={PRIMARY}>{t("common.save")}</button>
+    </form>
   );
 }
 
 function Part({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-hairline/50 bg-card p-4">
+    <section className="ui-card p-4">
       <h3 className="text-[14px] font-semibold text-ink">{title}</h3>
       {hint && <p className="mt-1 text-[12px] leading-relaxed text-ink-secondary">{hint}</p>}
       <div className="mt-3">{children}</div>
@@ -87,7 +104,7 @@ function Files({ project, run }: { project: WorkProject; run: (work: Promise<unk
               <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{file.name}</span>
               <span className="shrink-0 text-[12px] text-ink-secondary">{size(file.bytes)}</span>
               <a href={workProjectApi.fileUrl(project.id, file.name)} download={file.name} title={t("projects.download")} aria-label={t("projects.downloadFile", { name: file.name })} className={ICON}><Download size={15} aria-hidden="true" /></a>
-              <button type="button" title={t("common.delete")} aria-label={t("projects.deleteFile", { name: file.name })} onClick={() => { if (window.confirm(t("projects.confirmDeleteFile", { name: file.name }))) void run(workProjectApi.removeFile(project.id, file.name)); }} className={ICON}><Trash2 size={15} aria-hidden="true" /></button>
+              <button type="button" title={t("common.delete")} aria-label={t("projects.deleteFile", { name: file.name })} onClick={async () => { if (await askToConfirm(t("projects.confirmDeleteFile", { name: file.name }), { danger: true })) void run(workProjectApi.removeFile(project.id, file.name)); }} className={ICON}><Trash2 size={15} aria-hidden="true" /></button>
             </li>
           ))}
         </ul>
@@ -144,9 +161,9 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
   };
   /** A bot put in or taken out of the project is put in or taken out of its Huddle too. */
   const membersChanged = (botIds: string[]) => { if (huddle && botIds.length > 0) dispatch({ type: "patchGroup", groupId: huddle.id, patch: { memberIds: botIds } }); };
-  const remove = () => {
+  const remove = async () => {
     // Deleting a project never deletes a group chat: its Huddle goes back to the sidebar's group chats.
-    if (!window.confirm(t(huddle ? "projects.confirmDeleteWithHuddle" : "projects.confirmDelete", { name: project.name }))) return;
+    if (!await askToConfirm(t(huddle ? "projects.confirmDeleteWithHuddle" : "projects.confirmDelete", { name: project.name }), { danger: true })) return;
     void run(workProjectApi.remove(project.id).then(() => onBack()));
   };
   const activeThread = state.bots.find((bot) => bot.id === state.selectedId)?.threadId;
@@ -161,7 +178,7 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
           <button type="button" aria-label={t("projects.all")} title={t("projects.all")} onClick={onBack} className={cn(ICON, "-ml-1.5")}><ChevronLeft size={18} aria-hidden="true" /></button>
           <Mark project={project} large />
           <div className="min-w-0 flex-1">
-            <h1 data-project-title className="truncate text-[18px] font-semibold leading-6 tracking-tight text-ink">{project.name}</h1>
+            <h1 data-project-title className="truncate text-[17px] font-semibold leading-6 text-ink">{project.name}</h1>
             {project.description && <p className="truncate text-[13px] leading-[18px] text-ink-secondary">{project.description}</p>}
           </div>
           {members.length > 0 && (phone
@@ -182,11 +199,11 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
             {tab === "chats" && (
               <>
-                <div className={CARD}>
-                  <button type="button" data-project-huddle={huddle ? huddle.id : "new"} disabled={!huddle && (members.length < 1 || opening)} aria-busy={opening || undefined} onClick={openHuddle} className={cn(ROW, "disabled:opacity-60 disabled:hover:bg-transparent")}>
+                <div className={CARD_SURFACE}>
+                  <button type="button" data-project-huddle={huddle ? huddle.id : "new"} disabled={!huddle && (members.length < 1 || opening)} aria-busy={opening || undefined} onClick={openHuddle} className={cn(ROW, "disabled:opacity-50 disabled:hover:bg-transparent")}>
                     <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-raised text-ink-secondary"><UsersRound size={17} strokeWidth={1.75} /></span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex items-center gap-2 truncate text-[14px] font-medium leading-5 text-ink">{t("projects.huddle")}<span className="rounded-full bg-raised px-1.5 text-[11px] font-normal leading-[18px] text-ink-secondary">{t("projects.huddle.tag")}</span></span>
+                      <span className="flex items-center gap-2 truncate text-[14px] font-medium leading-5 text-ink">{t("projects.huddle")}<span className="rounded-full bg-raised px-1.5 text-[12px] font-normal leading-[18px] text-ink-secondary">{t("projects.huddle.tag")}</span></span>
                       <span className="truncate text-[13px] leading-[18px] text-ink-secondary">{huddle ? (huddle.memberIds.length === 1 ? t("projects.huddle.withOne") : t("projects.huddle.with", { count: huddle.memberIds.length })) : members.length < 1 ? t("projects.huddle.needsTwo") : members.length === 1 ? t("projects.huddle.startOne") : t("projects.huddle.start", { count: members.length })}</span>
                     </span>
                     <Faces bots={huddle ? huddle.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => Boolean(bot)) : members} />
@@ -195,8 +212,8 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
                   </button>
                 </div>
                 {chats.length > 0
-                  ? <div data-project-chats className={CARD}>{chats.map((chat) => <ChatRow key={chat.threadId} chat={chat} onOpen={() => openChat(chat.bot.id, chat.threadId)} />)}</div>
-                  : <p data-project-no-chats className="rounded-xl border border-dashed border-hairline/60 px-4 py-6 text-center text-[13px] leading-[18px] text-ink-secondary">{members.length === 0 ? t("projects.noChatsNoBots") : t("projects.noChats")}</p>}
+                  ? <div data-project-chats className={CARD_SURFACE}>{chats.map((chat) => <ChatRow key={chat.threadId} chat={chat} onOpen={() => openChat(chat.bot.id, chat.threadId)} />)}</div>
+                  : <div data-project-no-chats><EmptyState hint={members.length === 0 ? t("projects.noChatsNoBots") : t("projects.noChats")} /></div>}
                 {members.length === 0 && <button type="button" onClick={() => setTab("bots")} className={cn(QUIET, "self-start")}><UsersRound size={14} aria-hidden="true" />{t("projects.manageBots")}</button>}
               </>
             )}
@@ -225,10 +242,7 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
                   <Saved label={t("projects.instructions")} rows={9} value={project.instructions} onSave={(instructions) => run(workProjectApi.patch(project.id, { instructions }))} />
                 </Part>
                 <Part title={t("projects.about")}>
-                  <div className="space-y-4">
-                    <Saved label={t("projects.name")} rows={1} value={project.name} onSave={(name) => run(workProjectApi.patch(project.id, { name }))} />
-                    <Saved label={t("projects.description")} rows={2} value={project.description} onSave={(description) => run(workProjectApi.patch(project.id, { description }))} />
-                  </div>
+                  <About project={project} onSave={(about) => run(workProjectApi.patch(project.id, about))} />
                 </Part>
                 <p data-projects-limit className="px-1 text-[12px] leading-relaxed text-ink-tertiary">{t("projects.notSealed")}</p>
                 <button type="button" data-project-delete onClick={remove} className={cn(QUIET, "self-start text-danger")}><Trash2 size={14} aria-hidden="true" />{t("projects.delete")}</button>
@@ -241,13 +255,13 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
             <section>
               <div className="flex items-center px-1 pb-1.5"><span className="flex-1 text-[12px] leading-4 text-ink-secondary">{t("projects.instructions")}</span>
                 <button type="button" onClick={() => setTab("instructions")} className="text-[12px] text-accent-text underline-offset-2 hover:underline">{t("botSettings.simple.edit")}</button></div>
-              <p className={cn(CARD, "line-clamp-6 whitespace-pre-line px-3 py-2.5 text-[13px] leading-[19px]", project.instructions.trim() ? "text-ink" : "text-ink-secondary")}>{project.instructions.trim() || t("projects.noInstructions")}</p>
+              <p className={cn(CARD_SURFACE, "line-clamp-6 whitespace-pre-line px-3 py-2.5 text-[13px] leading-[19px]", project.instructions.trim() ? "text-ink" : "text-ink-secondary")}>{project.instructions.trim() || t("projects.noInstructions")}</p>
             </section>
             <section>
               <div className="flex items-center px-1 pb-1.5"><span className="flex-1 text-[12px] leading-4 text-ink-secondary">{t("projects.files")}</span>
                 <button type="button" onClick={() => setTab("files")} className="text-[12px] text-accent-text underline-offset-2 hover:underline">{t("projects.addFiles")}</button></div>
               {project.files.length > 0
-                ? <ul className={CARD}>{project.files.slice(0, 6).map((file) => <li key={file.name} className="flex items-center gap-2 px-3 py-2 text-[13px] not-first:border-t not-first:border-hairline/50"><span className="min-w-0 flex-1 truncate text-ink">{file.name}</span><span className="shrink-0 text-[12px] text-ink-secondary">{size(file.bytes)}</span></li>)}</ul>
+                ? <ul className={CARD_SURFACE}>{project.files.slice(0, 6).map((file) => <li key={file.name} className="flex items-center gap-2 px-3 py-2 text-[13px] not-first:border-t not-first:border-hairline/50"><span className="min-w-0 flex-1 truncate text-ink">{file.name}</span><span className="shrink-0 text-[12px] text-ink-secondary">{size(file.bytes)}</span></li>)}</ul>
                 : <p className="rounded-xl border border-dashed border-hairline/60 px-3 py-4 text-center text-[13px] leading-[18px] text-ink-secondary">{t("projects.noFiles")}</p>}
             </section>
           </aside>
@@ -285,7 +299,7 @@ export function ProjectsPage() {
       ) : (
         <>
           <header className="flex shrink-0 items-center gap-3 border-b border-hairline/35 px-4 py-3 max-md:border-b-0 max-md:py-0">
-            <h1 className="flex-1 text-[18px] font-semibold tracking-tight text-ink max-md:flex max-md:h-16 max-md:items-center max-md:text-[22px]">{t("projects.title")}</h1>
+            <h1 className="flex-1 text-[17px] font-semibold leading-6 text-ink max-md:flex max-md:h-16 max-md:items-center max-md:text-[22px]">{t("projects.title")}</h1>
             {phone
               ? <button type="button" data-projects-new onClick={() => setNaming(true)} aria-label={t("projects.new")} title={t("projects.new")} className={PHONE_TOP_BUTTON}><Plus size={20} strokeWidth={2} aria-hidden="true" /></button>
               : <button type="button" data-projects-new onClick={() => setNaming(true)} className={PRIMARY}><Plus size={15} aria-hidden="true" />{t("projects.new")}</button>}
@@ -306,7 +320,7 @@ export function ProjectsPage() {
                 </div>
               )}
               {projects.length > 0 && (
-                <ul aria-label={t("projects.title")} className={CARD}>
+                <ul aria-label={t("projects.title")} className={CARD_SURFACE}>
                   {projects.map((one) => {
                     const members = botsOf(one);
                     return (

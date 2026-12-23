@@ -259,6 +259,10 @@ it could (`"resumed": false` means read the state again). A refusal (an
 expired token, a missing scope) ends it with exit 5 instead. The output is
 always JSON lines; `--jsonl` is accepted and changes nothing.
 
+A tool step's long output arrives as its first 1,000 characters with
+`"clipped": true`; `GET /api/threads/THREAD/messages/MESSAGE/tool` returns the
+output as stored.
+
 ## engine
 
 ```sh

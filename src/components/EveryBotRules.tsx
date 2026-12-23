@@ -30,7 +30,7 @@ export function EveryBotRules() {
         placeholder={t("settings.profile.everyBotRulesPlaceholder")}
         onChange={(event) => edit(event.target.value)}
         onBlur={() => void flush()}
-        className="min-h-[96px] w-full resize-y rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink placeholder:text-ink-secondary focus:outline-none"
+        className="ui-field min-h-[96px] resize-y"
       />
       <div className="min-h-4 text-[12px]" role="status">
         {status === "saving" && <span className="text-ink-secondary">{t("settings.profile.saving")}</span>}

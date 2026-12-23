@@ -38,9 +38,10 @@ import { api, ApiError, useStore, type Bot, type ConfigStatus } from "@/state/st
 import { Switch } from "../SettingsPrimitives";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { inputCls } from "./field";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
-const buttonCls = "rounded-lg bg-control px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50";
-const quietButtonCls = "rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50";
+const buttonCls = "ui-button ui-button-md";
+const quietButtonCls = "ui-button ui-button-quiet ui-button-md";
 
 interface Editing {
   path: string;
@@ -87,7 +88,7 @@ function localizedJournalSummary(row: MemoryJournalRow, botName: string): string
 
 export function LendingReviewNotice({ changed, stale, busy, onReviewed }: { changed: readonly string[]; stale: boolean; busy: boolean; onReviewed: () => void }) {
   return (
-    <div role="status" className="rounded-xl border border-danger/40 bg-card p-4">
+    <div role="status" className="ui-card border-danger/40 p-4">
       <p className="text-[13px] leading-relaxed text-ink">{t(stale ? "memory.lendingReviewStale" : "memory.lendingReview")}</p>
       {changed.length > 0 && (
         <>
@@ -203,7 +204,7 @@ export function MemorySection({ bot, active = true, onToggle }: { bot: Bot; acti
   };
 
   const remove = async (file: MemoryFileInfo) => {
-    if (!window.confirm(t("memory.confirmDelete", { name: file.name }))) return;
+    if (!await askToConfirm(t("memory.confirmDelete", { name: file.name }), { danger: true })) return;
     setError(null);
     try {
       const { overview: next } = await deleteMemoryDoc(bot.id, file.path);
@@ -300,7 +301,7 @@ export function MemorySection({ bot, active = true, onToggle }: { bot: Bot; acti
   const textOpen = showText || Boolean(editing && (editing.path !== MEMORY_INDEX || editing.dirty)) || conflict !== null || savedDraft !== null;
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-xl bg-card p-4">
+      <div className="ui-card p-4">
         <div className="text-[15px] font-medium text-ink">{t("memory.title")}</div>
         <label className="mt-3 flex items-center gap-2 text-[13px] text-ink">
           <input type="checkbox" checked={bot.memoryEnabled !== false} disabled={bot.busy} onChange={(event) => onToggle(event.target.checked)} />
@@ -356,13 +357,13 @@ export function MemorySection({ bot, active = true, onToggle }: { bot: Bot; acti
       />}
 
       {editing && !textOpen && (
-        <button type="button" data-memory-edit-text className="flex items-center justify-between gap-2 rounded-xl bg-card px-4 py-3 text-left text-[13px] text-ink hover:bg-raised-hover" onClick={() => setShowText(true)}>
+        <button type="button" data-memory-edit-text className="flex items-center justify-between gap-2 ui-card px-4 py-3 text-left text-[13px] text-ink hover:bg-raised-hover" onClick={() => setShowText(true)}>
           {t("botPanel.memory.editText")}
           <FileText size={14} className="text-ink-secondary" />
         </button>
       )}
       {editing && textOpen && (
-        <div className="rounded-xl bg-card p-4">
+        <div className="ui-card p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-mono text-[13px] text-ink">{editing.path}</span>
             {editing.path !== MEMORY_INDEX && (
@@ -420,7 +421,7 @@ export function MemorySection({ bot, active = true, onToggle }: { bot: Bot; acti
       )}
 
       {overview && (
-        <div className="rounded-xl bg-card p-4">
+        <div className="ui-card p-4">
           <MemoryFileRows
             title={t("memory.topicFiles")}
             hint={t("memory.topicFilesHint")}
@@ -459,7 +460,7 @@ export function MemorySection({ bot, active = true, onToggle }: { bot: Bot; acti
         </div>
       )}
 
-      <div className="rounded-xl bg-card p-4">
+      <div className="ui-card p-4">
         <div className="text-[15px] font-medium text-ink">{t("memory.changes")}</div>
         <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">
           {t("memory.changesHelp")}
@@ -497,7 +498,7 @@ export function MemoryUpkeepCard({
   rooms?: { enabled: boolean; saving: boolean; error: string; onToggle: () => void };
 }) {
   return (
-    <div className="rounded-xl bg-card p-4">
+    <div className="ui-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[15px] font-medium text-ink">{t("memory.upkeep.title")}</div>
@@ -625,7 +626,7 @@ export function MemoryFileRows({
 }) {
   return (
     <div>
-      <div className="text-[12px] font-medium uppercase tracking-[0.08em] text-ink-secondary">{title}</div>
+      <div className="text-[12px] font-medium text-ink-secondary">{title}</div>
       <div className="mt-0.5 text-[12px] text-ink-secondary">{hint}</div>
       {files.length === 0 ? (
         <div className="mt-2 text-[13px] text-ink-secondary">{t("memory.noneYet")}</div>
@@ -651,7 +652,7 @@ export function MemoryFileRows({
                 onClick={() => onDelete(file)}
                 aria-label={t("memory.deleteFile", { name: file.name })}
                 title={t("memory.delete")}
-                className="shrink-0 rounded-md p-1 text-ink-secondary hover:bg-control hover:text-danger"
+                className="ui-icon-button ui-icon-button-sm shrink-0"
               >
                 <Trash2 size={14} />
               </button>
@@ -679,12 +680,12 @@ export function MemoryJournalList({
   if (!rows) return <div className="text-[13px] text-ink-secondary">{t("memory.loading")}</div>;
   if (rows.length === 0) return <div className="text-[13px] text-ink-secondary">{t("memory.noChanges")}</div>;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col divide-y divide-ink/[0.07]">
       {rows.map((row) => {
         const source = journalSource(row);
         const sourceKey = journalSourceKey(row);
         return (
-          <div key={row.id} className="rounded-lg bg-inset px-3 py-2">
+          <div key={row.id} className="py-2 first:pt-0 last:pb-0">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-ink">
                 <span>{localizedJournalSummary(row, botName)}</span>
@@ -702,7 +703,7 @@ export function MemoryJournalList({
                   type="button"
                   disabled={reverting !== null}
                   onClick={() => onRevert(row)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-accent-text hover:bg-accent/10 disabled:opacity-50"
+                  className="ui-button ui-button-quiet ui-button-md shrink-0 text-accent-text"
                 >
                   <RotateCcw size={12} />
                   {reverting === row.id ? t("memory.undoing") : t("memory.undo")}

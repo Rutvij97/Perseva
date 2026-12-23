@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mentionablePeople, personMentionExcerpt, personMentionRanges, personNameClash, personTagNames, teammateMentions, withoutPersonTags } from "./person-mention.ts";
+import { mentionablePeople, personMentionExcerpt, personMentionRanges, personNameClash, personTagNames, withoutPersonTags } from "./person-mention.ts";
 
 const tags = (text: string, options = {}) => personMentionRanges(text, options).map(({ start, end }) => text.slice(start, end));
 
@@ -60,32 +60,18 @@ describe("the line a mention notification quotes", () => {
   });
 });
 
-describe("a teammate's tag on a Team Cloud", () => {
+describe("the names a teammate can be tagged by", () => {
   const people = mentionablePeople([
     { key: "ada", name: "Ada Lovelace" }, { key: "bob", name: "Bob" }, { key: "bo", name: "Bo Diddley" },
     { key: "sam1", name: "Sam Hill" }, { key: "sam2", name: "Sam Wise" }, { key: "you", name: "You" },
   ]);
-  const tagged = (text: string, bots: string[] = []) => teammateMentions(text, people, bots).map((hit) => hit.key);
 
   it("takes a whole name, and a first name nobody else shares", () => {
     expect(people.find((person) => person.key === "ada")!.names).toEqual(["Ada Lovelace", "Ada"]);
     expect(people.find((person) => person.key === "sam1")!.names).toEqual(["Sam Hill"]);
     expect(people.some((person) => person.key === "you")).toBe(false);
-    expect(tagged("@Ada can you and @Ada Lovelace and @bob look? @Sam Wise too, not @Sam")).toEqual(["ada", "bob", "sam2"]);
   });
 
-  it("picks the longest name, wins a tie with a bot of the same name, and skips code, emails and longer words", () => {
-    expect(tagged("@Bo Diddley and @Bob")).toEqual(["bo", "bob"]);
-    expect(tagged("@Bob", ["Bob"])).toEqual(["bob"]);
-    expect(tagged("@ada, ask the bot", ["Ada"])).toEqual(["ada"]);
-    expect(tagged("@Bob Builder", ["Bob Builder"])).toEqual([]);
-    expect(tagged("mail bob@acme.test, `@Bob`, @Bobby\n```\n@Ada\n```")).toEqual([]);
-  });
-
-  it("quotes the line that tags each person, once", () => {
-    expect(teammateMentions("Draft is up.\n@Bob the numbers in section two need a second look.\n@Bob again", people))
-      .toEqual([{ key: "bob", excerpt: "@Bob the numbers in section two need a second look." }]);
-  });
 });
 
 describe("which tags are left for bots", () => {

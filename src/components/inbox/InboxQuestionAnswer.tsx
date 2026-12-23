@@ -76,29 +76,29 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
               return (
                 <button key={option.label} type="button" role={multi ? "checkbox" : "radio"} aria-checked={on} data-inbox-option={label} disabled={sending}
                   onClick={() => toggle(option.label)}
-                  className={cn("flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60",
+                  className={cn("flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50",
                     on ? "bg-ink/[0.10]" : "bg-ink/[0.045] hover:bg-ink/[0.075]")}>
-                  <span aria-hidden="true" className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[6px] border",
+                  <span aria-hidden="true" className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-md border",
                     on ? "border-ink bg-ink text-app" : "border-ink/35")}>
                     {on && <Check size={11} strokeWidth={3} />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium leading-5 text-ink">{label}</span>
                     {recommended && (
-                      <span data-inbox-recommended className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-ink/[0.07] px-1.5 py-px text-[11px] font-medium text-ink-secondary">
+                      <span data-inbox-recommended className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-ink/[0.07] px-1.5 py-px text-[12px] font-medium text-ink-secondary">
                         <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{t("inbox.recommended")}
                       </span>
                     )}
                     {option.description && <span className="mt-0.5 block text-[12px] leading-[18px] text-ink-secondary">{option.description}</span>}
                   </span>
-                  {index < KEYED_CHOICES && <span aria-hidden="true" className="shrink-0 text-[11px] tabular-nums text-ink-tertiary">{index + 1}</span>}
+                  {index < KEYED_CHOICES && <span aria-hidden="true" className="shrink-0 text-[12px] tabular-nums text-ink-tertiary">{index + 1}</span>}
                 </button>
               );
             })}
           </div>
           <button type="button" data-inbox-action="close" onClick={() => send(closeResponse(row))} disabled={sending}
             aria-label={t("inbox.action.closeQuestion")} title={t("inbox.action.closeQuestion")}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.07] hover:text-ink">
+            className="ui-icon-button ui-icon-button-md shrink-0">
             <X size={15} aria-hidden="true" />
           </button>
         </div>

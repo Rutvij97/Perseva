@@ -20,7 +20,7 @@ export function NowCard({ steps, tail, onOpenActivity }: { steps: readonly NowSt
         <ol className="flex flex-col gap-1">
           {steps.map((step) => (
             <li key={step.id} className="flex min-w-0 items-baseline gap-2 text-[13px] leading-5" data-now-step={step.state}>
-              <span aria-hidden="true" className="w-3 shrink-0 text-center text-[11px] text-ink-tertiary">{MARK[step.state]}</span>
+              <span aria-hidden="true" className="w-3 shrink-0 text-center text-[12px] text-ink-tertiary">{MARK[step.state]}</span>
               <span dir="auto" title={step.hover} className={cn("min-w-0 truncate", step.state === "now" ? "text-ink" : "text-ink-secondary")}>{step.label}</span>
               <span className="sr-only">{t(STATE[step.state])}</span>
             </li>
@@ -34,7 +34,7 @@ export function NowCard({ steps, tail, onOpenActivity }: { steps: readonly NowSt
         </div>
       )}
       {onOpenActivity && (
-        <button type="button" onClick={onOpenActivity} className="self-start rounded text-[13px] text-ink-secondary underline-offset-2 hover:text-ink hover:underline">
+        <button type="button" onClick={onOpenActivity} className="self-start rounded-md text-[13px] text-ink-secondary underline-offset-2 hover:text-ink hover:underline">
           {t("chat.now.openActivity")}
         </button>
       )}

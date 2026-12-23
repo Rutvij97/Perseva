@@ -11,15 +11,16 @@ import { isPostizStatus, POSTIZ_CLOUD, POSTIZ_KEY_PAGE, POSTIZ_SERVER, type Post
 import { cleanKey, looksLikeKey, saveCredential } from "./keys/key-save";
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 import { ACTION_PILL as pill } from "./action-pill";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
-const field = "h-8 w-full min-w-0 rounded-lg bg-inset px-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none focus:ring-1 focus:ring-accent/50";
+const field = "ui-field min-w-0";
 const link = "text-[12px] text-accent-text underline underline-offset-2";
 const SERVER = encodeURIComponent(POSTIZ_SERVER);
 
 /** Perseva's own mark for Postiz: no Postiz artwork is bundled. */
 export function PostizIcon() {
   return (
-    <svg viewBox="0 0 40 40" className="size-10 shrink-0 rounded-[8px]" aria-hidden="true">
+    <svg viewBox="0 0 40 40" className="size-10 shrink-0 rounded-lg" aria-hidden="true">
       <rect width="40" height="40" rx="10" fill="#612bd3" />
       <path d="M14 29V11h7.2c4.1 0 6.8 2.3 6.8 5.9s-2.7 5.9-6.8 5.9h-3.1V29zm4.1-9.7h2.8c1.9 0 3-0.9 3-2.4s-1.1-2.4-3-2.4h-2.8z" fill="#fff" fillRule="evenodd" />
     </svg>
@@ -165,7 +166,7 @@ export function PostizCard({ refreshKey = 0, onConnection }: {
   };
 
   const disconnect = async () => {
-    if (busy || !window.confirm(t("postiz.disconnectConfirm"))) return;
+    if (busy || !await askToConfirm(t("postiz.disconnectConfirm"))) return;
     setBusy("disconnect");
     setError(null);
     try {

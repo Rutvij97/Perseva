@@ -53,8 +53,6 @@ export interface PhonesDeps {
   active(turn: Turn): boolean;
 }
 
-export type Phones = ReturnType<typeof createPhones>;
-
 export function createPhones(deps: PhonesDeps) {
   const { store } = deps;
   const registry = new PhoneRegistry(join(deps.dataDir, "phones.json"));

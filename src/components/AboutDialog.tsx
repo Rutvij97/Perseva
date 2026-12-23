@@ -8,6 +8,8 @@ import {
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { useOtherServerName } from "@/lib/other-server";
+import { DialogScrim } from "@/components/DialogScrim";
+import { Layer } from "@/components/Layer";
 
 /** The app's own version first; `server` (useOtherServerName: set only when the app's window shows another server) adds a
  * line naming it with the version its page runs. A browser, or an app too old to say, keeps the page's version on one line. */
@@ -44,15 +46,14 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
   const [version, connected] = aboutVersionLines({ app: window.ogb?.app, bundle: appVersion(), platform: platformLabel(window.ogb?.platform), server });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6"
+    <Layer modal><DialogScrim question
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="about-dialog-title"
-        className="w-full max-w-[360px] rounded-2xl border border-hairline/50 bg-panel p-6 text-center shadow-2xl"
+        className="ui-modal w-full max-w-[420px] p-6 text-center"
       >
         <img src="/app-icon-192.png" alt="" width={56} height={56} className="mx-auto size-14" />
         <h2 id="about-dialog-title" className="mt-3 text-[17px] font-semibold text-ink">
@@ -67,11 +68,11 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
           ref={closeRef}
           type="button"
           onClick={onClose}
-          className="mt-5 w-full rounded-xl bg-raised px-4 py-2 text-[13px] font-medium text-ink hover:brightness-110"
+          className="ui-button mt-5 w-full"
         >
           {t("common.close")}
         </button>
       </div>
-    </div>
+    </DialogScrim></Layer>
   );
 }

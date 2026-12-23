@@ -36,7 +36,7 @@ describe("affiliate links in a message", () => {
     selection.addRange(range);
     const captured = captureCitationSelection(viewport, selection);
     viewport.remove();
-    expect(captured?.range.toString().replace("affiliate link", "")).toBe("See Plans");
+    expect(captured?.range.toString()).toBe("See Plans");
     expect(JSON.stringify(captured?.selector)).toContain("See Plans");
     expect(JSON.stringify(captured?.selector)).not.toContain("affiliate");
   });

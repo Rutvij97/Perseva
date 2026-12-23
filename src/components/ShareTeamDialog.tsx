@@ -22,6 +22,7 @@ import {
 } from "@/lib/team-share";
 import { api, useStore } from "@/state/store";
 import type { NewBotDefaults } from "../../shared/new-bot-defaults";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export function ShareTeamContents({ preview, includeMemory, localSkips }: {
   preview: ShareResponse;
@@ -230,14 +231,14 @@ export function ShareTeamDialog({ team, onClose }: { team: string; onClose: () =
     else next.add(skill);
     setSkillChoice(next);
   };
-  const field = "mt-1 w-full rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[14px] text-ink disabled:opacity-60";
+  const field = "mt-1 w-full rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[14px] text-ink disabled:opacity-50";
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4" onMouseDown={(event) => {
+    <DialogScrim className="z-[60]" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !saving) onClose();
     }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="share-team-title" tabIndex={-1}
-        className="flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel text-ink shadow-2xl outline-none"
+        className="ui-modal flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden text-ink outline-none"
         onKeyDown={(event) => {
           if (event.key === "Escape" && !saving) { event.stopPropagation(); onClose(); }
           if (event.key === "Tab") {
@@ -253,7 +254,7 @@ export function ShareTeamDialog({ team, onClose }: { team: string; onClose: () =
             <h2 id="share-team-title" className="text-[17px] font-semibold">{t("teamShare.title", { name: team || t("teamLibrary.general") })}</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t("teamShare.intro")}</p>
           </div>
-          <button aria-label={t("teamShare.close")} disabled={saving} onClick={onClose} className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised"><X size={18} /></button>
+          <button aria-label={t("teamShare.close")} disabled={saving} onClick={onClose} className="ui-icon-button ui-icon-button-md"><X size={18} /></button>
         </header>
 
         {saved ? (
@@ -312,12 +313,12 @@ export function ShareTeamDialog({ team, onClose }: { team: string; onClose: () =
         {error && <p role="alert" className="mx-6 mb-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</p>}
         <footer className="flex justify-end gap-2 border-t border-hairline/35 px-6 py-3">
           {saved ? (
-            <button onClick={onClose} className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white">{t("teamShare.done")}</button>
+            <button onClick={onClose} className="ui-button ui-button-primary">{t("teamShare.done")}</button>
           ) : (
             <>
-              <button disabled={saving} onClick={onClose} className="rounded-lg px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised">{t("common.cancel")}</button>
+              <button disabled={saving} onClick={onClose} className="ui-button ui-button-quiet">{t("common.cancel")}</button>
               <button disabled={saving || !preview || !name.trim()} onClick={() => void save()}
-                className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white disabled:opacity-40">
+                className="ui-button ui-button-primary">
                 {saving && <Loader2 size={14} className="animate-spin" />}
                 {saving ? t("teamShare.saving") : t("teamShare.save")}
               </button>
@@ -325,7 +326,7 @@ export function ShareTeamDialog({ team, onClose }: { team: string; onClose: () =
           )}
         </footer>
       </div>
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }

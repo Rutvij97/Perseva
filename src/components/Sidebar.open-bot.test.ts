@@ -86,7 +86,7 @@ describe.each([false, true])("with threads shown: %s", (shown) => {
     fixture.state = { ...initialState, bots: [left("scout"), left("atlas")], selectedId: "scout", activeView: "chat" };
     const menu = (botId: string) => render(() => BotContextMenu({
       menu: { botId, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onMoveToSection: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
-    })).find((node) => node.props.role === "menuitem" && label(node) === "Edit Profile")!;
+    })).find((node) => node.props.role === "menuitem" && label(node) === "Edit profile")!;
     menu("atlas").props.onClick!();
     expect(actions()).toEqual([opened("atlas"), { type: "toggleSettings", open: true }]);
     fixture.dispatch.mockReset();

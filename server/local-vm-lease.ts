@@ -14,8 +14,12 @@ export class LocalVmLease {
     this.ttlMs = ttlMs;
   }
 
+  private expired(now: number): boolean {
+    return this.record !== null && this.record.expiresAt <= now;
+  }
+
   current(isBotBusy: (botId: string) => boolean, now = Date.now()): LocalVmLeaseRecord | null {
-    if (this.record && (this.record.expiresAt <= now || !isBotBusy(this.record.botId))) this.record = null;
+    if (this.record && (this.expired(now) || !isBotBusy(this.record.botId))) this.record = null;
     return this.record ? { ...this.record } : null;
   }
 
@@ -32,7 +36,7 @@ export class LocalVmLease {
   }
 
   touch(threadId: string, now = Date.now()): void {
-    if (this.record && this.record.expiresAt <= now) {
+    if (this.expired(now)) {
       this.record = null;
       return;
     }

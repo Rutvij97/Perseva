@@ -9,6 +9,7 @@ import { api, openBot, useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { archivableChief } from "./bot-archive";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export type BotConfirmKind = "archive" | "delete";
 
@@ -84,7 +85,7 @@ export function ArchivedBotRow({
         <button
           onClick={onRestore}
           disabled={disabled || deleting}
-          className="flex min-w-[78px] items-center justify-center gap-2 rounded-full bg-raised h-7 px-3.5 text-[13px] font-medium leading-4 text-ink hover:bg-raised-hover disabled:opacity-40"
+          className="ui-button ui-button-md min-w-[78px]"
         >
           {restoring && <Loader2 size={13} className="animate-spin" />}
           {t("sidebar.archived.restore")}
@@ -94,7 +95,7 @@ export function ArchivedBotRow({
           onClick={onDelete}
           disabled={disabled || deleting}
           aria-label={t("sidebar.archived.deleteAria", { name: bot.name })}
-          className="flex items-center justify-center gap-2 rounded-full h-7 px-3.5 text-[13px] font-medium leading-4 text-danger hover:bg-danger/10 disabled:opacity-40"
+          className="ui-button ui-button-quiet ui-button-md text-danger"
         >
           {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
           {t("common.delete")}
@@ -184,8 +185,7 @@ export function ArchivedBotsPanel({
   };
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px] sm:p-6"
+    <DialogScrim
       onMouseDown={(event) => event.target === event.currentTarget && !locked && onClose()}
     >
       <div
@@ -194,11 +194,11 @@ export function ArchivedBotsPanel({
         aria-modal="true"
         aria-labelledby="archived-bots-title"
         tabIndex={-1}
-        className="animate-pop-in flex max-h-[min(680px,calc(100dvh-2rem))] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel shadow-2xl shadow-black/50 outline-none"
+        className="ui-modal flex max-h-[min(680px,calc(100dvh-2rem))] w-full max-w-[760px] flex-col overflow-hidden outline-none"
       >
         <header className="flex items-start justify-between gap-4 px-6 pb-4 pt-6 sm:px-8 sm:pt-7">
           <div>
-            <h2 id="archived-bots-title" className="text-[22px] font-semibold tracking-[-0.01em] text-ink">{t("sidebar.archived.title")}</h2>
+            <h2 id="archived-bots-title" className="text-[22px] font-semibold text-ink">{t("sidebar.archived.title")}</h2>
             <p className="mt-1 text-[13px] text-ink-secondary">{t("sidebar.archived.subtitle")}</p>
           </div>
           <div className="flex items-center gap-1">
@@ -206,7 +206,7 @@ export function ArchivedBotsPanel({
               <button
                 onClick={() => void restoreAll()}
                 disabled={locked}
-                className="flex items-center gap-2 rounded-full bg-raised h-7 px-3.5 text-[13px] font-medium leading-4 text-ink hover:bg-raised-hover disabled:opacity-40"
+                className="ui-button ui-button-md"
               >
                 {restoringAll && <Loader2 size={13} className="animate-spin" />}
                 {t("sidebar.archived.restoreAll")}
@@ -217,7 +217,7 @@ export function ArchivedBotsPanel({
                 type="button"
                 onClick={() => setPendingDelete("all")}
                 disabled={locked}
-                className="flex items-center gap-2 rounded-full h-7 px-3.5 text-[13px] font-medium leading-4 text-danger hover:bg-danger/10 disabled:opacity-40"
+                className="ui-button ui-button-quiet ui-button-md text-danger"
               >
                 <Trash2 size={13} />
                 {t("sidebar.archived.deleteAll")}
@@ -226,7 +226,7 @@ export function ArchivedBotsPanel({
             <button
               onClick={onClose}
               disabled={locked}
-              className="flex size-10 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-40"
+              className="ui-icon-button"
               aria-label={t("sidebar.archived.close")}
             >
               <X size={21} />
@@ -269,7 +269,7 @@ export function ArchivedBotsPanel({
           dispatch({ type: "deleteBot", botId: target.id });
         }}
       />
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }

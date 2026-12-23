@@ -1,11 +1,14 @@
+import { OnPhoneBody } from "@/components/OnPhoneBody";
+import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { useMenuMotion } from "./MenuMotion";
+import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { submenuIntent, type Point, type SubmenuIntent } from "@/lib/submenu-intent";
 import { MENU_HEADING, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
+import { whenViewMoves } from "@/lib/per-frame";
 
 export interface SidebarMenuItem {
   key: string;
@@ -123,7 +126,7 @@ function MenuRows({
             onPointerEnter={(event) => onRowEnter?.(item, event.currentTarget, { x: event.clientX, y: event.clientY })}
             onPointerLeave={() => onRowLeave?.(item)}
             className={cn(
-              "flex min-h-[30px] touch:min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[14px] leading-[18px] disabled:opacity-60 focus-visible:bg-menu-hover focus-visible:outline-none",
+              "flex min-h-[30px] touch:min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-start text-[14px] leading-[18px] disabled:opacity-50 focus-visible:bg-menu-hover focus-visible:outline-none",
               item.active || (item.submenu && openSubmenu === item.key && engaged) ? "bg-menu-active text-ink" : "text-ink hover:bg-menu-hover",
             )}
           >
@@ -158,6 +161,18 @@ function MenuRows({
         </div>
       ))}
     </>
+  );
+}
+
+/** The way back to the first menu, on a phone, where a second menu takes the first one's place. */
+export function SubmenuBack({ label, onBack }: { label: string; onBack: () => void }) {
+  if (!useMediaQuery(PHONE_LAYOUT)) return null;
+  return (
+    <button type="button" tabIndex={-1} data-submenu-back onClick={onBack}
+      className="flex min-h-11 shrink-0 items-center gap-1 rounded-md px-1 text-[14px] font-medium text-ink">
+      <ChevronLeft size={18} aria-hidden="true" className="rtl:-scale-x-100" />
+      <span className="truncate">{label}</span>
+    </button>
   );
 }
 
@@ -221,6 +236,7 @@ export function SidebarPopoverMenu({
   const menuId = useId();
   const motion = useMenuMotion(open);
   const anchored = placement === "above";
+  const phone = useMediaQuery(PHONE_LAYOUT);
   const reportOpen = useRef(onOpenChange);
   reportOpen.current = onOpenChange;
   useEffect(() => { reportOpen.current?.(open); }, [open]);
@@ -272,12 +288,8 @@ export function SidebarPopoverMenu({
       }
     };
     place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
+    const stop = whenViewMoves(place);
+    return stop;
   }, [anchored, align, motion.shown, submenu, items.length]);
 
   // Focus waits until the anchored sheet is placed: a hidden sheet cannot take focus.
@@ -342,7 +354,8 @@ export function SidebarPopoverMenu({
     }
   };
 
-  const openItem = submenu ? items.find((item) => item.key === submenu) : undefined;
+  const subMotion = useHeldMenuMotion(submenu ? items.find((item) => item.key === submenu) ?? null : null);
+  const openItem = subMotion.value;
   const sheetClass = cn(MENU_SHEET, "overflow-hidden");
 
   const sheet = motion.shown && (
@@ -359,7 +372,7 @@ export function SidebarPopoverMenu({
       style={anchored ? { position: "fixed", left: position?.left ?? 0, top: position?.top ?? 0, minWidth: MENU_MIN_WIDTH, width: "max-content", maxWidth: `min(${MENU_MAX_WIDTH}px, calc(100vw - ${EDGE_MARGIN * 2}px))`, maxHeight: `calc(100dvh - ${EDGE_MARGIN * 2}px)`, visibility: position ? undefined : "hidden" } : undefined}
       className={cn(
         sheetClass,
-        anchored ? "z-[60] overflow-y-auto" : "absolute z-40",
+        anchored ? "z-70 overflow-y-auto" : "absolute z-30",
         placement === "below" && "top-full right-0 mt-1 w-72 max-w-[calc(100vw-2rem)]",
         motion.className,
       )}
@@ -378,20 +391,22 @@ export function SidebarPopoverMenu({
     </div>
   );
 
-  const subSheet = motion.shown && openItem?.submenu && (
+  const subSheet = motion.shown && subMotion.shown && openItem?.submenu && (
     <div
       ref={subRef}
       role="menu"
       aria-label={openItem.label}
-      data-sidebar-popover-submenu
+      data-sidebar-popover-submenu={subMotion.closing ? "closing" : ""}
+      {...subMotion.exitProps}
       onKeyDown={(event) => onMenuKey(event, true)}
       onPointerEnter={() => { intent.enterSubmenu(); setEngaged(true); }}
       onPointerLeave={() => setEngaged(false)}
       onFocus={() => setEngaged(true)}
       onBlur={(event) => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setEngaged(false); }}
       style={{ position: "fixed", left: subPosition?.left ?? 0, top: subPosition?.top ?? 0, minWidth: 200, width: "max-content", maxWidth: `min(${MENU_MAX_WIDTH}px, calc(100vw - ${EDGE_MARGIN * 2}px))`, maxHeight: `calc(100dvh - ${EDGE_MARGIN * 2}px)`, visibility: subPosition ? undefined : "hidden" }}
-      className={cn(sheetClass, "z-[61] animate-pop-in overflow-y-auto")}
+      className={cn(sheetClass, "z-70 overflow-y-auto", subMotion.className)}
     >
+      <SubmenuBack label={openItem.label} onBack={() => closeSub(true)} />
       <MenuRows
         items={openItem.submenu}
         onItem={(item) => {
@@ -455,7 +470,7 @@ export function SidebarPopoverMenu({
 
       {anchored
         ? typeof document !== "undefined" && sheet ? createPortal(<>{sheet}{subSheet}</>, document.body) : null
-        : <>{sheet}{typeof document !== "undefined" && subSheet ? createPortal(subSheet, document.body) : null}</>}
+        : phone ? <OnPhoneBody>{sheet}{subSheet}</OnPhoneBody> : <>{sheet}{typeof document !== "undefined" && subSheet ? createPortal(subSheet, document.body) : null}</>}
     </div>
   );
 }

@@ -45,6 +45,7 @@ import { botAppScope } from "@/lib/bot-app-access";
 import { AppGrantPrompt, botsForApps, useAppGrants } from "./AppGrantPrompt";
 import { ServiceIcon, type ToolkitCard } from "./ServiceIcon"; import { AppsSection } from "./AppsSection";
 import { ACTION_PILL } from "./action-pill";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 export { ServiceIcon, type ToolkitCard } from "./ServiceIcon";
 
 export { preloadConnectedApps, type ConnectorInventory } from "@/lib/connected-apps";
@@ -471,12 +472,12 @@ export function PluginsPanel() {
         aria-modal="true"
         aria-labelledby="plugins-title"
         tabIndex={-1}
-        className="glass-surface glass-popup animate-pop-in relative flex max-w-[780px] flex-col overflow-hidden rounded-2xl"
+        className="glass-surface glass-popup animate-pop-in relative flex max-w-[760px] flex-col overflow-hidden rounded-2xl"
       >
         <header className="flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
           <div>
           <div className="flex items-center justify-between gap-3">
-            <h2 id="plugins-title" className="min-w-0 truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{t("apps.title")}</h2>
+            <h2 id="plugins-title" className="min-w-0 truncate text-[15px] max-md:text-[17px] font-semibold leading-7 text-ink">{t("apps.title")}</h2>
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
@@ -505,7 +506,7 @@ export function PluginsPanel() {
               <button
                 onClick={() => { setCardsRefresh((value) => value + 1); void loadConnectionInventory(true); }}
                 disabled={refreshing}
-                className="flex size-8 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-50"
+                className="ui-icon-button"
                 title={t("connectors.refreshTitle")}
                 aria-label={t("connectors.refreshTitle")}
               >
@@ -514,7 +515,7 @@ export function PluginsPanel() {
               <button data-tour="apps-close"
                 onClick={close}
                 aria-label={t("connectors.closeAria")}
-                className="flex size-8 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink"
+                className="ui-icon-button"
               >
                 <X size={18} />
               </button>
@@ -523,14 +524,14 @@ export function PluginsPanel() {
           <p className="mt-0.5 text-[13px] leading-5 text-ink-secondary">{t("apps.subtitle")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <label className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-control/70 px-3.5 focus-within:ring-1 focus-within:ring-accent">
+            <label className="ui-search min-w-0 flex-1">
               <Search size={15} className="shrink-0 text-ink-secondary" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t("connectors.searchPlaceholder")}
                 aria-label={t("connectors.searchPlaceholder")}
-                className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-ink placeholder:text-ink-secondary focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
               />
             </label>
             <button
@@ -793,7 +794,7 @@ export function PluginsPanel() {
         className="flex min-w-0 flex-col rounded-xl px-2 py-2 transition-colors hover:bg-raised/40"
       >
         <div className="flex items-center gap-3">
-          <ServiceIcon card={card} className="size-10 shrink-0 rounded-[8px]" />
+          <ServiceIcon card={card} className="size-10 shrink-0 rounded-lg" />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="truncate text-[14px] font-semibold leading-5 text-ink">{card.label}</span>
@@ -883,7 +884,7 @@ export function PluginsPanel() {
                   type="button"
                   onClick={() => appGrants.change(card.slug)}
                   aria-label={t("apps.whichBots", { app: card.label })}
-                  className="ms-auto shrink-0 rounded-full px-2 text-[12px] font-medium leading-5 text-accent-text transition-colors hover:bg-raised-hover"
+                  className="ui-button ui-button-quiet ui-button-sm ms-auto shrink-0 text-accent-text"
                 >
                   {t("apps.usedByChange")}
                 </button>
@@ -907,7 +908,7 @@ export function PluginsPanel() {
                         type="button"
                         disabled={busy}
                         onClick={() => void connect(card.slug, account.alias, account)}
-                        className="ms-auto shrink-0 rounded-full px-2 text-[12px] font-medium leading-5 text-accent-text transition-colors hover:bg-raised-hover disabled:opacity-40"
+                        className="ui-button ui-button-quiet ui-button-sm ms-auto shrink-0 text-accent-text"
                         aria-label={t("connectors.reconnectAria", { account: account.alias || account.id, service: card.label })}
                       >
                         {t("connectors.action.reconnect")}
@@ -916,11 +917,11 @@ export function PluginsPanel() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => {
-                        if (!window.confirm(disconnectAccountConfirmation(card.label, account))) return;
+                      onClick={async () => {
+                        if (!await askToConfirm(disconnectAccountConfirmation(card.label, account))) return;
                         disconnectAccount(card.slug, account.id);
                       }}
-                      className={cn("shrink-0 rounded-full px-2 text-[12px] font-medium leading-5 text-ink-secondary transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40", !reconnectable && "ms-auto")}
+                      className={cn("ui-button ui-button-quiet ui-button-sm shrink-0", !reconnectable && "ms-auto")}
                       aria-label={t("connectors.disconnectAria", {
                         account: account.alias || account.id,
                         service: card.label,
@@ -978,12 +979,12 @@ export function PluginsPanel() {
                 aria-label={accounts.length > 0
                   ? t("connectors.aliasAriaAnother", { service: card.label })
                   : t("connectors.aliasAriaNew", { service: card.label })}
-                className="h-8 min-w-0 flex-1 rounded-full bg-inset px-3 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none focus:ring-1 focus:ring-accent"
+                className="ui-field min-w-0 flex-1 rounded-full"
               />
               <button
                 type="submit"
                 disabled={busy || !aliasDraft.trim()}
-                className="inline-flex h-7 shrink-0 items-center rounded-full bg-accent px-3 text-[13px] font-medium leading-5 text-accent-ink disabled:opacity-40 touch:h-9"
+                className="ui-button ui-button-primary ui-button-md shrink-0"
               >
                 {t("connectors.action.continue")}
               </button>

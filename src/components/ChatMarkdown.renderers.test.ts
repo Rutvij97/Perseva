@@ -21,8 +21,6 @@ vi.mock("mdast-util-from-markdown", async (importOriginal) => {
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { ChatMarkdown, clearChatMarkdownCache } from "./ChatMarkdown";
 import { ThreadRefsContext, type ThreadRefsValue } from "./ThreadRefs";
-// This file tests inherited behaviour that this edition switches off (src/lib/edition.ts), so it switches it on.
-vi.mock("@/lib/edition", () => ({ edition: { upstreamNotices: true } }));
 
 const qa = { botId: "scout", botName: "Scout", threadId: "qa-245", title: "QA PR 245", activeAt: 1 };
 const before: ThreadRefsValue = { threads: [qa], currentBotId: "scout" };

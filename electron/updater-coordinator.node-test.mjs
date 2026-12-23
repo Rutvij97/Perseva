@@ -699,8 +699,6 @@ test("carries the release notes with the version, as one capped string", async (
   assert.equal(h.getState().releaseNotes, "- **Faster start.** Opens at once.");
 });
 
-// ---- Ubuntu .deb: install behind a password prompt, then reopen ----------
-
 test("elevated install: one click installs the staged package and reopens", async () => {
   const { h, calls } = elevatedHarness(() => Promise.resolve({ ok: true }));
   await downloadInto(h);

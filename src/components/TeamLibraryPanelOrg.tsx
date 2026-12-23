@@ -13,10 +13,10 @@ import {
 } from "@/lib/org-library";
 
 const GLYPHS = [
-  "bg-cyan-500/15 text-cyan-300",
-  "bg-purple-500/15 text-purple-300",
-  "bg-emerald-500/15 text-emerald-300",
-  "bg-orange-500/15 text-orange-300",
+  "bg-(--identity-cyan)/15 text-(--identity-cyan)",
+  "bg-(--identity-purple)/15 text-(--identity-purple)",
+  "bg-(--identity-green)/15 text-(--identity-green)",
+  "bg-(--identity-orange)/15 text-(--identity-orange)",
 ] as const;
 
 export function OrgLibraryTab({
@@ -92,7 +92,7 @@ function OrgPackageCard({
             onClick={() => onAdd(entry)}
             disabled={busy !== null}
             aria-label={t("orgLibrary.addAria", { name: entry.name })}
-            className="flex min-w-[72px] items-center justify-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-[13px] font-medium text-white hover:bg-accent/90 disabled:opacity-40"
+            className="ui-button ui-button-primary min-w-[72px]"
           >
             {adding && <Loader2 size={13} className="animate-spin" />}
             {adding ? t("orgLibrary.adding") : t("orgLibrary.add")}
@@ -111,7 +111,7 @@ function OrgPackageCard({
             onClick={() => onDetails(entry)}
             disabled={busy !== null}
             aria-label={t("orgLibrary.detailsAria", { name: entry.name })}
-            className="rounded-full px-2.5 py-1 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-40"
+            className="ui-button ui-button-quiet ui-button-md"
           >
             {t("orgLibrary.details")}
           </button>

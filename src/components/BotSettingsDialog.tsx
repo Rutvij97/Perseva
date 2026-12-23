@@ -105,7 +105,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
     switch (id) {
       case "overview":
         return overview === null && overviewError ? (
-          <div className="rounded-xl bg-card p-4 text-[13px] text-ink-secondary">{t("botSettings.overviewFailed")}</div>
+          <div className="ui-card p-4 text-[13px] text-ink-secondary">{t("botSettings.overviewFailed")}</div>
         ) : (
           <OverviewSection
             overview={overview}
@@ -153,7 +153,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
         return <VisibilitySection bot={bot} />;
       case "history":
         return history.rows === null && history.error ? (
-          <div className="rounded-xl bg-card p-4 text-[13px] text-ink-secondary">{t("botSettings.historyFailed")}</div>
+          <div className="ui-card p-4 text-[13px] text-ink-secondary">{t("botSettings.historyFailed")}</div>
         ) : (
           <HistorySection
             bot={bot}
@@ -198,14 +198,14 @@ export function BotSettingsDialog({ bot, overlay = false }: {
               type="button"
               onClick={() => dispatch({ type: "toggleSettings", open: false })}
               aria-label={t("botSettings.simple.close")}
-              className="rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
+              className="ui-icon-button ui-icon-button-md"
             >
               <X size={18} className="pointer-events-none" />
             </button>
           </span>
         </div>
 
-        <div className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-transparent bg-control/70 px-2.5 py-2 focus-within:border-focus">
+        <div className="ui-search mx-4 mb-2 shrink-0">
           <Search size={14} className="shrink-0 text-ink-secondary" />
           <input
             value={query}

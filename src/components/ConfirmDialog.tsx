@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { DialogScrim } from "./DialogScrim";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -43,6 +44,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         cancelAction.current();
         return;
       }
@@ -60,9 +62,9 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         }
       }
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       const target = opener?.isConnected && opener !== document.body ? opener : returnFocusRef?.current;
       target?.focus();
     };
@@ -78,12 +80,13 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   if (!open) return null;
 
   return createPortal(
-    <div
-      className={`fixed inset-0 ${props.layer ?? "z-50"} flex items-center justify-center bg-black/55 p-6`}
+    <DialogScrim
+      question
+      className={props.layer}
       onMouseDown={(event) => event.target === event.currentTarget && onCancel()}
     >
       <ConfirmDialogCard ref={dialogRef} cancelRef={cancelRef} {...props} />
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }
@@ -114,23 +117,18 @@ export function ConfirmDialogCard({
       aria-modal="true"
       aria-busy={pending}
       aria-labelledby="confirm-dialog-title"
-      aria-describedby="confirm-dialog-body"
-      className={cn(
-        "w-full max-w-[420px] rounded-2xl border bg-panel p-5 shadow-2xl",
-        danger ? "border-danger/30" : "border-hairline/50",
-      )}
+      aria-describedby={body ? "confirm-dialog-body" : undefined}
+      className="ui-modal w-full max-w-[420px] p-5"
     >
       <div className="flex items-start gap-3">
-        <span className={cn("mt-0.5 shrink-0", danger ? "text-danger" : "text-warning")}>
+        <span className={cn("mt-0.5 shrink-0", danger ? "text-danger" : "text-ink-secondary")}>
           {icon ?? <AlertTriangle size={18} />}
         </span>
         <div className="min-w-0">
           <h2 id="confirm-dialog-title" className="text-[15px] font-semibold text-ink">
             {title}
           </h2>
-          <p id="confirm-dialog-body" className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary">
-            {body}
-          </p>
+          {body && <p id="confirm-dialog-body" className="mt-1.5 text-[13px] leading-[18px] text-ink-secondary">{body}</p>}
         </div>
       </div>
       <div className="mt-5 flex justify-end gap-2">
@@ -139,21 +137,19 @@ export function ConfirmDialogCard({
           type="button"
           onClick={onCancel}
           disabled={pending}
-          className="rounded-xl px-4 py-2 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink"
+          className="ui-button ui-button-quiet"
         >
           {cancelLabel}
         </button>
         {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending}
-          className="rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-white hover:brightness-110">{alternative.label}</button>}
+          className="ui-button">{alternative.label}</button>}
         <button
           type="button"
           onClick={onConfirm}
           disabled={pending}
-          className={cn(
-            "rounded-xl px-4 py-2 text-[13px] font-medium",
-            danger ? "bg-danger text-white hover:brightness-110" : "bg-accent text-white hover:brightness-110",
-          )}
+          className={cn("ui-button", danger ? "ui-button-danger" : "ui-button-primary")}
         >
+          {pending && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
           {confirmLabel}
         </button>
       </div>

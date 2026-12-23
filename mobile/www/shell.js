@@ -11,10 +11,10 @@ const say = (id, text) => { const node = el(id); node.textContent = text; node.h
 
 const PROBLEMS = {
   "empty": "Nothing was scanned.",
-  "not-a-link": "That is not a Perseva pairing code. In Perseva on your server, open Settings → Computer, choose Create code under This server, and scan the code shown there.",
+  "not-a-link": "That is not a Perseva pairing code. In Perseva on your server, open Settings → Computers, choose Create code under This server, and scan the code shown there.",
   "no-address": "That code does not say where your server is. Type its address instead.",
   "no-code": "Type the pairing code Perseva shows.",
-  "computer-link": "That code is for pairing with a computer on the same Wi-Fi. This app connects to a Perseva server by its address: use the code from Settings → Computer → This server on the server itself.",
+  "computer-link": "That code is for pairing with a computer on the same Wi-Fi. This app connects to a Perseva server by its address: use the code from Settings → Computers → This server on the server itself.",
 };
 
 let trying = null;

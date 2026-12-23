@@ -11,6 +11,7 @@ import { api, useStore, type InstanceInfo } from "@/state/store";
 import { freeFallback } from "../../../shared/ai-ranking";
 import { OrganisationRow } from "./beats/OrganisationRow";
 import type { WelcomeAiNow } from "./welcome-ai";
+import { DialogScrim } from "@/components/DialogScrim";
 
 /** A local-model setup and a step finished in Terminal keep their own words; every other sign-in says the same plain line
  * instead of the setup's technical one. */
@@ -34,7 +35,7 @@ function OtherWay({ instance, open, onToggle }: { instance: InstanceInfo; open: 
           <InstanceProviderMark instance={instance} size={18} />
         </span>
         <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{engineDisplayName(instance)}</span>
-        <ChevronDown size={14} className={cn("shrink-0 text-ink-secondary transition-transform duration-200", open && "rotate-180")} />
+        <ChevronDown size={14} className={cn("shrink-0 text-ink-secondary transition-transform duration-(--motion)", open && "rotate-180")} />
       </button>
       {open && <EngineSetup instance={instance} {...setupFor(instance)} className="mx-4 mb-3.5 border-0 bg-inset" />}
     </div>
@@ -101,7 +102,7 @@ export function ConnectAi({ hosted = false, tested }: { hosted?: boolean; tested
               <button
                 type="button"
                 onClick={tested.retry}
-                className="-mx-2 mt-1.5 flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] font-medium text-ink transition-colors hover:bg-ink/[0.06]"
+                className="ui-button ui-button-quiet ui-button-md -mx-2 mt-1.5"
               >
                 <RefreshCw size={12} aria-hidden="true" />
                 {t("common.checkAgain")}
@@ -114,7 +115,7 @@ export function ConnectAi({ hosted = false, tested }: { hosted?: boolean; tested
             </p>
           )}
           {recommended ? (
-            <div data-ai-recommended={recommended.instanceId} className="animate-rise w-full rounded-2xl bg-card p-4 text-left">
+            <div data-ai-recommended={recommended.instanceId} className="animate-rise w-full ui-card p-4 text-left">
               <EngineSetup instance={recommended} {...setupFor(recommended)} className="border-0 bg-transparent p-0" />
             </div>
           ) : !tested && !backup && !failed ? (
@@ -125,7 +126,7 @@ export function ConnectAi({ hosted = false, tested }: { hosted?: boolean; tested
       {failed && <p role="alert" className="mt-2 text-[13px] text-danger">{t("onboarding.engines.error")}</p>}
 
       {(organisation || others.length > 0) && (
-        <div className="mt-3 w-full divide-y divide-hairline/40 overflow-hidden rounded-2xl bg-card text-left">
+        <div className="mt-3 w-full divide-y divide-hairline/40 overflow-hidden ui-card text-left">
           {organisation && (
             <OrganisationRow
               bridge={organisation}
@@ -155,8 +156,8 @@ export function ConnectAi({ hosted = false, tested }: { hosted?: boolean; tested
 /** "Connect an AI": every way to connect one, over the first screen or the chat, until it is closed. */
 export function ConnectAiDialog({ hosted = false, tested, onClose }: { hosted?: boolean; tested: WelcomeAiNow | null; onClose: () => void }) {
   return (
-    <div
-      className="ui-scrim fixed inset-0 z-[60] flex items-center justify-center p-4"
+    <DialogScrim
+      className="z-[60]"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <div
@@ -170,12 +171,12 @@ export function ConnectAiDialog({ hosted = false, tested, onClose }: { hosted?: 
           event.stopPropagation();
           onClose();
         }}
-        className="ui-modal animate-pop-in flex max-h-[min(640px,calc(100dvh-32px))] w-[440px] max-w-full flex-col overflow-hidden text-left"
+        className="ui-modal flex max-h-[min(640px,calc(100dvh-32px))] w-[420px] max-w-full flex-col overflow-hidden text-left"
       >
         <div className="flex h-[52px] shrink-0 items-center justify-between pl-4 pr-3">
           <h2 id="connect-ai-title" className="text-[14px] font-semibold leading-[22px] text-ink">{t("onboarding.meet.connectAi")}</h2>
           <button type="button" autoFocus onClick={onClose} aria-label={t("common.close")} title={t("common.close")}
-            className="flex size-7 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
+            className="ui-icon-button ui-icon-button-md">
             <X size={16} />
           </button>
         </div>
@@ -184,6 +185,6 @@ export function ConnectAiDialog({ hosted = false, tested, onClose }: { hosted?: 
           <ConnectAi hosted={hosted} tested={tested} />
         </div>
       </div>
-    </div>
+    </DialogScrim>
   );
 }

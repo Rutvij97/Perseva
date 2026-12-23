@@ -219,7 +219,7 @@ export function AndroidDevicePanel({ status }: { status: AndroidDeviceStatus }) 
 
   return (
     <div className="space-y-3 pb-5">
-      <div className="rounded-xl bg-card p-4">
+      <div className="ui-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-[15px] font-medium text-ink">
@@ -229,7 +229,7 @@ export function AndroidDevicePanel({ status }: { status: AndroidDeviceStatus }) 
               {t("computer.android.usbSubtitle")}
             </div>
           </div>
-          <span className="flex shrink-0 items-center gap-1 text-[11px] text-success">
+          <span className="flex shrink-0 items-center gap-1 text-[12px] text-success">
             <ShieldCheck size={12} /> {t("computer.android.usb")}
           </span>
         </div>
@@ -292,7 +292,7 @@ export function AndroidDevicePanel({ status }: { status: AndroidDeviceStatus }) 
             onPointerCancel={() => {
               pointerRef.current = null;
             }}
-            className="mx-auto flex h-[520px] w-full touch-none cursor-pointer items-center justify-center overflow-hidden overscroll-none rounded-[28px] bg-black outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-accent"
+            className="mx-auto flex h-[520px] w-full touch-none cursor-pointer items-center justify-center overflow-hidden overscroll-none rounded-sheet bg-black outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-accent"
           >
             {frame ? (
               <img
@@ -315,24 +315,24 @@ export function AndroidDevicePanel({ status }: { status: AndroidDeviceStatus }) 
           <div className="grid grid-cols-3 gap-2">
             <button
               onClick={() => send({ type: "key", key: "back" })}
-              className="flex items-center justify-center gap-1.5 rounded-lg bg-raised py-2 text-[12px] text-ink hover:bg-raised-hover"
+              className="ui-button"
             >
               <ArrowLeft size={13} /> {t("computer.android.back")}
             </button>
             <button
               onClick={() => send({ type: "key", key: "home" })}
-              className="flex items-center justify-center gap-1.5 rounded-lg bg-raised py-2 text-[12px] text-ink hover:bg-raised-hover"
+              className="ui-button"
             >
               <Circle size={12} /> {t("computer.android.home")}
             </button>
             <button
               onClick={() => send({ type: "key", key: "recent" })}
-              className="flex items-center justify-center gap-1.5 rounded-lg bg-raised py-2 text-[12px] text-ink hover:bg-raised-hover"
+              className="ui-button"
             >
               <RotateCcw size={13} /> {t("computer.android.recent")}
             </button>
           </div>
-          <div className="text-center text-[11px] leading-relaxed text-ink-secondary">
+          <div className="text-center text-[12px] leading-relaxed text-ink-secondary">
             {t("computer.android.hint")}
           </div>
         </>
@@ -344,7 +344,7 @@ export function AndroidDevicePanel({ status }: { status: AndroidDeviceStatus }) 
         </div>
       )}
 
-      <div className="rounded-xl bg-card p-4">
+      <div className="ui-card p-4">
         <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
           <Usb size={15} className="text-accent" /> {t("computer.android.setupTitle")}
         </div>
@@ -363,10 +363,10 @@ export function AndroidDevicePanel({ status }: { status: AndroidDeviceStatus }) 
             {t("computer.android.step3b")}
           </li>
         </ol>
-        <div className="mt-2 text-[11px] leading-relaxed text-ink-secondary">
+        <div className="mt-2 text-[12px] leading-relaxed text-ink-secondary">
           {t("computer.android.agentNote")}
         </div>
-        <div className="mt-2 rounded-lg bg-inset px-3 py-2 text-[11px] leading-relaxed text-ink-secondary">
+        <div className="mt-2 rounded-lg bg-inset px-3 py-2 text-[12px] leading-relaxed text-ink-secondary">
           {t("computer.android.harnessNote")}
         </div>
       </div>

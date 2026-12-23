@@ -138,7 +138,7 @@ export function PersevaWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
   };
 
   return (
-    <div ref={overlayRef} className={cn("fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-6 pb-6 pt-[min(6vh,48px)]", advanced ? "bg-black/55" : "ui-scrim", leaving && "pointer-events-none")} data-perseva-welcome="">
+    <div ref={overlayRef} className={cn("fixed inset-0 z-50 flex justify-center overflow-y-auto p-6 max-md:p-4", advanced ? "bg-black/55" : "ui-scrim", leaving && "pointer-events-none")} data-perseva-welcome="">
       <div
         ref={dialogRef}
         role="dialog"
@@ -151,7 +151,7 @@ export function PersevaWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
           event.preventDefault();
           if (editing && panelRef.current?.contains(event.target as Node)) { setEditing(false); pictureRef.current?.focus(); } else dismiss();
         }}
-        className={cn("animate-pop-in w-full max-w-[460px] rounded-2xl px-6 pb-5 pt-5", advanced ? "border border-hairline/50 bg-panel shadow-2xl" : "ui-modal border-0")}
+        className={cn("m-auto animate-pop-in w-full max-w-[420px] rounded-2xl px-6 pb-5 pt-5", advanced ? "border border-hairline/50 bg-menu shadow-menu" : "ui-modal border-0")}
       >
         <div className="flex flex-col items-center text-center">
           <button
@@ -164,17 +164,17 @@ export function PersevaWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
             onClick={() => setEditing(!editing)}
             onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
             onDrop={drop}
-            className="group relative rounded-full p-1 transition-transform duration-200 ease-out hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            className="group relative rounded-full p-1 transition-transform duration-(--motion) ease-out hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           >
-            <span className="pointer-events-none absolute inset-1 rounded-full ring-0 ring-accent/35 transition-[box-shadow] duration-200 group-hover:ring-2 group-focus-visible:ring-2" aria-hidden="true" />
+            <span className="pointer-events-none absolute inset-1 rounded-full ring-0 ring-accent/35 transition-[box-shadow] duration-(--motion) group-hover:ring-2 group-focus-visible:ring-2" aria-hidden="true" />
             <span ref={avatarRef} data-perseva-welcome-avatar="" className="block drop-shadow-[0_10px_24px_rgba(0,0,0,0.22)]">
               <BotAvatar bot={preview} size={96} label={name} motion="arrive" />
             </span>
-            <span aria-hidden="true" className="absolute bottom-2 right-2 flex size-7 items-center justify-center rounded-full border border-hairline/60 bg-panel text-ink-secondary shadow-sm transition-colors group-hover:text-ink">
+            <span aria-hidden="true" className="absolute bottom-2 right-2 flex size-7 items-center justify-center rounded-full border border-hairline/60 bg-panel text-ink-secondary transition-colors group-hover:text-ink">
               <Pencil size={13} />
             </span>
           </button>
-          <h2 id="perseva-welcome-title" className={cn("mt-3 text-ink", advanced ? "text-[20px] font-semibold" : "text-[17px] font-medium leading-6 tracking-[-0.008em]")}>{t("persevaWelcome.title", { name })}</h2>
+          <h2 id="perseva-welcome-title" className={cn("mt-3 text-[17px] leading-6 text-ink", advanced ? "font-semibold" : "font-medium")}>{t("persevaWelcome.title", { name })}</h2>
           <ul className="mt-3 space-y-1.5 text-left text-[14px] leading-snug text-ink-secondary">
             {([[Sparkles, "persevaWelcome.line.helper"], [BookOpen, "persevaWelcome.line.knows"], [Wand2, "persevaWelcome.line.setup"], [Crown, "persevaWelcome.line.powers"]] as const).map(([Icon, key]) => (
               <li key={key} className="flex items-start gap-2.5"><Icon size={15} className="mt-0.5 shrink-0 text-ink-tertiary" aria-hidden="true" />{t(key)}</li>
@@ -188,7 +188,7 @@ export function PersevaWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
           inert={!editing}
           aria-hidden={!editing}
           data-perseva-welcome-panel={editing ? "open" : "closed"}
-          className={cn("grid transition-[grid-template-rows,opacity] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          className={cn("grid transition-[grid-template-rows,opacity] duration-(--motion-slow) ease-out motion-reduce:transition-none",
             editing ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
         >
           <div className="min-h-0 overflow-hidden">
@@ -198,13 +198,13 @@ export function PersevaWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
           </div>
         </div>
 
-        <div className={cn("mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center", advanced ? "sm:justify-between" : "sm:justify-end")}>
+        <div className={cn("mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end")}>
           <button type="button" data-perseva-welcome-later="" onClick={() => choose(false)} title={t("persevaWelcome.notNowHint", { name })}
-            className={advanced ? "rounded-full px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised-hover hover:text-ink" : "ui-button ui-button-pill"}>
+            className={cn("ui-button", advanced && "ui-button-quiet")}>
             {t("persevaWelcome.notNow")}
           </button>
           <button type="button" data-perseva-welcome-add="" onClick={() => choose(true)}
-            className={advanced ? "rounded-full bg-accent px-5 py-2.5 text-[14px] font-medium text-accent-ink hover:brightness-110" : "ui-button ui-button-pill ui-button-primary"}>
+            className="ui-button ui-button-primary">
             {t("persevaWelcome.add", { name })}
           </button>
         </div>

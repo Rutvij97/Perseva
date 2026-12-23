@@ -27,7 +27,7 @@ export function PhoneTabBar({ current, waiting = 0, calendarAlert = false, proje
   onSelect: (tab: PhoneTab) => void;
 }) {
   return (
-    <nav aria-label={t("phone.tabs")} data-phone-tabs className="flex h-[58px] shrink-0 items-stretch border-t border-hairline bg-app px-1 md:hidden">
+    <nav aria-label={t("phone.tabs")} data-phone-tabs className="relative z-40 flex h-(--phone-tab-bar) shrink-0 animate-fade-in items-stretch border-t border-hairline bg-app px-1 md:hidden">
       {PHONE_TABS.filter((tab) => !hidden.includes(tab)).map((tab) => {
         const { icon: Icon, label } = TABS[tab];
         const active = tab === current;
@@ -37,7 +37,7 @@ export function PhoneTabBar({ current, waiting = 0, calendarAlert = false, proje
             className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60", active ? "text-accent" : "text-ink-secondary")}>
             <span className="relative flex">
               <Icon size={22} strokeWidth={active ? 2 : 1.75} aria-hidden="true" />
-              {tab === "inbox" && waiting > 0 && <span aria-hidden="true" data-phone-tab-count className="absolute -right-2.5 -top-1.5 flex min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-semibold leading-4 text-panel ring-2 ring-app">{waiting > 9 ? "9+" : waiting}</span>}
+              {tab === "inbox" && waiting > 0 && <span aria-hidden="true" data-phone-tab-count className="absolute -right-2.5 -top-1.5 flex min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[11px] font-semibold leading-4 text-panel ring-2 ring-app">{waiting > 9 ? "9+" : waiting}</span>}
               {tab === "calendar" && calendarAlert && <span aria-hidden="true" data-phone-tab-dot className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-danger ring-2 ring-app" />}
               {tab === "projects" && projectsUnread && <span aria-hidden="true" data-phone-tab-dot="unread" className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-accent ring-2 ring-app" />}
             </span>

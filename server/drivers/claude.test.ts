@@ -1987,6 +1987,21 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.argv).toContain("--strict-mcp-config");
   });
 
+  it("reads --help again after a read that failed, and passes --autocompact once it answers", async () => {
+    const dump = join(scratch, "help-failed-once.json");
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_HELP_FAILS_ONCE: join(scratch, "help-failed-once") });
+    await instance.snapshot();
+    let turn = 0;
+    await expect.poll(async () => {
+      await instance.snapshot();
+      const threadId = `t-help-failed-once-${turn += 1}`;
+      await instance.adapter.sendTurn({ threadId, text: "hi" });
+      await recorder.until((e) => e.type === "turn.completed" && e.threadId === threadId);
+      const { argv } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[] };
+      return argv[argv.indexOf("--autocompact") + 1];
+    }, { timeout: 15_000 }).toBe("200000");
+  });
+
   it("drops --autocompact after the CLI rejects it as an unknown option, relaunching on the same cursor", async () => {
     const dump = join(scratch, "rejects-autocompact.json");
     const refused = join(scratch, "refused-autocompact.jsonl");

@@ -18,7 +18,7 @@ protocols:
 # stranded on its installed version.
 publish:
   - provider: github
-    owner: milind-soni
+    owner: Rutvij97
     repo: Perseva
 
 directories:
@@ -38,6 +38,7 @@ files:
   - electron/**
   - "!electron/**/*.test.*"
   - "!electron/**/*.node-test.*"
+  - "!electron/updater-test-fixture.mjs"
   - "!electron/resources/speech-helper"
   - "!electron/resources/speech-helper.swift"
   - "!electron/resources/speech-helper-Info.plist"

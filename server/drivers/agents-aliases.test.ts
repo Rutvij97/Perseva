@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isOutboundTool } from "../../shared/outbound.ts";
-import { WIDGET_SAMPLES } from "../../shared/widget-samples.ts";
+import { WIDGET_SAMPLES } from "../../shared/testing/widget-samples.ts";
 import { AGENTS_ACTION_TOOLS, AGENTS_TOOL_ALIASES, agentsCallIdentities, agentsCallMember, resolveAgentsCall } from "../../shared/agents-tool-names.ts";
 import { allowsTool } from "../../shared/tool-scope.ts";
 import { isReadOnlyAgentTool } from "../agent-tool-policy.ts";

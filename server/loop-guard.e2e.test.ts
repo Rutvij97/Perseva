@@ -77,7 +77,6 @@ it("leaves a stuck turn alone when switched off; on, tells it at 5 in a row and 
   const isReply = (message: any) => message.role === "bot" && message.kind === "text" && String(message.text).startsWith("reply to:");
 
   try {
-    // ── switched off: the same failure twelve times, and nothing is done ──
     await api("PATCH", "/api/config", { loopGuard: { enabled: false } });
     const quiet = await start("Quiet");
     writeFileSync(gate, "ok");
@@ -111,7 +110,6 @@ it("leaves a stuck turn alone when switched off; on, tells it at 5 in a row and 
     rmSync(gate);
     rmSync(received);
 
-    // ── on, with a stop count: stopped at the tenth in a row ──
     // a patch of one knob keeps the others: the guard is still on
     await api("PATCH", "/api/config", { loopGuard: { stopAt: 10 } });
     const stopped = await start("Stopped", 10);

@@ -2081,7 +2081,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const taskWrites = useRef(new Map<string, { botId: string; updatesDefault: boolean; promise: Promise<BotAnnouncement>; execution: Promise<unknown>; patch: TaskUpdatePatch }>()).current;
   const withTaskWrites = (bot: BotAnnouncement): BotAnnouncement => ({
     ...bot,
-    tasks: bot.tasks?.map((task) => ({ ...task, ...taskPatchFields(taskWrites.get(task.threadId)?.patch ?? {}) })),
+    tasks: bot.tasks?.map((task) => taskWrites.has(task.threadId) ? { ...task, ...taskPatchFields(taskWrites.get(task.threadId)!.patch) } : task),
   });
   const [state, rawDispatch] = useReducer(reducer, initialState, (initial) => withRememberedTrayPin(restoreBotSettingsSection(initial)));
   const stateRef = useRef(state), selectionRevision = useRef(0);

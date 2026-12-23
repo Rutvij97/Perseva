@@ -15,6 +15,7 @@ import { closeMessageDb,
   liveAppRows,
   latestPersonLineAts,
   logNotification,
+  openOptionCardsForTools,
   openRescueMessages,
   latestSaidByBot,
   markNotificationLogRead,
@@ -62,6 +63,23 @@ describe("message-db", () => {
     const thread = readThread("t1", legacy("t1"));
     expect(thread.messages.map((m) => m.text)).toEqual(["hello, edited", "world"]);
     expect(thread.activeLeafId).toBe("m2");
+  });
+
+  it("lists only the option cards still open for the tools named, oldest first", () => {
+    const card = (id: string, tool: string, extra: Record<string, unknown> = {}) =>
+      msg(id, "", { role: "bot", kind: "options", card: { title: "Q", subtitle: "", options: ["Allow", "Deny"], requestId: `r-${id}`, tool, ...extra } } as Partial<Message>);
+    insertMessage("t1", card("open-1", "ask_bot"));
+    insertMessage("t1", card("answered", "ask_bot", { answered: "allow" }));
+    insertMessage("t2", card("dismissed", "ask_bot", { dismissed: true }));
+    insertMessage("t2", card("no-request", "ask_bot", { requestId: undefined }));
+    insertMessage("t2", card("other-tool", "Bash"));
+    insertMessage("t2", card("open-2", "delegate_bot", { dismissed: false }));
+    insertMessage("t3", card("blank-answer", "ask_bot", { answered: "", dismissed: null }));
+    insertMessage("t3", card("blank-request", "ask_bot", { requestId: "" }));
+    insertMessage("t3", card("answered-flag", "ask_bot", { answered: true }));
+    insertMessage("t2", msg("words", "{\"card\":{\"tool\":\"ask_bot\",\"requestId\":\"r\"}}"));
+    expect(openOptionCardsForTools(["ask_bot", "delegate_bot"])).toEqual([{ threadId: "t1", messageId: "open-1" }, { threadId: "t2", messageId: "open-2" }, { threadId: "t3", messageId: "blank-answer" }]);
+    expect(openOptionCardsForTools([])).toEqual([]);
   });
 
   it("lists the live pages, newest first, up to the limit", () => {

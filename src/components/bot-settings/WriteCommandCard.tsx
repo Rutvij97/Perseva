@@ -60,7 +60,7 @@ export function WriteCommandCard({ bot, taken, onSaved }: { bot: Bot; taken: rea
   };
 
   return (
-    <div className="rounded-xl bg-card p-4">
+    <div className="ui-card p-4">
       <div className="flex items-center gap-2">
         <SquareSlash size={16} className="text-ink-secondary" />
         <div className="text-[15px] font-medium text-ink">{t("skills.write.title")}</div>
@@ -108,7 +108,7 @@ export function WriteCommandCard({ bot, taken, onSaved }: { bot: Bot; taken: rea
           <button
             type="submit"
             disabled={saving || Boolean(problem)}
-            className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+            className="ui-button shrink-0"
           >
             {saving ? t("skills.write.saving") : t("skills.write.save")}
           </button>

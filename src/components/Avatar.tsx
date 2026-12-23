@@ -21,9 +21,6 @@ import { t } from "@/lib/i18n";
 import { CarvedAvatar } from "./CarvedAvatar";
 import { steelBodyImage } from "@/lib/steel-body";
 
-export const EYE_SCALE = 1.12;
-export const MOUTH_WEIGHT = 11;
-
 const POINTER_GAZE = { forward: 1, authored: 0.25 };
 
 interface MotionFaces
@@ -368,7 +365,7 @@ export function InitialsAvatar({
   return (
     <div
       className={cn("flex shrink-0 items-center justify-center rounded-full bg-raised text-ink-secondary font-medium", className)}
-      style={{ width: size, height: size, fontSize: fontSize ?? size * 0.38 }}
+      style={{ width: size, height: size, fontSize: fontSize ?? Math.round(size * 0.38) }}
     >
       {fallback ?? initials}
     </div>

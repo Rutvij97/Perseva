@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { overBudget } from "../core/context/budgets.ts";
+import { overBudget } from "../core/testing/budgets.ts";
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
 
 const agents = (name: string, input: Record<string, unknown>) => ({ name, server: "agents", input });

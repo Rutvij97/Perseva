@@ -107,14 +107,14 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
 
   return (
     <section data-setup-card={message.id} aria-label={title} aria-busy={busy || pending || updating || undefined} onKeyDown={quiet || pending ? undefined : byLetter}
-      className="w-full max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-[18px] bg-composer px-2 pb-2 pt-3 ring-[0.5px] ring-ink/10">
+      className="w-full max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-bubble bg-composer px-2 pb-2 pt-3 ring-[0.5px] ring-ink/10">
       <div className="flex items-start justify-between gap-2 ps-3 pe-1">
         <div className="min-w-0">
-          <h3 dir="auto" className="py-px text-[16px] font-semibold leading-[22px] text-ink">{title}</h3>
+          <h3 dir="auto" className="py-px text-[15px] font-semibold leading-[22px] text-ink">{title}</h3>
           {!settled && <p dir="auto" className="text-[13px] leading-[18px] text-ink-tertiary">{t("chat.setupCard.hint", { name: bot.name })}</p>}
         </div>
         {!settled && <button type="button" onClick={close} aria-label={t("common.close")} title={t("common.close")}
-          className="-mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink-secondary">
+          className="ui-icon-button ui-icon-button-md -mt-0.5 shrink-0">
           <X size={15} aria-hidden="true" />
         </button>}
       </div>
@@ -183,7 +183,7 @@ function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
         <bdi dir="auto" className="min-w-0 truncate">{t("composer.setupRequest.waiting", { name: bot.name })}</bdi>
         <button type="button" data-setup-request-cancel="" onClick={stop} disabled={stopping}
           aria-label={t("composer.setupRequest.cancel", { name: bot.name })} title={t("composer.setupRequest.cancel", { name: bot.name })}
-          className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink">
+          className="ui-icon-button ui-icon-button-sm shrink-0">
           <X size={12} />
         </button>
       </span>

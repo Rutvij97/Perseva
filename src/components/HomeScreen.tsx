@@ -57,7 +57,7 @@ function RemoveFromList({ name, remove }: { name: string; remove: () => Promise<
   };
   return <div data-home-remove className="flex flex-col items-start gap-2">
     {asking
-      ? <div role="alertdialog" aria-label={t("rail.remove")} className="flex flex-col gap-2 rounded-xl border border-hairline/70 bg-card/70 px-4 py-3">
+      ? <div role="alertdialog" aria-label={t("rail.remove")} className="flex flex-col gap-2 ui-card px-4 py-3">
         <p className="text-[13px] leading-relaxed text-ink">{t("rail.removeAsk", { name })}</p>
         <div className="flex gap-2">
           <button type="button" data-home-remove-confirm className="ui-button ui-button-primary" disabled={busy} onClick={confirm}>{t("rail.removeYes")}</button>
@@ -97,7 +97,7 @@ export function HomeScreen({ bridge }: { bridge: HomeBridge }) {
   return (
     <main data-home-screen={view?.screen ?? "opening"} className="flex min-h-screen items-center justify-center bg-app px-6 text-ink" style={{ WebkitAppRegion: "drag" } as React.CSSProperties}>
       <div className="flex w-full max-w-[420px] flex-col items-start gap-3" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}>
-        <p role="status" className="flex items-center gap-2 text-[20px] font-semibold">
+        <p role="status" className="flex items-center gap-2 text-[17px] font-semibold">
           {text.busy && <span aria-hidden="true" className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-hairline border-t-accent" />}
           {text.title}
         </p>
@@ -122,7 +122,7 @@ export function SignedOutAtHome({ bridge, fallback }: { bridge: Pick<HomeBridge,
   if (refused) return <>{fallback}</>;
   return (
     <main data-home-screen="opening" className="flex min-h-screen items-center justify-center bg-app px-6 text-ink">
-      <p role="status" className="w-full max-w-[420px] text-[20px] font-semibold">{t("homeScreen.opening")}</p>
+      <p role="status" className="w-full max-w-[420px] text-[17px] font-semibold">{t("homeScreen.opening")}</p>
     </main>
   );
 }

@@ -938,6 +938,11 @@ describe("agents-proxy MCP surface", () => {
     expect(slow.result.content[0].text).toContain("ran past its time limit");
     expect(slow.result.content[0].text).toContain("partial");
 
+    execResponse = { exitCode: 1, stdout: "", stderr: "npm error code 1\n", timedOut: false, memoryKilled: true };
+    const starved = await callTool("vm_exec", { command: "npm ci" });
+    expect(starved.result.isError).toBe(true);
+    expect(starved.result.content[0].text).toBe("exit code 1: this computer ran out of memory while the command ran, and a process in it was killed. Running it again the same way, or with a longer time limit, will not help; make it use less memory (fewer parallel jobs, a smaller heap, or the work in parts).\n--- stderr ---\nnpm error code 1");
+
     execStatus = 409;
     execResponse = { error: "You have no Local VM desktop in this turn, so there is nowhere to run a command." };
     const none = await callTool("vm_exec", { command: "ls" });

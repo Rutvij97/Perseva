@@ -123,24 +123,3 @@ export function mentionablePeople(people: ReadonlyArray<{ key: string; name: str
     return { key: person.key, names };
   }).filter((person) => person.names.length > 0);
 }
-
-/** The teammates a text tags, in prose only (never inside code), each once with the line or paragraph that tags them.
- * Only a longer bot name wins; a tie is the teammate's, as for the person's own tag. */
-export function teammateMentions(text: string, people: readonly MentionablePerson[], botNames: readonly string[] = []): Array<{ key: string; excerpt: string }> {
-  const prose = proseOnly(text);
-  const found = new Map<string, string>();
-  let at = -1;
-  while ((at = prose.indexOf("@", at + 1)) !== -1) {
-    if (!isMentionBoundary(prose, at)) continue;
-    const rest = prose.slice(at + 1);
-    let best: { key: string; length: number } | null = null;
-    for (const person of people) {
-      const length = personTagAt(rest, person.names, botNames);
-      if (length !== undefined && (!best || length > best.length)) best = { key: person.key, length };
-    }
-    if (!best) continue;
-    if (!found.has(best.key)) found.set(best.key, excerptAround(text, { start: at, end: at + best.length + 1 }));
-    at += best.length;
-  }
-  return [...found].map(([key, excerpt]) => ({ key, excerpt }));
-}

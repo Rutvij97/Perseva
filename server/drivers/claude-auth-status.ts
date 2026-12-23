@@ -37,11 +37,3 @@ export function claudeAuthStatus(
     });
   });
 }
-
-export async function claudeSignedIn(
-  cli: string,
-  env: NodeJS.ProcessEnv,
-  run: typeof execCli = execCli,
-): Promise<boolean> {
-  return (await claudeAuthStatus(cli, env, run)).authenticated === true;
-}

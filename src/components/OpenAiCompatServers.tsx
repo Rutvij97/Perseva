@@ -124,7 +124,7 @@ function AddedServers({ servers }: { servers: ReturnType<typeof addedServers> })
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[12px] text-ink">{server.displayName}</div>
-              {server.url && <div className="truncate font-mono text-[11px] text-ink-secondary">{server.url}</div>}
+              {server.url && <div className="truncate font-mono text-[12px] text-ink-secondary">{server.url}</div>}
             </div>
             <ReplyWaitSelect
               server={server}

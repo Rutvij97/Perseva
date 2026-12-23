@@ -1,7 +1,7 @@
 // Security: the harness holds the cloud provider keys; the renderer never talks to ElevenLabs or Fish Audio itself.
 import { DEFAULT_OPENAI_VOICE, OPENAI_VOICES } from "../../shared/openai-voice";
 import { useEffect, useRef, useState } from "react";
-import { Check, Loader2, Volume2 } from "lucide-react";
+import { Loader2, Volume2 } from "lucide-react";
 
 import { api, useStore, type Bot, type ConfigStatus } from "@/state/store";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
@@ -283,7 +283,7 @@ export function VoiceSettings({
   const everyReply = bot.voiceNoteEveryReply ?? tts?.everyReply === true;
 
   return (
-    <div className="rounded-xl bg-card p-4">
+    <div className="ui-card p-4">
       <div className="text-[15px] font-medium text-ink">{t("voice.title")}</div>
       {(localMacClient || workspaceConfigurationLocked) && (
         <div className="mt-0.5 text-[13px] text-ink-secondary">{t(localMacClient ? "voice.macChoice" : "voice.agentChoice")}</div>
@@ -310,7 +310,7 @@ export function VoiceSettings({
                 onClick={() => chooseDeviceProvider(option.value)}
                 className={cn(
                   "rounded-lg px-3.5 py-1.5 text-[13px] transition-colors disabled:opacity-50",
-                  deviceProvider === option.value ? "bg-raised text-ink shadow" : "text-ink-secondary hover:text-ink",
+                  deviceProvider === option.value ? "bg-raised text-ink" : "text-ink-secondary hover:text-ink",
                 )}
               >
                 {option.label}
@@ -364,7 +364,7 @@ export function VoiceSettings({
         <div className="mb-1.5 flex items-center gap-2 text-[13px] text-ink-secondary">
           <span className={cn("size-1.5 rounded-full", configured ? "bg-success" : "bg-raised-hover")} />
           <span>{t("voice.providerKey", { provider: cloudProvider.name })}</span>
-          {configured && <span className="text-[11px] text-success">{included ? t("keys.includedWithCloudPro") : t("voice.connected")}</span>}
+          {configured && <span className="text-[12px] text-success">{included ? t("keys.includedWithCloudPro") : t("voice.connected")}</span>}
         </div>
         <div className="flex gap-2">
           <input
@@ -375,14 +375,14 @@ export function VoiceSettings({
             placeholder={configured && !included ? t("voice.keySavedPlaceholder") : cloudProvider.placeholder}
             aria-label={t("voice.keyLabel", { name: cloudProvider.name })}
             autoComplete="off"
-            className="w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
+            className="ui-field"
           />
           <button
             onClick={() => void saveKey()}
             disabled={saving || !key.trim()}
-            className="flex w-[72px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-control py-2 text-[13px] text-ink hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-button min-w-[72px] shrink-0"
           >
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <><Check size={13} />{t("common.save")}</>}
+            {saving ? <Loader2 size={13} className="animate-spin" /> : t("common.save")}
           </button>
         </div>
         {!configured && (
@@ -436,7 +436,7 @@ export function VoiceSettings({
         <div className="mb-1.5 flex items-center gap-2 text-[13px] text-ink-secondary">
           <span className={cn("size-1.5 rounded-full", configured ? "bg-success" : "bg-raised-hover")} />
           <span>{t("voice.chatterboxServer")}</span>
-          {configured && <span className="text-[11px] text-success">{t("common.saved")}</span>}
+          {configured && <span className="text-[12px] text-success">{t("common.saved")}</span>}
         </div>
         <div className="flex gap-2">
           <input
@@ -448,14 +448,14 @@ export function VoiceSettings({
             aria-label={t("voice.chatterboxAddress")}
             autoComplete="off"
             spellCheck={false}
-            className="w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
+            className="ui-field"
           />
           <button
             onClick={() => void saveServer()}
             disabled={savingServer || !serverUrl.trim()}
-            className="flex w-[72px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-control py-2 text-[13px] text-ink hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-button min-w-[72px] shrink-0"
           >
-            {savingServer ? <Loader2 size={13} className="animate-spin" /> : <><Check size={13} />{t("common.save")}</>}
+            {savingServer ? <Loader2 size={13} className="animate-spin" /> : t("common.save")}
           </button>
         </div>
         <input
@@ -467,7 +467,7 @@ export function VoiceSettings({
           aria-label={t("voice.chatterboxModel")}
           autoComplete="off"
           spellCheck={false}
-          className="mt-2 w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
+          className="ui-field mt-2"
         />
         <div className="mt-1.5 text-[12px] leading-relaxed text-ink-secondary">
           {t("voice.chatterboxHelp")}{" "}
@@ -547,7 +547,7 @@ export function VoiceSettings({
               aria-busy={preparingSample}
               title={ready ? t("voice.hear") : t("voice.pickFirst")}
               aria-label={t("voice.hear")}
-              className="flex w-[72px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-control py-2 text-[13px] text-ink hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="ui-button min-w-[72px] shrink-0"
             >
               {preparingSample ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={14} />} {t("voice.try")}
             </button>

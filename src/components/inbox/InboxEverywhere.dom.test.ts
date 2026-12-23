@@ -141,7 +141,7 @@ describe("an older server, with no inbox off a team", () => {
     await refreshInbox();
     await mount(createElement("div", null, row(), createElement(SidebarActiveThreads, { entries: [], icons: false, phone: false, dispatch: vi.fn() })));
     expect(inboxButton(), "no row where there is no inbox").toBeNull();
-    await click('[aria-label="Active Threads"]');
+    await click('[aria-label="Active threads"]');
     expect(document.body.textContent).toContain("No active threads");
     setTeamPeople({ people: [], me: null, admin: true, needsYou: [{ kind: "question", id: "q", at: AT, botId: "eli", threadId: "t", text: "Which?" }] });
     await mount(createElement(NeedsYouButton));

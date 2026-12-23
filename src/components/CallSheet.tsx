@@ -12,6 +12,7 @@ import type { Message } from "@/state/store";
 import { approvalCardOutcome, toolLabel } from "./ApprovalCard";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { WorkingDots } from "./WorkingIndicator";
+import { DialogScrim } from "@/components/DialogScrim";
 
 type LineState = "done" | "stopped" | "open" | "neutral";
 
@@ -101,8 +102,7 @@ export function CallSheet({ message, transcript, botName, threadId, busy, partia
   const title = call.title?.trim() || t("chat.callRecord.title", { name: botName });
   const when = new Date(call.startedAt || call.endedAt).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "short" });
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 sm:p-6"
+    <DialogScrim
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <div
@@ -112,23 +112,23 @@ export function CallSheet({ message, transcript, botName, threadId, busy, partia
         aria-modal="true"
         aria-labelledby="call-sheet-title"
         data-testid="call-sheet"
-        className="animate-pop-in flex max-h-[min(720px,calc(100dvh-2rem))] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel text-ink shadow-2xl"
+        className="ui-modal flex max-h-[min(720px,calc(100dvh-2rem))] w-full max-w-[560px] flex-col overflow-hidden text-ink"
         style={{ outline: "none" }}
       >
         <header className="flex items-start justify-between gap-4 border-b border-hairline/40 px-5 pb-3.5 pt-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-text">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-accent-text">
               <AudioLines size={13} aria-hidden="true" />
               <span>{t("chat.callSheet.kicker")}</span>
             </div>
-            <h2 id="call-sheet-title" className="mt-0.5 truncate text-[16px] font-semibold">{title}</h2>
+            <h2 id="call-sheet-title" className="mt-0.5 truncate text-[15px] font-semibold">{title}</h2>
             <p className="mt-0.5 text-[13px] tabular-nums text-ink-secondary">{`${formatCallDuration(call.seconds)} · ${when}`}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("common.close")}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink"
+            className="ui-icon-button shrink-0"
           >
             <X size={17} />
           </button>
@@ -147,7 +147,7 @@ export function CallSheet({ message, transcript, botName, threadId, busy, partia
           {t("chat.callSheet.kept", { name: botName })}
         </footer>
       </div>
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }

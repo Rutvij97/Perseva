@@ -19,8 +19,8 @@ import { t } from "../lib/i18n";
 import { formatPairingCode, PAIRING_INPUT_PROBLEM_KEY, readPairingInput } from "../../shared/pairing-code";
 import { isPrivateHost } from "../../shared/private-host";
 
-const input = "mt-1 w-full rounded-md border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink outline-none focus:border-accent-border";
-const button = "mt-5 w-full rounded-md bg-accent px-4 py-2 text-[14px] font-medium text-accent-ink disabled:opacity-50";
+const input = "ui-field mt-1";
+const button = "ui-button ui-button-primary ui-button-lg mt-5 w-full";
 const fieldLabel = "mt-4 block text-[12px] font-medium text-ink-secondary";
 
 /** Only the desktop app pairs from a link at once; a browser asks, so a sent link cannot sign it in unseen. */
@@ -149,24 +149,23 @@ export function PairPage({ initialCode, initialEmail = null, reason }: { initial
       <div className="absolute left-3 top-12 max-w-[280px]"><DesktopWorkspaceSwitcher /></div>
       {/* The page itself does not scroll, so this box does: under a keyboard the lower fields stay within reach. */}
       <div className="m-auto w-full max-w-[420px] py-6">
-        {where && unencryptedPublic(where) ? <p role="alert" className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-[13px] text-warning">{t("pair.notEncrypted")}</p> : null}
+        {where && unencryptedPublic(where) ? <p role="alert" className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[13px] text-warning">{t("pair.notEncrypted")}</p> : null}
         {opening ? (
-          <p role="status" className="text-[20px] font-semibold">{t("pair.connectingTo", { name: environment?.label ?? t("pair.thisPerseva") })}</p>
+          <p role="status" className="text-balance text-center text-[22px] font-semibold leading-7">{t("pair.connectingTo", { name: environment?.label ?? t("pair.thisPerseva") })}</p>
         ) : <>
-        <h1 className="text-[20px] font-semibold">{pairTitle(environment, mode)}</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
+        <img src="/app-icon-192.png" alt="" width={72} height={72} className="mx-auto mb-5 size-[72px]" />
+        <h1 className="text-balance text-center text-[22px] font-semibold leading-7">{pairTitle(environment, mode)}</h1>
+        <p className="mt-1.5 text-pretty text-center text-[14px] leading-relaxed text-ink-secondary">
           {environment ? `${t("pair.version", { version: environment.version, platform: environment.platform })} ` : ""}
           {pairIntro({ mode, sent, email })}
         </p>
-        {reasonWorthShowing(reason) && !connected ? <p className="mt-3 text-[13px] text-ink-secondary">{reasonWorthShowing(reason)}</p> : null}
+        {reasonWorthShowing(reason) && !connected ? <p className="mt-3 text-center text-[13px] text-ink-secondary">{reasonWorthShowing(reason)}</p> : null}
         </>}
         {opening ? null : connected ? (
-          <p className="mt-4 text-[14px]">
-            {t("pair.alreadyConnected")}{" "}
-            <a href="/" className="text-accent underline">
-              {t("pair.openApp")}
-            </a>
-          </p>
+          <div className="mt-4 text-center text-[14px]">
+            <p>{t("pair.alreadyConnected")}</p>
+            <a href="/" className="ui-button ui-button-primary ui-button-lg mt-5 w-full">{t("pair.openApp")}</a>
+          </div>
         ) : mode === "email" ? (
           <form onSubmit={submitEmail}>
             <label className={fieldLabel} htmlFor="signin-email">
@@ -256,7 +255,7 @@ export function PairPage({ initialCode, initialEmail = null, reason }: { initial
               </p>
             ) : null}
             <p className="mt-3 text-[13px] text-ink-secondary">
-              {t("pair.noCode")} <code className="select-all rounded bg-inset px-1.5 py-0.5 text-[12px] text-ink">perseva pair</code>
+              {t("pair.noCode")} <code className="select-all rounded-sm bg-inset px-1.5 py-0.5 text-[12px] text-ink">perseva pair</code>
             </p>
             {emailOffered ? (
               <p className="mt-5 border-t border-hairline/40 pt-4 text-[13px] text-ink-secondary">

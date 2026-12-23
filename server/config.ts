@@ -1,6 +1,7 @@
 // ~/.perseva/config.json, with env vars overriding its credentials.
 import { readFileSync, mkdirSync } from "node:fs";
 import { dataHome } from "./data-dir.ts";
+import { KEEP_THREAD_EVENT_LOGS_DAYS } from "./thread-event-log-days.ts";
 import { signInFromEnv } from "./sign-in-env.ts";
 export { signInFromEnv };
 import { join } from "node:path";
@@ -288,8 +289,8 @@ const threadsConfigSchema = z.object({
   maxConcurrentPerBot: z.number().int().min(1).max(MAX_CONCURRENT_BOT_THREADS),
   /** Byte cap for each thread's events/ and native/ log; absent means unbounded. */
   eventLogMaxBytes: z.number().int().min(MIN_THREAD_EVENT_LOG_BYTES).max(MAX_THREAD_EVENT_LOG_BYTES).optional(),
-  /** Days a closed or archived thread's event logs survive; absent keeps them forever. */
-  eventLogRetentionDays: z.number().int().min(1).max(3650).optional(),
+  /** Days a closed or archived thread's event logs survive: absent means 7, and 3650 (the most) keeps them forever. */
+  eventLogRetentionDays: z.number().int().min(1).max(KEEP_THREAD_EVENT_LOGS_DAYS).optional(),
 }).strict();
 const newBotsConfigSchema = z.object({
   /** Effort for a new bot whose model selection names none. */
@@ -610,9 +611,7 @@ export function threadEventLogMaxBytes(cfg: AppConfig): number | null {
   return typeof cap === "number" && Number.isFinite(cap) && cap > 0 ? cap : null;
 }
 
-export function threadEventLogRetentionDays(cfg: AppConfig): number | null {
-  return cfg.threads?.eventLogRetentionDays ?? null;
-}
+export { threadEventLogRetentionDays } from "./thread-event-log-days.ts";
 
 export function skillAuthoringEnabled(cfg: AppConfig): boolean {
   return cfg.features?.skillAuthoring !== false;
@@ -904,7 +903,8 @@ export function saveConfig(
     if (key === "threads" && !current.success) merged.maxConcurrentPerBot = defaultBotThreads();
     Object.assign(merged, section, key === "browserEngine" && checkedPatch.browserEngine?.egress ? { egress: { ...jsonObjectSchema.safeParse(merged.egress).data, ...checkedPatch.browserEngine.egress } } : {}); // a partial egress patch keeps the stored allow-list
     for (const [sectionKey, sectionValue] of Object.entries(section as Record<string, unknown>)) {
-      if (sectionValue === null) delete merged[sectionKey];
+      if (sectionValue === null && key === "threads" && sectionKey === "eventLogRetentionDays") merged[sectionKey] = KEEP_THREAD_EVENT_LOGS_DAYS;
+      else if (sectionValue === null) delete merged[sectionKey];
     }
     disk[key] = merged;
   }

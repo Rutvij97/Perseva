@@ -59,7 +59,7 @@ export function OrgSkillsCard({ bot, onAdded }: { bot: Bot; onAdded: () => void 
   };
 
   return (
-    <div className="rounded-xl bg-card p-4">
+    <div className="ui-card p-4">
       <div className="flex items-center gap-2">
         <Building2 size={16} className="text-ink-secondary" />
         <div className="text-[15px] font-medium text-ink">{t("orgLibrary.tab", { name: organization })}</div>
@@ -71,7 +71,7 @@ export function OrgSkillsCard({ bot, onAdded }: { bot: Bot; onAdded: () => void 
             <div className="min-w-0 flex-1">
               <div className="truncate font-mono text-[13px] text-ink">{skill.name}</div>
               <div className="mt-0.5 line-clamp-2 text-[12px] text-ink-secondary">{skill.description}</div>
-              <div className="mt-0.5 truncate text-[11px] text-ink-secondary">
+              <div className="mt-0.5 truncate text-[12px] text-ink-secondary">
                 {t("orgLibrary.skillFrom", { package: skill.packageName, release: skill.release, publisher: skill.publisher })}
               </div>
             </div>
@@ -85,7 +85,7 @@ export function OrgSkillsCard({ bot, onAdded }: { bot: Bot; onAdded: () => void 
                 disabled={working !== ""}
                 onClick={() => void add(skill)}
                 aria-label={t("orgLibrary.skillAddAria", { name: skill.name })}
-                className="shrink-0 rounded-lg bg-control px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+                className="ui-button shrink-0"
               >
                 {working === `${skill.installId}:${skill.name}` ? t("orgLibrary.adding") : t("orgLibrary.add")}
               </button>

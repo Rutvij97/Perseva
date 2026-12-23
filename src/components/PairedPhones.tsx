@@ -1,3 +1,4 @@
+import { SEGMENTS, segment } from "@/lib/segments";
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 
@@ -56,7 +57,7 @@ export function PhoneRow({ device, connected, state, c, onRemoved, onPairAgain, 
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-label={t("remote.devices.more", { name: device.name })}
-          className="shrink-0 rounded p-1.5 text-ink-secondary hover:bg-control"
+          className="ui-icon-button ui-icon-button-md shrink-0"
         >
           <MoreHorizontal size={15} />
         </button>
@@ -66,7 +67,7 @@ export function PhoneRow({ device, connected, state, c, onRemoved, onPairAgain, 
           {e2eEnabled && (
             <div className="flex items-center justify-between gap-3">
               <div className="text-[12px] text-ink">{t("remote.devices.connectFrom")}</div>
-              <div role="radiogroup" aria-label={t("remote.devices.connectFrom")} className="flex rounded-lg bg-inset p-0.5 text-[12px]">
+              <div role="radiogroup" aria-label={t("remote.devices.connectFrom")} className={SEGMENTS}>
                 {(["any", "local"] as const).map((routes) => (
                   <button
                     key={routes}
@@ -74,7 +75,7 @@ export function PhoneRow({ device, connected, state, c, onRemoved, onPairAgain, 
                     aria-checked={(device.routes ?? "any") === routes}
                     disabled={c.busy}
                     onClick={() => void c.act((companion) => (companion.routes ? companion.routes(device.id, routes) : companion.state()))}
-                    className={`rounded-md px-2.5 py-1 ${(device.routes ?? "any") === routes ? "bg-card text-ink shadow-sm" : "text-ink-secondary"}`}
+                    className={segment((device.routes ?? "any") === routes)}
                   >
                     {routes === "any" ? t("remote.devices.anywhere") : t("remote.devices.localOnly")}
                   </button>
@@ -85,7 +86,7 @@ export function PhoneRow({ device, connected, state, c, onRemoved, onPairAgain, 
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[12px] text-ink">{t("remote.devices.allowView")}</div>
-              <div className="mt-0.5 text-[11px] text-ink-secondary">{t("remote.devices.allowViewDetail")}</div>
+              <div className="mt-0.5 text-[12px] text-ink-secondary">{t("remote.devices.allowViewDetail")}</div>
             </div>
             <Switch
               checked={device.cloudDesktopAccess}
@@ -97,7 +98,7 @@ export function PhoneRow({ device, connected, state, c, onRemoved, onPairAgain, 
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[12px] text-ink">{t("remote.devices.allowBrowser")}</div>
-              <div className="mt-0.5 text-[11px] text-ink-secondary">{t("remote.devices.allowBrowserDetail")}</div>
+              <div className="mt-0.5 text-[12px] text-ink-secondary">{t("remote.devices.allowBrowserDetail")}</div>
             </div>
             <Switch
               checked={device.browserControlAccess === true}
@@ -110,7 +111,7 @@ export function PhoneRow({ device, connected, state, c, onRemoved, onPairAgain, 
             disabled={c.busy}
             onClick={() => void c.act((companion) => companion.revoke(device.id)).then((done) => { if (done) onRemoved(device.name); })}
             aria-label={t("remote.devices.remove", { name: device.name })}
-            className="self-start text-[12px] text-danger hover:underline disabled:opacity-40"
+            className="self-start text-[12px] text-danger hover:underline disabled:opacity-50"
           >
             {t("remote.devices.removePhone")}
           </button>
@@ -128,7 +129,7 @@ export function PairedPhones({ c, state, onPairAgain }: { c: PhoneSetupControlle
   return (
     <>
       {state.devices.length > 0 && (
-        <ul className="rounded-xl border border-hairline/40 bg-card">
+        <ul className="ui-card">
           {sortPhones(state.devices, connected).map((device) => (
             <PhoneRow key={device.id} device={device} connected={connected.has(device.id)} state={state} c={c} onRemoved={setRemoved} onPairAgain={onPairAgain} />
           ))}

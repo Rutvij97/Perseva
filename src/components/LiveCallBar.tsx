@@ -210,7 +210,7 @@ export function LiveCallBar({ bot }: { bot: Bot }) {
           aria-label={t("call.live.hangUp")}
           aria-keyshortcuts={hangUpChord.aria}
           title={`${t("call.live.hangUp")} (${hangUpChord.text})`}
-          className={cn(button, "bg-danger text-white hover:brightness-110 disabled:opacity-60")}
+          className={cn(button, "bg-danger text-white hover:brightness-110 disabled:opacity-50")}
           onClick={() => void hangUpLiveCall()}
         >
           <PhoneOff className="size-3.5" /> <span className="hidden sm:inline">{t("call.live.hangUp")}</span>

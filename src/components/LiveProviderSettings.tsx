@@ -7,7 +7,7 @@ import { Select } from "./Select";
 
 type ProviderPatch = Partial<Pick<LiveSettings, "provider" | "azureEndpoint" | "azureDeployment">>;
 
-const FIELD = "w-full rounded-lg border border-hairline bg-inset px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-accent/60";
+const FIELD = "ui-field";
 
 export function LiveProviderSettings() {
   const { state, dispatch } = useStore();
@@ -84,7 +84,7 @@ export function LiveProviderSettings() {
             <button
               type="submit"
               disabled={saving}
-              className="self-start rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-50"
+              className="ui-button ui-button-primary self-start"
             >
               {t("common.save")}
             </button>

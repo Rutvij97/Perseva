@@ -1,3 +1,4 @@
+import { DialogScrim } from "./DialogScrim";
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode, type RefObject } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -102,9 +103,9 @@ describe("calendar event editor", () => {
       seed: { kind: "routine", at: 1, durationMinutes: 30, botIds: [bot.id], routine },
       bots: [bot], plain: true, onClose: vi.fn(), onSavedCall: vi.fn(),
     }));
-    const overlay = tree.find((node) => String(node.props.className ?? "").includes("fixed inset-0"))!;
-    expect(overlay.props.className).toContain("bg-black/65");
-    expect(overlay.props.className).not.toMatch(/backdrop-blur|backdrop-filter/);
+    const overlay = tree.find((node) => node.type === DialogScrim)!;
+    expect(overlay).toBeDefined();
+    expect(String(overlay.props.className ?? "")).not.toMatch(/backdrop-blur|backdrop-filter/);
   });
 
   it.each([

@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { intlLocale, t } from "@/lib/i18n";
 import { widgetNumber, widgetString, type WidgetNode } from "../../../shared/widget";
 import { useWidgetField, WIDGET_BARE, WIDGET_FIELD, WIDGET_FIELD_ACTION } from "./WidgetControls";
+import { whenViewMoves } from "@/lib/per-frame";
 
 const DAY = 24 * 60;
 const ROW = 32;
@@ -119,12 +120,8 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
       setPlace(down ? { left, width, maxHeight, top: box.bottom + 4 } : { left, width, maxHeight, bottom: window.innerHeight - box.top + 4 });
     };
     measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
+    const stop = whenViewMoves(measure);
+    return stop;
   }, [showing, slots.length]);
 
   useEffect(() => {
@@ -228,7 +225,7 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
           // preventDefault on mousedown keeps the focus on the trigger.
           onMouseDown={(event) => event.preventDefault()}
           style={{ position: "fixed", ...place, visibility: place ? undefined : "hidden" }}
-          className="popover-surface z-[70] animate-pop-in overflow-y-auto overscroll-contain rounded-xl border border-hairline/50 bg-menu py-1 shadow-2xl shadow-black/50"
+          className="popover-surface z-[70] animate-pop-in overflow-y-auto overscroll-contain rounded-xl border border-hairline/50 bg-menu py-1 shadow-menu"
         >
           {slots.map((slot, index) => (
             <div

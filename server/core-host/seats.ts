@@ -34,5 +34,3 @@ export function createSeats(shared: (threadId: string) => SharedConversation | u
     },
   };
 }
-
-export type Seats = ReturnType<typeof createSeats>;

@@ -96,7 +96,7 @@ Two loop guards bound a node that continues in place, read from the evidence of 
 
 ## 7. Invariants
 
-The suite asserts these after every scenario (`server/runtime/invariants.ts`):
+The suite asserts these after every scenario (`server/runtime/testing/invariants.ts`):
 
 - **I1** No non-terminal assignment without a live owner: a running turn, a queue entry, a parked question or a waiting parent.
 - **I2** Every terminal assignment with `reply: resume` has exactly one report and at most one wake for its result.

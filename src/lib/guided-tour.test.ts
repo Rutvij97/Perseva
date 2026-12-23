@@ -90,6 +90,18 @@ describe("guided tour", () => {
     expect(simple.find((s) => s.id === "tour.computer-browser")!.onEnter).toBe("openComputer");
   });
 
+  it("leaves the sidebar's steps out on a phone and numbers what is left", () => {
+    for (const advanced of [true, false]) {
+      expect(tourSteps(advanced, true).map((s) => s.id)).toEqual([
+        "tour.composer", "tour.model", "tour.computer", "tour.computer-browser", "tour.apps-panel", "tour.automations-page", "tour.done",
+      ]);
+    }
+    const seen = withDone(["tour.composer", "tour.model", "tour.computer", "tour.computer-browser"]);
+    const apps = currentStep(seen, false, true)!;
+    expect(apps.id).toBe("tour.apps-panel");
+    expect(stepNumber(apps, true)).toEqual({ current: 5, total: 6 });
+  });
+
   it("resumes at the same step and number in either mode", () => {
     const record = withDone(["tour.composer"]);
     expect(currentStep(record, false)).toMatchObject({ id: "tour.model", anchor: "bot-pill" });

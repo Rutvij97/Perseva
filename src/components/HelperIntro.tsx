@@ -52,7 +52,7 @@ function AdvancedHelperIntro({ botId, threadId, message, answered }: IntroProps)
               type="button"
               data-helper-ask={key}
               onClick={() => ask(key)}
-              className="rounded-full border border-hairline/60 bg-app px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover"
+              className="ui-button"
             >
               {t(key)}
             </button>
@@ -63,7 +63,7 @@ function AdvancedHelperIntro({ botId, threadId, message, answered }: IntroProps)
             onClick={() => dispatch({ type: "dismissCard", botId, threadId, messageId: message.id })}
             aria-label={t("helperIntro.dismiss")}
             title={t("helperIntro.dismiss")}
-            className="flex size-7 items-center justify-center rounded-full text-ink-tertiary hover:bg-raised-hover hover:text-ink"
+            className="ui-icon-button ui-icon-button-md"
           >
             <X size={14} />
           </button>

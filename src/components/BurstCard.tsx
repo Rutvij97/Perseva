@@ -8,8 +8,8 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import type { LocaleKey } from "@/locales";
 import type { BurstCardData, BurstChildRow, BurstChildStatus, BurstView } from "../../shared/burst";
 
-const BUTTON = "rounded-lg border border-hairline/50 px-2.5 py-1 text-[12px] font-medium text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-50";
-const PRIMARY = "rounded-lg bg-accent px-3 py-1 text-[12px] font-medium text-white hover:bg-accent/90 disabled:opacity-50";
+const BUTTON = "ui-button ui-button-md";
+const PRIMARY = "ui-button ui-button-primary ui-button-md";
 
 const STATUS: Record<BurstChildStatus, LocaleKey> = {
   queued: "burst.status.queued", running: "burst.status.running", done: "burst.status.done", failed: "burst.status.failed", cancelled: "burst.status.cancelled",
@@ -81,7 +81,7 @@ export function BurstCard({ card }: { card: BurstCardData }) {
   const failedNames = card.failed?.map((one) => one.title).join(", ");
   return (
     <section aria-label={t("burst.statusLabel", { status: headline(card) })}
-      className="w-full max-w-[680px] rounded-2xl border border-hairline/45 bg-card px-3.5 py-3 shadow-sm">
+      className="w-full max-w-[680px] ui-card px-3.5 py-3">
       <div className="flex items-start gap-3">
         <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-inset">
           {card.phase === "running" || card.phase === "merging"
@@ -151,12 +151,12 @@ function BurstEditor({ view, busy, onSave, onBack }: { view: BurstView; busy: bo
       <label className="block text-[12px] text-ink-secondary">
         {t("burst.editInstructions")}
         <textarea value={instructions} onChange={(event) => setInstructions(event.target.value)} rows={3}
-          className="mt-1 w-full rounded-lg border border-hairline/50 bg-transparent px-2 py-1.5 text-[13px] text-ink" />
+          className="ui-field mt-1" />
       </label>
       <label className="block text-[12px] text-ink-secondary">
         {t("burst.editItems")}
         <textarea value={items} onChange={(event) => setItems(event.target.value)} rows={Math.min(10, Math.max(3, lines.length))}
-          className="mt-1 w-full rounded-lg border border-hairline/50 bg-transparent px-2 py-1.5 text-[13px] text-ink" />
+          className="ui-field mt-1" />
       </label>
       <div className="flex gap-1.5">
         <button type="button" disabled={busy || lines.length < 2} onClick={() => onSave({ instructions, items: lines })} className={PRIMARY}>{t("burst.save")}</button>

@@ -3,7 +3,7 @@
 // except Full access ("Just do it"), which is the person's grant to act without asking. The answer covers that turn
 // only. Pending asks live in memory; a card left by a previous run is closed.
 import { newId } from "./contracts.ts";
-import { optionCardsForTools } from "./message-db.ts";
+import { openOptionCardsForTools } from "./message-db.ts";
 import { buildNotification, type Notification } from "./notify.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
@@ -136,7 +136,7 @@ export function yourComputerWaiting(threadId: string, generation: string): strin
 /** Asks live in memory only: a card a previous run left open can never be answered, so it is closed at startup. */
 export function dismissStaleYourComputerCards(store: Store): number {
   let dismissed = 0;
-  for (const { threadId, messageId } of optionCardsForTools([YOUR_COMPUTER_TOOL])) {
+  for (const { threadId, messageId } of openOptionCardsForTools([YOUR_COMPUTER_TOOL])) {
     const card = store.messagesFor(threadId).find((message) => message.id === messageId)?.card;
     if (!card?.requestId || card.answered || card.dismissed || pending.has(card.requestId)) continue;
     if (store.patchMessage(threadId, messageId, { card: { ...card, answered: "deny", dismissed: true } })) dismissed += 1;

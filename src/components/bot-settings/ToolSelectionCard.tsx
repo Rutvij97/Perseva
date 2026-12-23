@@ -51,7 +51,7 @@ export function ToolSelectionCard({ bot, engineKind }: { bot: Bot; engineKind?: 
     : engineKind === "grokAgent" ? "native:read_file\nnative:search_replace\nnative:write"
       : support === "mcp" ? "native:*\nmcp:mail:read_notes" : "native:ask_user\nmcp:mail:read_notes";
 
-  return <div className="rounded-xl bg-card p-4">
+  return <div className="ui-card p-4">
     <div className="text-[15px] font-medium text-ink">{t("botAccess.tools.title")}</div>
     <p className="mt-0.5 text-[13px] text-ink-secondary">{t("botAccess.tools.description")}</p>
     {(!saved.ok || scope !== undefined) && <p role={saved.ok ? "status" : "alert"} className={`mt-2 text-[12px] ${saved.ok ? "text-ink-secondary" : "text-danger"}`}>
@@ -90,7 +90,7 @@ export function ToolSelectionCard({ bot, engineKind }: { bot: Bot; engineKind?: 
     {bot.busy && <p className="mt-2 text-[12px] text-ink-secondary">{t("botAccess.tools.busy")}</p>}
     <div className="mt-3 flex flex-wrap items-center gap-3">
       <button type="button" disabled={saving || !!bot.busy || !draft || !parsed.ok} onClick={() => void save()}
-        className="rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50">
+        className="ui-button">
         {t(saving ? "botAccess.tools.saving" : "botAccess.tools.save")}
       </button>
     </div>

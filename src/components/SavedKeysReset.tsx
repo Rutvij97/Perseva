@@ -36,7 +36,7 @@ export function SavedKeysReset({ notice = false }: { notice?: boolean }) {
       type="button"
       onClick={reset}
       disabled={pending}
-      className="ms-2 font-medium underline underline-offset-2 hover:opacity-80 disabled:opacity-60"
+      className="ms-2 font-medium underline underline-offset-2 hover:opacity-80 disabled:opacity-50"
     >
       {t("connectors.resetSavedKeys")}
     </button>

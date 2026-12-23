@@ -1,6 +1,7 @@
 // Copyright (c) 2026 the Perseva authors.
 // Settings → Harness: every default of the core harness in one place. Three are the owner's to set; the rest are the
 // same for every bot and are shown so that nothing a bot does by itself comes as a surprise.
+import { SEGMENTS, segment } from "@/lib/segments";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 
@@ -8,11 +9,11 @@ import { cn } from "@/lib/cn";
 import { intlLocale, t } from "@/lib/i18n";
 import { errorReportsApi, harnessApi, type ErrorReportsView, type HarnessChange, type HarnessSettings } from "@/lib/harness";
 import type { LocaleKey } from "@/locales";
-import { Card } from "./SettingsPrimitives";
+import { Card, Switch } from "./SettingsPrimitives";
 
 const LEARNING = ["auto", "propose", "off"] as const;
 
-const numberField = "w-36 min-w-0 rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-right text-[13px] tabular-nums text-ink placeholder:text-ink-secondary focus:outline-none";
+const numberField = "ui-field w-36 min-w-0 text-right tabular-nums";
 const amount = (value: number) => new Intl.NumberFormat(intlLocale()).format(value);
 
 /** One number the owner sets. It is saved when the field is left, and put back as it was when what was typed is not a number in range. */
@@ -61,14 +62,14 @@ function ErrorReportsCard() {
         {failed && <p role="alert" className="text-[13px] text-danger">{t("harness.error", { message: failed })}</p>}
         {view && (
           <>
-            <label className="flex items-start justify-between gap-4">
+            <div className="flex items-start justify-between gap-4">
               <span className="min-w-0">
                 <span className="block text-[13px] text-ink">{t("harness.errors.send")}</span>
                 <span className="mt-0.5 block text-[12px] leading-relaxed text-ink-secondary">{t(view.hasReceiver ? "harness.errors.sendHint" : "harness.errors.noReceiver")}</span>
                 {view.hasReceiver && <span className="mt-1 block text-[12px] leading-relaxed text-ink-secondary">{t("harness.errors.botReports")}</span>}
               </span>
-              <input type="checkbox" name="sendErrorReports" checked={view.sending} onChange={(event) => void run(() => errorReportsApi.setSending(event.target.checked))} className="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--color-accent)]" />
-            </label>
+              <Switch name="sendErrorReports" aria-label={t("harness.errors.send")} checked={view.sending} onClick={() => void run(() => errorReportsApi.setSending(!view.sending))} />
+            </div>
             {view.reports.length === 0 ? (
               <p data-harness-errors-empty className="text-[13px] text-ink-secondary">{t("harness.errors.none")}</p>
             ) : (
@@ -84,7 +85,7 @@ function ErrorReportsCard() {
                     </li>
                   ))}
                 </ul>
-                <button type="button" onClick={() => void run(errorReportsApi.clear)} className="w-fit cursor-pointer rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:bg-control hover:text-ink">{t("harness.errors.clear")}</button>
+                <button type="button" onClick={() => void run(errorReportsApi.clear)} className="ui-button ui-button-quiet ui-button-md w-fit">{t("harness.errors.clear")}</button>
               </>
             )}
           </>
@@ -126,14 +127,12 @@ export function HarnessSection() {
 
   return (
     <div data-harness-section className="flex flex-col gap-4">
-      <Card subtitle={t("harness.subtitle")}>
+      <Card subtitle={t("harness.subtitle")} action={
+        <button type="button" onClick={() => void load()} disabled={loading} aria-label={t("activity.refresh")} title={t("activity.refresh")} className="ui-icon-button ui-icon-button-md shrink-0">
+          {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+        </button>
+      }>
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-end">
-            <button type="button" onClick={() => void load()} disabled={loading} aria-label={t("activity.refresh")} title={t("activity.refresh")}
-              className="cursor-pointer rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:cursor-default disabled:opacity-50 max-sm:p-2.5">
-              {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-            </button>
-          </div>
           {error && <p role="alert" data-harness-error className="text-[13px] text-danger">{t("harness.error", { message: error })}</p>}
           {failed && <p role="alert" data-harness-failed className="text-[13px] text-danger">{failed}</p>}
           {settings && (
@@ -152,10 +151,10 @@ export function HarnessSection() {
                   <p className="mt-0.5 text-[12px] leading-relaxed text-ink-secondary">{t("harness.learning.hint")}</p>
                   <p className="mt-0.5 text-[12px] text-ink-tertiary">{t(`harness.learning.${settings.learning}.hint`)}</p>
                 </div>
-                <div className="inline-flex h-7 shrink-0 rounded-full bg-ink/[0.06] p-0.5 max-sm:w-full" role="radiogroup" aria-label={t("harness.learning.title")}>
+                <div className={cn(SEGMENTS, "shrink-0 max-md:w-full")} role="radiogroup" aria-label={t("harness.learning.title")}>
                   {LEARNING.map((mode) => (
                     <button key={mode} type="button" role="radio" aria-checked={settings.learning === mode} onClick={() => { if (settings.learning !== mode) void save({ learning: mode }); }}
-                      className={cn("h-6 rounded-full px-2.5 text-[13px] transition-colors max-sm:flex-1", settings.learning === mode ? "bg-ink/[0.12] text-ink" : "text-ink-secondary hover:text-ink")}>
+                      className={segment(settings.learning === mode)}>
                       {t(`harness.learning.${mode}`)}
                     </button>
                   ))}

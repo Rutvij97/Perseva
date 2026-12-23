@@ -472,7 +472,7 @@ function GroupCall({ group, members }: { group: Group; members: Bot[] }) {
       <button
         onClick={() => endCall(group.id)}
         aria-label={t("call.live.hangUp")}
-        className="absolute right-5 top-5 rounded-md p-2 text-ink-secondary hover:bg-raised hover:text-ink"
+        className="ui-icon-button absolute right-5 top-5"
       >
         <X size={18} />
       </button>
@@ -493,8 +493,8 @@ function GroupCall({ group, members }: { group: Group; members: Bot[] }) {
               <div
                 key={member.id}
                 className={cn(
-                  "flex w-[124px] flex-col items-center gap-2 rounded-2xl px-2 py-3 transition-all duration-200",
-                  focused ? "scale-105 bg-raised/70 shadow-lg" : "opacity-75",
+                  "flex w-[124px] flex-col items-center gap-2 rounded-2xl px-2 py-3 transition-[scale,background-color,opacity] duration-(--motion) ease-out",
+                  focused ? "scale-105 bg-raised/70" : "opacity-75",
                 )}
               >
                 <BotAvatar
@@ -515,7 +515,7 @@ function GroupCall({ group, members }: { group: Group; members: Bot[] }) {
       </div>
 
       <div className="flex flex-col items-center gap-1.5 text-center">
-        <div className="text-[20px] font-medium text-ink">{group.name}</div>
+        <div className="text-[17px] font-medium text-ink">{group.name}</div>
         <div className="flex items-center gap-2 text-[14px] text-ink-secondary">
           {(phase === "working" || phase === "sending") && <Loader2 size={13} className="animate-spin" />}
           {status}
@@ -555,14 +555,14 @@ function GroupCall({ group, members }: { group: Group; members: Bot[] }) {
         {speaker.isSpeaking() && (
           <button
             onClick={interruptSpeech}
-            className="rounded-full border border-hairline/50 px-4 py-2 text-[14px] text-ink hover:bg-raised"
+            className="ui-button"
           >
             {t("call.turns.interrupt")}
           </button>
         )}
         <button
           onClick={() => endCall(group.id)}
-          className="flex items-center gap-2 rounded-full bg-danger px-5 py-2.5 text-[14px] font-medium text-white hover:brightness-110"
+          className="ui-button ui-button-danger ui-button-lg"
         >
           <PhoneOff size={16} /> {t("call.live.hangUp")}
         </button>

@@ -1232,6 +1232,7 @@ describe("the drill-in pages", () => {
     await Promise.resolve();
     expect(fixture.skills.refresh).toHaveBeenCalled();
     click(find(rendered, "data-panel-action", "remove-skill:triage"));
+    await Promise.resolve();
     expect(fixture.api).toHaveBeenCalledWith("/api/bots/scout/skills/triage", { method: "DELETE" });
     expect(fixture.skills.putAssignments).not.toHaveBeenCalled();
     fixture.skills.skills = [skill("pdf", true, "imported"), skill("engine-notes", true, "native")];

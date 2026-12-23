@@ -32,7 +32,7 @@ it.each([
   expect(dialog).not.toBeNull();
   const overlay = dialog!.parentElement!;
   expect(overlay.className).toContain("fixed inset-0");
-  expect(overlay.classList.contains("bg-black/55")).toBe(true);
+  expect(overlay.classList.contains("ui-scrim")).toBe(true);
   expect(overlay.className).not.toMatch(/backdrop-blur|backdrop-filter/);
   await vi.waitFor(() => expect(request).toHaveBeenCalled());
 });

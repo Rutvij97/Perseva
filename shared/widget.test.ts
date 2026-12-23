@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WIDGET_SAMPLES } from "./widget-samples.ts";
+import { WIDGET_SAMPLES } from "./testing/widget-samples.ts";
 import { dayList, parseWidgetInput, resolveWidgetAction, widgetAdvice, widgetActions, widgetFieldOptions, widgetFields, widgetInitialValues, widgetScope, widgetToText, WIDGET_LIMITS, WIDGET_NODE_TYPES, type WidgetNode, type WidgetPayload, type WidgetRoot } from "./widget.ts";
 
 function parsed(input: unknown): WidgetRoot {

@@ -6,6 +6,7 @@ import { listenLiveFrames } from "@/lib/live-events";
 import { fetchTrace } from "@/lib/usage-trace";
 import type { TraceDetail } from "../../../shared/usage-trace";
 import { TraceWaterfall } from "./TraceWaterfall";
+import { DialogScrim } from "@/components/DialogScrim";
 
 /** Refetches at most this often while the run is live; the now-line ticks in between. */
 const LIVE_REFRESH_MS = 1_000;
@@ -56,7 +57,7 @@ export function TraceView({ id, at, actions }: { id: string; at?: number; action
   if (detail) return <TraceWaterfall detail={detail} now={now} actions={actions} />;
   const missing = error !== null && /no such trace|404/i.test(error);
   return (
-    <div className="flex items-center gap-2 rounded-2xl border border-hairline/50 bg-card px-5 py-4 text-[13px] text-ink-secondary">
+    <div className="flex items-center gap-2 ui-card px-5 py-4 text-[13px] text-ink-secondary">
       {error === null && <Loader2 size={14} className="shrink-0 animate-spin" />}
       <span role={error === null ? undefined : "alert"} className="min-w-0 flex-1">{error === null ? t("trace.loading") : missing ? t("trace.missing") : t("trace.error", { error })}</span>
       {actions}
@@ -84,24 +85,24 @@ export function TraceDialog({ id, at, onClose }: { id: string; at?: number; onCl
     };
   }, []);
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-3 sm:p-8"
+    <DialogScrim question
+      className="items-start overflow-y-auto"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-label={t("trace.title")} className="w-full max-w-[1100px] animate-pop-in shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={t("trace.title")} className="w-full max-w-[1100px] animate-pop-in shadow-menu">
         <TraceView id={id} at={at} actions={(
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label={t("trace.close")}
-            className="-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink"
+            className="ui-icon-button -mr-1.5 shrink-0"
           >
             <X size={16} />
           </button>
         )} />
       </div>
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }

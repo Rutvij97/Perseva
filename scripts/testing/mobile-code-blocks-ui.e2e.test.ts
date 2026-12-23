@@ -162,7 +162,7 @@ async function connect(url: string) {
       const wrapItem = `document.querySelector('[role="menu"] [data-menu-key="wrap"]')`;
       let point: { x: number; y: number } | null = null;
       await expect.poll(async () => {
-        point = await evaluate(`(() => { const item=${wrapItem}; if(!item) return null; const r=item.getBoundingClientRect(); const x=r.left+r.width/2,y=r.top+r.height/2; return item.contains(document.elementFromPoint(x,y)) ? {x,y} : null; })()`);
+        point = await evaluate(`(() => { const item=${wrapItem}; if(!item || item.closest('[role="menu"]').getAnimations().some(motion => motion.playState==='running')) return null; const r=item.getBoundingClientRect(); const x=r.left+r.width/2,y=r.top+r.height/2; return item.contains(document.elementFromPoint(x,y)) ? {x,y} : null; })()`);
         return point !== null;
       }, { timeout: 10_000 }).toBe(true);
       await tapAt(point!, true);

@@ -13,7 +13,7 @@ export function AppEventsSection({ trigger }: { trigger: AppTrigger }) {
   const skipped = skippedToday(trigger);
   return (
     <section data-app-events={trigger.id}>
-      <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-ink-tertiary">{t("automations.panel.events")}</h3>
+      <h3 className="mb-2 text-[12px] font-medium text-ink-tertiary">{t("automations.panel.events")}</h3>
       {skipped && <p className="mb-2 rounded-lg bg-warning/10 px-2.5 py-1.5 text-[12px] text-warning">{skipped}</p>}
       {recent.length === 0
         ? <p className="text-[13px] text-ink-secondary">{t("automations.panel.noEvents")}</p>
@@ -29,7 +29,7 @@ export function AppEventsSection({ trigger }: { trigger: AppTrigger }) {
           );
         })}</ul>}
       {service?.eventsPerDay && (
-        <p className="mt-2 text-[11px] text-ink-tertiary">
+        <p className="mt-2 text-[12px] text-ink-tertiary">
           {t("automations.app.limit", { count: service.eventsPerDay.toLocaleString(intlLocale()), place: t(service.plan === "cloud" ? "automations.app.placeCloud" : "automations.app.placeDesktop") })}
         </p>
       )}

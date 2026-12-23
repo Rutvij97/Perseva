@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/EmptyState";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Inbox, Maximize2, Minimize2, Search, X } from "lucide-react";
@@ -89,7 +90,7 @@ export function InboxPanel({ overlay = false }: { overlay?: boolean }) {
   const count = waitingCount(view);
   const body = (
     <>
-      {phone ? !reading && <h1 data-inbox-tab-chip className="flex h-16 shrink-0 items-center px-4 text-[22px] font-semibold tracking-tight text-ink">{t("inbox.panel.title")}</h1> : <div className="flex h-[50px] shrink-0 items-start gap-2.5 px-[13px] pt-[13px]">
+      {phone ? !reading && <h1 data-inbox-tab-chip className="flex h-16 shrink-0 items-center px-4 text-[22px] font-semibold text-ink">{t("inbox.panel.title")}</h1> : <div className="flex h-[50px] shrink-0 items-start gap-2.5 px-[13px] pt-[13px]">
         <div data-inbox-tab-chip className="flex h-[34px] min-w-0 flex-1 items-center gap-2 ps-1 text-[14px]">
           <Inbox size={16} aria-hidden="true" className="shrink-0 text-ink-secondary" />
           <span className="min-w-0 truncate font-medium text-ink">{t("inbox.panel.title")}</span>
@@ -119,16 +120,14 @@ export function InboxPanel({ overlay = false }: { overlay?: boolean }) {
               ))}
             </div>
             <div role="tabpanel" aria-label={t(SEGMENT_NAME[segment])} className="min-h-0 flex-1 overflow-y-auto">
-              {own.length > 0 && <label className={cn("mx-[13px] my-2.5 flex h-8 items-center gap-2 rounded-lg bg-ink/[0.045] px-2.5 ring-[0.5px] ring-ink/[0.12] focus-within:ring-ink/30", phone && "mx-4")}>
+              {own.length > 0 && <label className={cn("ui-search mx-[13px] my-2.5", phone && "mx-4")}>
                 <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
                 <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("inbox.search")} aria-label={t("inbox.search")}
                   className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:hidden" />
               </label>}
               {nothing ? (
-                <div data-inbox-empty className="mx-auto flex max-w-[16rem] flex-col items-center px-4 py-10 text-center">
-                  <Inbox size={22} strokeWidth={1.5} aria-hidden="true" className="text-ink-tertiary" />
-                  <p className="mt-3 text-[14px] font-medium text-ink">{t(SEGMENT_EMPTY[segment].title)}</p>
-                  <p className="mt-1 text-[13px] leading-[18px] text-ink-tertiary">{t(SEGMENT_EMPTY[segment].hint)}</p>
+                <div data-inbox-empty>
+                  <EmptyState className="max-w-[16rem]" art={<Inbox size={22} strokeWidth={1.5} aria-hidden="true" className="text-ink-tertiary" />} title={t(SEGMENT_EMPTY[segment].title)} hint={t(SEGMENT_EMPTY[segment].hint)} />
                 </div>
               ) : (
                 <>
@@ -153,7 +152,7 @@ export function InboxPanel({ overlay = false }: { overlay?: boolean }) {
     // One of the phone's tabs: a whole page that stops above the tab bar.
     return createPortal(
       <section aria-label={t("inbox.panel.title")} data-inbox-panel="page" onKeyDown={onKeyDown}
-        className="fixed inset-0 bottom-[calc(58px+env(safe-area-inset-bottom,0px))] z-50 flex flex-col overflow-hidden bg-app pt-[env(safe-area-inset-top)]">
+        className="fixed inset-0 bottom-[calc(var(--phone-tab-bar)+env(safe-area-inset-bottom,0px))] z-50 flex flex-col overflow-hidden bg-app pt-[env(safe-area-inset-top)]">
         {body}
       </section>,
       document.body,
@@ -162,7 +161,7 @@ export function InboxPanel({ overlay = false }: { overlay?: boolean }) {
   return (
     <aside aria-label={t("inbox.panel.title")} data-inbox-panel="side" data-wide={panel.wide ? "" : undefined} data-overlay={overlay ? "" : undefined} onKeyDown={onKeyDown}
       className={cn("animate-panel-in motion-reduce:animate-none flex h-full max-w-full shrink-0 flex-col",
-        overlay ? "absolute inset-y-0 right-0 z-30 shadow-2xl" : "max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30",
+        overlay ? "absolute inset-y-0 right-0 z-30 shadow-menu" : "max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30",
         simple ? "border-l-[0.5px] border-ink/[0.06] bg-app" : "border-l border-hairline/40 bg-panel",
         panel.wide ? "w-[min(640px,60vw)]" : simple ? "w-[320px]" : "w-[380px]")}>
       {body}

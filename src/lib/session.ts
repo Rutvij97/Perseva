@@ -31,7 +31,17 @@ export function profileForSession(profile: SessionProfile | undefined, sessionSt
   return profile?.email?.trim().toLowerCase() === email.trim().toLowerCase() ? profile : { email };
 }
 
+let lastRead: SessionState | null = null;
+
+/** The newest answer, to draw at once while a fresh read is on its way. */
+export const lastSessionState = (): SessionState | null => lastRead;
+
 export async function readSessionState(fetchImpl: typeof fetch = fetch): Promise<SessionState> {
+  lastRead = await requestSessionState(fetchImpl);
+  return lastRead;
+}
+
+async function requestSessionState(fetchImpl: typeof fetch): Promise<SessionState> {
   let res: Response;
   try {
     res = await fetchImpl("/api/auth/session", { credentials: "same-origin" });

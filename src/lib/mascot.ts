@@ -10,45 +10,6 @@ export { PERSEVA_COLOR_NAMES, type PersevaColor } from "../../shared/wire";
 export type PersevaState = CursorState;
 export const PERSEVA_STATES = CURSOR_STATES;
 
-/** CursorAvatar ships French group labels; these mirror its STATE_GROUPS memberships exactly. */
-export const STATE_GROUPS = {
-  Lifecycle: ["sleeping", "waking", "idle", "listening", "thinking", "searching", "working"],
-  Reactions: [
-    "excited",
-    "surprised",
-    "suspicious",
-    "angry",
-    "drowsy",
-    "happy",
-    "curious",
-    "confused",
-    "bored",
-    "proud",
-    "shy",
-    "sad",
-    "laughing",
-    "scared",
-    "playful",
-    "celebrate",
-  ],
-  "Agent morphs": ["orbit", "radar", "progress"],
-  "Product cycle": [
-    "spawning",
-    "humming",
-    "loading",
-    "dictating",
-    "writing",
-    "sending",
-    "receiving",
-    "uploading",
-    "notifying",
-    "alerting",
-    "dragging",
-    "bouncing",
-    "powering-down",
-  ],
-} satisfies Record<string, PersevaState[]>;
-
 export const PERSEVA_COLORS = {
   green: "#009957",
   blue: "#377FE6",

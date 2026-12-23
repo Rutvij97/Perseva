@@ -538,6 +538,11 @@ describe("transcript viewport", () => {
     expect(scroller.calls).toHaveLength(0);
   });
 
+  it("opens at the top while something else stands in for the transcript", () => {
+    mount({ messages: rows(10), transcriptShown: false });
+    expect(scroller.calls).toEqual([{ top: 0 }]);
+  });
+
   it("watches the transcript for growth only while it is on screen", () => {
     const view = mount({ messages: rows(10), transcriptShown: false });
     expect(observers).toBe(0);

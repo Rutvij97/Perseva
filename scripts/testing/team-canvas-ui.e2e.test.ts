@@ -353,7 +353,7 @@ type BotRecord = {
       // then wait for the real card to reach it before taking evidence.
       const cardColor = await evaluate(`(() => {
         const probe = document.createElement('div');
-        probe.style.cssText = 'display:none;background-color:var(--color-card)';
+        probe.style.cssText = 'display:none;background-color:var(--color-surface)';
         document.body.append(probe);
         try { return getComputedStyle(probe).backgroundColor; } finally { probe.remove(); }
       })()`);

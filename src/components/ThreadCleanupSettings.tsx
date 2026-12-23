@@ -3,10 +3,10 @@ import { api, useStore, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { Card } from "./SettingsPrimitives";
 
-/** Server bounds from server/config.ts, mirrored to reject out-of-range input before the round trip. */
+/** Server bounds from server/config.ts, mirrored to reject out-of-range input before the round trip. The server stores "off" as 3650. */
 const MIN_RETENTION_DAYS = 1;
-const MAX_RETENTION_DAYS = 3650;
-const DEFAULT_RETENTION_DAYS = 30;
+const MAX_RETENTION_DAYS = 3649;
+const DEFAULT_RETENTION_DAYS = 7;
 const MIB = 1024 * 1024;
 const MIN_CAP_BYTES = 256 * 1024;
 const MAX_CAP_BYTES = 4 * 1024 * 1024 * 1024;
@@ -153,9 +153,10 @@ export function ThreadCleanupSettings() {
             className="size-4 accent-accent"
           />
           <label htmlFor="thread-log-retention-enabled" className="text-[13px] font-medium text-ink">{t("settings.threadCleanup.retention.enable")}</label>
-          <div className={`flex max-w-[160px] items-center rounded-lg border bg-inset ${errorKnob === "retention" ? "border-danger/60" : "border-hairline/40 focus-within:border-focus"}`}>
+          <div className="ui-field flex max-w-[160px] items-center p-0">
             <input
               id="thread-log-retention-days"
+              aria-label={t("settings.threadCleanup.retention.enable")}
               type="number"
               min={MIN_RETENTION_DAYS}
               max={MAX_RETENTION_DAYS}
@@ -192,9 +193,10 @@ export function ThreadCleanupSettings() {
             className="size-4 accent-accent"
           />
           <label htmlFor="thread-log-cap-enabled" className="text-[13px] font-medium text-ink">{t("settings.threadCleanup.cap.enable")}</label>
-          <div className={`flex max-w-[160px] items-center rounded-lg border bg-inset ${errorKnob === "cap" ? "border-danger/60" : "border-hairline/40 focus-within:border-focus"}`}>
+          <div className="ui-field flex max-w-[160px] items-center p-0">
             <input
               id="thread-log-cap-mib"
+              aria-label={t("settings.threadCleanup.cap.enable")}
               type="number"
               min={MIN_CAP_BYTES / MIB}
               max={MAX_CAP_BYTES / MIB}

@@ -1,3 +1,4 @@
+import { SEGMENTS, segment } from "@/lib/segments";
 import { boatCapableEngine } from "@/lib/remote-desktop";
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, CalendarDays, Globe, ImageOff, Loader2, Monitor, Plus, X } from "lucide-react";
@@ -215,19 +216,19 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
       <div {...dragProps} className="flex items-center justify-between border-b border-hairline px-5 py-4">
         <div>
           <div className="text-[14px] font-medium text-ink">{t("remoteDesktop.title", { name: bot.name })}</div>
-          <div className="mt-0.5 text-[11px] text-ink-secondary">
+          <div className="mt-0.5 text-[12px] text-ink-secondary">
             {t(bot.cloudBackend === "vps" ? "botAccess.cloud.selfHostedVps" : "remoteDesktop.cloudDesktop")}
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <div className="flex rounded-full bg-inset p-0.5" aria-label={t("computer.tabsAria")}>
+          <div className={SEGMENTS} aria-label={t("computer.tabsAria")}>
             {(["desktop", "browser"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => setView(option)}
                 aria-pressed={view === option}
-                className={cn("flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px]", view === option ? "bg-card text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}
+                className={cn("inline-flex items-center gap-1", segment(view === option))}
               >
                 {option === "desktop" ? <Monitor size={12} /> : <Globe size={12} />}
                 {t(option === "desktop" ? "remoteDesktop.desktop" : "place.browser")}
@@ -241,7 +242,7 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
               releaseComputerPanelFocus(panelRef.current, bot.id);
               dispatch({ type: "toggleComputer", open: false });
             }}
-            className="rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
+            className="ui-icon-button ui-icon-button-md"
             aria-label={t("remoteDesktop.close")}
           >
             <X size={18} />
@@ -254,7 +255,7 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
           {help?.place === "browser" && <div className="-mt-2 mb-3"><SignInBanner help={help} askerName={asker} onError={setError} /></div>}
           <BrowserPanel bot={bot} signIn={signIn} />
           {error && <div role="alert" className="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">{error}</div>}
-          <p className="mt-2 text-[11px] leading-relaxed text-ink-secondary">
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-secondary">
             {t("remoteDesktop.browserHint")}
           </p>
         </div>
@@ -275,11 +276,11 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
           ) : (
             <div className="flex flex-col items-center gap-2 text-ink-secondary">
               <ImageOff size={24} />
-              <span className="text-[11px]">{t(previewUnavailable ? "remoteDesktop.previewUnavailable" : "remoteDesktop.previewWaiting")}</span>
+              <span className="text-[12px]">{t(previewUnavailable ? "remoteDesktop.previewUnavailable" : "remoteDesktop.previewWaiting")}</span>
             </div>
           )}
           {frame && (
-            <span className="absolute inset-x-0 bottom-0 bg-black/65 py-2 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="absolute inset-x-0 bottom-0 bg-black/65 py-2 text-[12px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
               {t("computer.openLiveDesktop")}
             </span>
           )}
@@ -294,7 +295,7 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
           type="button"
           onClick={() => void open()}
           disabled={pending}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-50"
+          className="ui-button ui-button-primary ui-button-lg w-full"
         >
           {pending ? <Loader2 size={15} className="animate-spin" /> : <Monitor size={15} />}
           {t(pending ? "settings.updates.opening" : "computer.takeControl")}
@@ -304,18 +305,18 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
             {error}
           </div>
         )}
-        <p className="text-[11px] leading-relaxed text-ink-secondary">
+        <p className="text-[12px] leading-relaxed text-ink-secondary">
           {t("remoteDesktop.accessHint")}
         </p>
 
-        <div className="w-full rounded-xl bg-card p-4 text-left">
+        <div className="w-full ui-card p-4 text-left">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-[15px] font-medium text-ink">
               <CalendarClock size={16} className="text-accent" />
               {t("computer.routines.title")}
             </div>
             {botRoutines.length > 0 && (
-              <span className="rounded-full bg-control px-2 py-0.5 text-[10px] font-medium text-ink-secondary">
+              <span className="rounded-full bg-control px-2 py-0.5 text-[12px] font-medium text-ink-secondary">
                 {botRoutines.length}
               </span>
             )}
@@ -344,11 +345,11 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
                   <span className={cn("size-1.5 shrink-0 rounded-full", routine.enabled ? "bg-success" : "bg-ink-secondary/40")} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium text-ink">{routine.name}</span>
-                    <span className="block truncate text-[11px] text-ink-secondary">
+                    <span className="block truncate text-[12px] text-ink-secondary">
                       {routineScheduleLabel(routine)}{routine.runOn === "cloud" ? ` · ${t("remoteDesktop.runsOnVm")}` : ""}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[10px] text-ink-secondary">{nextRunLabel(routine.nextRunAt)}</span>
+                  <span className="shrink-0 text-[12px] text-ink-secondary">{nextRunLabel(routine.nextRunAt)}</span>
                 </button>
               ))}
             </div>
@@ -357,7 +358,7 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
             <button
               type="button"
               onClick={() => setCreatingRoutine(true)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent py-2 text-[13px] font-medium text-white hover:brightness-110"
+              className="ui-button ui-button-primary flex-1"
             >
               <Plus size={14} />
               {t("computer.routines.create")}
@@ -365,7 +366,7 @@ export function RemoteDesktopPanel({ bot }: { bot: Bot }) {
             <button
               type="button"
               onClick={() => dispatch({ type: "showRoutines" })}
-              className="flex items-center justify-center gap-1.5 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover"
+              className="ui-button"
               title={t("computer.routines.openTitle")}
             >
               <CalendarDays size={14} />

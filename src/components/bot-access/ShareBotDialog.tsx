@@ -12,6 +12,7 @@ import { mayChangeOwner, ownerChanged, ownerOf, useTeamPeople, type TeamPeople, 
 import { MENU_SHEET } from "../menu-recipe";
 import { accessOfBot, addablePeople, canShare, levelWhenAdded, nameOf, personOf, saveAccess, saveOwner, withPerson } from "./access";
 import { choiceItem, EntryFace, PersonMenu, QuietMenu } from "./ShareControls";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export interface AccessChange { before: BotAccess; after: BotAccess; text: string }
 
@@ -76,11 +77,11 @@ export function ShareBotDialog({ bot, teamName, onClose, onChanged, headerMenu }
     ? <PersonRow person={team.me} you data-share-yours trailing={null} /> : null;
 
   return createPortal(
-    <div className="ui-scrim fixed inset-0 z-[60] flex items-center justify-center p-4" onMouseDown={(event) => {
+    <DialogScrim className="z-[60]" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="share-bot-title" tabIndex={-1} data-share-bot={bot.id}
-        className="ui-modal flex max-h-full w-full max-w-[480px] flex-col text-ink shadow-2xl outline-none"
+        className="ui-modal flex max-h-full w-full max-w-[420px] flex-col text-ink outline-none"
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === "Escape" && !event.defaultPrevented) {
@@ -132,7 +133,7 @@ export function ShareBotDialog({ bot, teamName, onClose, onChanged, headerMenu }
           </footer>
         </>}
       </div>
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }
@@ -244,7 +245,7 @@ function AddPerson({ team, access, owner, disabled, onAdd }: {
           if (event.key === "Enter" && showing) { event.preventDefault(); add(matches[current]!); }
           if (event.key === "Escape" && open) { event.preventDefault(); setOpen(false); }
         }}
-        className="w-full rounded-lg border border-hairline/50 bg-transparent px-3 py-2 text-[14px] text-ink placeholder:text-ink-secondary focus:border-focus focus:outline-none" />
+        className="ui-field" />
       {open && (
         <ul ref={listRef} id={listId} role="listbox" onMouseDown={(event) => event.preventDefault()}
           className={cn(MENU_SHEET, "absolute inset-x-5 top-full max-h-[min(240px,40vh)] overflow-y-auto")}>

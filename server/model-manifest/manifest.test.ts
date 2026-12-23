@@ -9,7 +9,7 @@ import {
   MANIFEST_ON_DEMAND_TTL_MS,
   MANIFEST_RETRY_MS,
   MANIFEST_TTL_MS,
-  MODEL_MANIFEST_URL,
+  modelManifestUrl,
   ModelManifestStore,
   modelManifestCachePath,
   withCliVersionGate,
@@ -177,8 +177,12 @@ describe("downloads", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("downloads nothing in this edition, which publishes no list of its own, and uses the one shipped with the app", async () => {
-    expect(MODEL_MANIFEST_URL).toBe("");
+  it("reads the list from the repository the package names, on its main branch", () => {
+    expect(modelManifestUrl("someone/perseva")).toBe("https://raw.githubusercontent.com/someone/perseva/main/server/model-manifest/model-manifest.json");
+    expect(modelManifestUrl("")).toBe("");
+  });
+
+  it("downloads nothing while no repository is named, and uses the list shipped with the app", async () => {
     const fetchMock = vi.fn(async () => json(manifest("2026-11-09T00:00:00Z", ["remote-model"])));
     const subject = store({ fetch: fetchMock as unknown as typeof fetch, url: undefined });
     expect(subject.manifest.fetchDisabled).toBe(true);

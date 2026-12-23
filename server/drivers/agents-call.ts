@@ -233,7 +233,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     const exitCode = Number(body.exitCode ?? 0);
     const stdout = String(body.stdout ?? "");
     const stderr = String(body.stderr ?? "");
-    const lines = [body.timedOut ? "The command was stopped: it ran past its time limit." : exitCode === 137 ? "exit code 137: the command was killed before its time limit, most often because this computer ran out of memory. A longer time limit will not help; make the command use less memory." : `exit code ${exitCode}`];
+    const lines = [body.timedOut ? "The command was stopped: it ran past its time limit." : body.memoryKilled === true ? `exit code ${exitCode}: this computer ran out of memory while the command ran, and a process in it was killed. Running it again the same way, or with a longer time limit, will not help; make it use less memory (fewer parallel jobs, a smaller heap, or the work in parts).` : exitCode === 137 ? "exit code 137: the command was killed before its time limit, most often because this computer ran out of memory. A longer time limit will not help; make the command use less memory." : `exit code ${exitCode}`];
     if (stdout) lines.push("--- stdout ---", stdout.replace(/\s+$/, ""));
     if (stderr) lines.push("--- stderr ---", stderr.replace(/\s+$/, ""));
     if (!stdout && !stderr && !body.timedOut) lines.push("(no output)");

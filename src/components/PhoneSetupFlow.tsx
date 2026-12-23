@@ -864,7 +864,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         <div className="flex size-14 items-center justify-center rounded-2xl bg-accent/12 text-accent">
           <Smartphone size={26} />
         </div>
-        <h2 className="mt-4 text-[19px] font-semibold text-ink">{t("phone.intro.title", { app: productName() })}</h2>
+        <h2 className="mt-4 text-[22px] font-semibold text-ink">{t("phone.intro.title", { app: productName() })}</h2>
         <p className="mt-1.5 max-w-[460px] text-[14px] leading-relaxed text-ink-secondary">
           {t("phone.intro.detail")}
         </p>
@@ -873,7 +873,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
           data-phone-pairing-action
           onClick={c.start}
           disabled={!c.state || c.busy || c.accountBusy}
-          className="mt-5 w-full max-w-[320px] rounded-lg bg-accent py-2.5 text-[14px] font-medium text-white hover:opacity-90 disabled:cursor-wait disabled:opacity-40"
+          className="ui-button ui-button-primary ui-button-lg mt-5 w-full max-w-[320px]"
         >
           {c.state?.devices.length ? t("phone.intro.pairAnother") : t("phone.intro.pair")}
         </button>
@@ -893,7 +893,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         <div className="flex size-11 items-center justify-center rounded-xl bg-accent/12 text-accent">
           <Mail size={20} />
         </div>
-        <h2 className="mt-3 text-[18px] font-semibold text-ink">
+        <h2 className="mt-3 text-[22px] font-semibold text-ink">
           {unavailable || failed ? t("phone.signIn.attention") : t("phone.signIn.title")}
         </h2>
         <p
@@ -924,7 +924,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
                   if (event.key === "Enter" && !c.codeSent && canSubmitEmail) c.requestCode();
                 }}
                 placeholder={t("common.emailPlaceholder")}
-                className="rounded-lg border border-hairline/50 bg-inset px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent disabled:opacity-50"
+                className="ui-field w-auto"
               />
             </label>
             {c.codeSent && (
@@ -941,14 +941,14 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
                     if (event.key === "Enter" && c.code.length === 8) c.verifyCode();
                   }}
                   placeholder="12345678"
-                  className="rounded-lg border border-hairline/50 bg-inset px-3 py-2.5 font-mono text-[16px] tracking-[0.18em] text-ink outline-none placeholder:tracking-normal placeholder:text-ink-tertiary focus:border-accent disabled:opacity-50"
+                  className="ui-field font-mono text-[16px] tracking-[0.18em] w-auto"
                 />
               </label>
             )}
             <button
               disabled={c.accountBusy || (!c.codeSent && !canSubmitEmail) || (c.codeSent && c.code.length !== 8)}
               onClick={c.codeSent ? c.verifyCode : c.requestCode}
-              className="rounded-lg bg-accent py-2.5 text-[14px] font-medium text-white hover:opacity-90 disabled:opacity-40"
+              className="ui-button ui-button-primary ui-button-lg"
             >
               {c.accountBusy ? t("phone.signIn.working") : c.codeSent ? t("phone.signIn.verify") : t("phone.signIn.sendCode")}
             </button>
@@ -956,7 +956,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
               <button
                 disabled={c.accountBusy}
                 onClick={c.changeEmail}
-                className="text-[12px] text-ink-secondary hover:text-ink disabled:opacity-40"
+                className="text-[12px] text-ink-secondary hover:text-ink disabled:opacity-50"
               >
                 {t("phone.signIn.otherEmail")}
               </button>
@@ -971,7 +971,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
           <button
             disabled={c.accountBusy}
             onClick={c.retryAccount}
-            className="mt-5 rounded-lg bg-accent py-2.5 text-[14px] font-medium text-white disabled:opacity-40"
+            className="ui-button ui-button-primary ui-button-lg mt-5"
           >
             {c.accountBusy ? t("remote.account.retrying") : t("phone.signIn.retry")}
           </button>
@@ -988,7 +988,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         <div className="flex size-14 items-center justify-center rounded-2xl bg-accent/12 text-accent">
           <Loader2 size={25} className="animate-spin" />
         </div>
-        <h2 className="mt-4 text-[18px] font-semibold text-ink">
+        <h2 className="mt-4 text-[22px] font-semibold text-ink">
           {c.localFallback
             ? t("phone.verifying.local")
             : c.tailscaleFallback
@@ -1016,13 +1016,13 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         <div className="flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
           <Check size={28} />
         </div>
-        <h2 className="mt-4 text-[19px] font-semibold text-ink">{t("phone.success.title")}</h2>
+        <h2 className="mt-4 text-[22px] font-semibold text-ink">{t("phone.success.title")}</h2>
         <p className="mt-1.5 text-[13px] text-ink-secondary">
           {t("phone.success.detail")}
         </p>
         <button
           onClick={c.finish}
-          className="mt-5 w-full max-w-[280px] rounded-lg bg-accent py-2.5 text-[14px] font-medium text-white"
+          className="ui-button ui-button-primary ui-button-lg mt-5 w-full max-w-[280px]"
         >
           {t("phone.success.done")}
         </button>
@@ -1035,7 +1035,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
       <div className="flex size-12 items-center justify-center rounded-xl bg-white text-black">
         <QrCode size={23} />
       </div>
-      <h2 className="mt-3 text-[18px] font-semibold text-ink">
+      <h2 className="mt-3 text-[22px] font-semibold text-ink">
         {c.pairingExpired ? t("phone.code.expired") : t("phone.code.title")}
       </h2>
       <p className="mt-1 text-[13px] text-ink-secondary">
@@ -1063,7 +1063,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         </p>
       )}
       {c.pairingExpired && (
-        <button onClick={c.refreshCode} className="mt-5 rounded-lg bg-accent px-5 py-2.5 text-[14px] font-medium text-white">
+        <button onClick={c.refreshCode} className="ui-button ui-button-primary ui-button-lg mt-5">
           {t("phone.code.createNew")}
         </button>
       )}

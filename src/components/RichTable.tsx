@@ -35,9 +35,9 @@ export function TableDialog({ title, onClose, children, returnFocus }: { title: 
   return createPortal(
     <dialog ref={ref} aria-labelledby={id} onCancel={onClose} onClose={onClose}
       onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
-      className="m-auto flex max-h-[94dvh] w-[min(96vw,1400px)] max-w-none flex-col overflow-hidden rounded-2xl border border-hairline bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/55">
+      className="m-auto flex max-h-[94dvh] w-[min(96vw,1400px)] max-w-none flex-col overflow-hidden ui-modal p-0 text-ink">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/40 px-4 py-3">
-        <h2 id={id} className="min-w-0 truncate text-sm font-medium">{title}</h2>
+        <h2 id={id} className="min-w-0 truncate text-[14px] font-medium">{title}</h2>
         <button type="button" autoFocus onClick={onClose} className="table-action" aria-label={t("table.close")}><X size={16} /></button>
       </header>
       <div className="min-h-0 overflow-auto p-3 sm:p-5">{children}</div>
@@ -47,10 +47,10 @@ export function TableDialog({ title, onClose, children, returnFocus }: { title: 
 
 const SMALL_TABLE_ROWS = 8;
 
-/** Simple mode's table card: the composer surface with a hairline edge and no footer. Its header row starts at the
- * top; the hover plate floats over the header's right end and takes no room. Only touch screens, where the plate is
+/** Simple mode's table card: no footer, and its header row starts at the top. The hover plate rides the card's top
+ * edge, clear of the header names it would otherwise cover, and takes no room. Only touch screens, where the plate is
  * always shown and its buttons keep 40px targets, give it a band of its own. */
-const TABLE_CARD = "group/table relative w-fit min-w-[min(100%,20rem)] max-w-full overflow-hidden rounded-[18px] bg-card text-ink touch:pt-11";
+const TABLE_CARD = "min-w-full overflow-hidden rounded-bubble bg-card text-ink touch:pt-11";
 
 export function RichTable({ columns, rows, name = t("table.title"), expanded = false, direction = "ltr", headless = false, card: asCard = true }: RichTableProps) {
   const simple = !useAdvancedMode();
@@ -86,17 +86,18 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     <label className={className}>
       <Search size={13} aria-hidden="true" />
       <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("table.search")}
-        placeholder={t("table.search")} className="w-full min-w-0 bg-transparent py-1 text-xs text-ink outline-none placeholder:text-ink-tertiary focus-visible:ring-1 focus-visible:ring-accent" />
+        placeholder={t("table.search")} className="w-full min-w-0 bg-transparent py-1 text-[12px] text-ink outline-none placeholder:text-ink-tertiary focus-visible:ring-1 focus-visible:ring-accent" />
     </label>
   );
   const sortBy = (column: number) => setSort(sort?.column !== column ? { column, descending: false } : !sort.descending ? { column, descending: true } : null);
   const card = () => (
-    <div data-table-card className={TABLE_CARD} dir="ltr">
-      <div className="table-plate absolute end-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-full bg-composer p-0.5 opacity-0 ring-[0.5px] ring-ink/10 transition-opacity focus-within:opacity-100 group-hover/table:opacity-100 touch:end-1 touch:top-0 touch:bg-transparent touch:p-0 touch:opacity-100 touch:ring-0">
+    <div className="group/table relative w-fit min-w-[min(100%,20rem)] max-w-full" dir="ltr">
+      <div className="table-plate absolute end-2 -top-5 z-20 flex items-center gap-0.5 rounded-full bg-composer p-0.5 opacity-0 ring-[0.5px] ring-ink/10 transition-opacity focus-within:opacity-100 group-hover/table:opacity-100 touch:end-1 touch:top-0 touch:bg-transparent touch:p-0 touch:opacity-100 touch:ring-0">
         <button type="button" className="table-action !rounded-full" aria-label={t("table.copyPlain")} title={t("table.copyPlain")} onClick={() => void copy()}>{copyState === "copied" ? <Check size={14} /> : <Copy size={14} />}</button>
         <button type="button" className="table-action !rounded-full" aria-label={t("table.download")} title={t("table.download")} onClick={download}><Download size={14} /></button>
         <button type="button" className="table-action !rounded-full" aria-label={t("table.expand")} title={t("table.expand")} onClick={(event) => { trigger.current = event.currentTarget; setOpen(true); }}><Maximize2 size={14} /></button>
       </div>
+      <div data-table-card className={TABLE_CARD}>
       {rows.length > SMALL_TABLE_ROWS && (
         <div className="flex items-center gap-2 px-4 pb-1.5 text-ink-tertiary">
           {search("flex min-w-24 flex-1 items-center gap-2")}
@@ -105,6 +106,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
       )}
       <TableViewport columns={columns} rows={rows} order={order} name={name} wrap={wrap} large={false} sort={sort} direction={direction} headless={headless} look="card" onSort={sortBy} />
       {status}
+      </div>
     </div>
   );
   const surface = (large: boolean) => {
@@ -125,8 +127,8 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
       <TableViewport columns={columns} rows={rows} order={order} name={name} wrap={wrap} large={large} sort={sort} direction={direction} headless={headless}
         look={simple ? "quiet" : "panel"} onSort={sortBy} />
       <footer className={small
-        ? "flex items-center justify-end gap-0.5 border-t border-hairline/30 px-1.5 py-1 text-[11px] text-ink-tertiary"
-        : "flex flex-wrap items-center justify-between gap-2 border-t border-hairline/40 px-3 py-2 text-[11px] text-ink-secondary"}>
+        ? "flex items-center justify-end gap-0.5 border-t border-hairline/30 px-1.5 py-1 text-[12px] text-ink-tertiary"
+        : "flex flex-wrap items-center justify-between gap-2 border-t border-hairline/40 px-3 py-2 text-[12px] text-ink-secondary"}>
         {!small && <span role="status">{t("table.count", { shown: order.length.toLocaleString(intlLocale()), total: rows.length.toLocaleString(intlLocale()), columns: columns.length })}</span>}
         {copyState !== "idle" && <span role={copyState === "failed" ? "alert" : "status"} className={small ? "me-auto ps-1.5" : undefined}>{t(copyState === "failed" ? "table.copyFailed" : "table.copied")}</span>}
         {small && actions}
@@ -140,6 +142,9 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
 /** "panel" is Advanced's table, "quiet" Simple mode's expanded one (no header fill, a faint zebra), "card" the table
  * card in a Simple reply: header names are the sort buttons, rows are split by hairlines, and nothing else is drawn. */
 type TableLook = "panel" | "quiet" | "card";
+
+/** Room the sort arrow takes beside a heading; its button reaches into the cell's padding. */
+const SORT_ARROW_PX = 20;
 
 function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, direction, headless = false, look = "panel" }: RichTableProps & {
   order: number[]; wrap: boolean; large: boolean; sort: TableSort; onSort: (column: number) => void; look?: TableLook;
@@ -165,6 +170,8 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
     return () => observer.disconnect();
   }, []);
   const fit = fitsColumns({ wrap, virtual, minimums, available });
+  const withArrow = useMemo(() => minimums.map((width) => width + SORT_ARROW_PX), [minimums]);
+  const headingMinimums = !card && available !== null && fitsColumns({ wrap, virtual, minimums: withArrow, available }) ? withArrow : minimums;
   const widths = useMemo(() => columns.map((column, index) => column.width ?? Math.min(320, Math.max(140,
     Math.max(column.text.length, ...rows.slice(0, 100).map((row) => Math.min(40, row[index]?.text.length ?? 0))) * 7 + 40,
   ))), [columns, rows]);
@@ -192,7 +199,7 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
       <thead ref={heading} hidden={headless} className={cn("sticky top-0 z-10", look === "panel" ? "bg-raised" : look === "card" ? "bg-card" : "bg-composer")}><tr aria-rowindex={1}>
         {columns.map((column, index) => <th key={index} scope="col" aria-sort={sort?.column === index ? sort.descending ? "descending" : "ascending" : "none"}
           className={card ? "px-4 py-2.5 align-bottom font-semibold" : "h-10 border-b border-hairline/60 px-3 py-2 font-medium"} style={{ textAlign: alignment(column, index) }}>
-          <div className="break-words [overflow-wrap:anywhere]" style={fit ? { minWidth: minimums[index] } : undefined}>
+          <div className="break-words [overflow-wrap:anywhere]" style={fit ? { minWidth: headingMinimums[index] } : undefined}>
             {card ? (
               <button type="button" className="group/th inline-flex max-w-full items-center gap-1 align-top text-start font-semibold [text-align:inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>
                 {alignment(column, index) === "right" && cardArrow(index)}
@@ -201,7 +208,7 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
               </button>
             ) : <>
               <span dir="auto">{header(column, index)}</span>
-              <button type="button" className="table-action ms-1 inline-flex align-middle" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</button>
+              <button type="button" className="table-action -ms-[5px] -me-2 inline-flex align-middle touch:-ms-2.5 touch:-me-3" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</button>
             </>}
           </div>
         </th>)}
@@ -220,6 +227,6 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
         {after > 0 && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: after, padding: 0 }} /></tr>}
       </tbody>
     </table>
-    {order.length === 0 && <p className="p-8 text-center text-sm text-ink-secondary">{t(rows.length ? "table.noResults" : "table.empty")}</p>}
+    {order.length === 0 && <p className="p-8 text-center text-[14px] text-ink-secondary">{t(rows.length ? "table.noResults" : "table.empty")}</p>}
   </div>;
 }

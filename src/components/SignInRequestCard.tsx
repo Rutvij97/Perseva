@@ -153,7 +153,7 @@ export function SignInRequestCard({
         </button>
       </>}
     >
-      <div dir="ltr" className="break-all text-[20px] font-semibold leading-7 text-ink" data-testid="sign-in-site">{card.site}</div>
+      <div dir="ltr" className="break-all text-[17px] font-semibold leading-7 text-ink" data-testid="sign-in-site">{card.site}</div>
       {card.reason && (
         <blockquote className="mt-1.5 border-s-2 border-hairline ps-2.5 text-[13px] leading-snug text-ink-secondary">
           <bdi dir="auto">“{card.reason}”</bdi> <span className="text-ink-tertiary">— {botName}</span>
@@ -229,7 +229,7 @@ export function SignInBanner({
             type="button"
             onClick={takeControl.onClick}
             disabled={takeControl.disabled}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2 text-[13px] font-medium text-accent-ink hover:brightness-110 disabled:opacity-50"
+            className="ui-button ui-button-primary flex-1"
           >
             {takeControl.pending ? <Loader2 size={14} className="animate-spin" /> : <Hand size={14} />}
             {t("computer.takeControl")}
@@ -239,8 +239,7 @@ export function SignInBanner({
           type="button"
           onClick={() => void answer("done")}
           disabled={pending !== null}
-          className={cn("flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium disabled:opacity-50",
-            takeControl ? "bg-control text-ink hover:bg-raised-hover" : "flex-1 bg-accent text-accent-ink hover:brightness-110")}
+          className={cn("ui-button", !takeControl && "ui-button-primary flex-1")}
         >
           {pending === "done" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
           {t("signIn.done")}
@@ -249,7 +248,7 @@ export function SignInBanner({
           type="button"
           onClick={() => void answer("cancel")}
           disabled={pending !== null}
-          className="rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+          className="ui-button"
         >
           {t("signIn.cancel")}
         </button>

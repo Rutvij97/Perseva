@@ -3,6 +3,7 @@ import { Check, FolderMinus } from "lucide-react";
 import { useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useKeepOnScreen } from "@/lib/keep-on-screen";
 import { useHeldMenuMotion } from "./MenuMotion";
 import { MENU_HEADING, MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { departmentNames } from "./bot-sections";
@@ -23,6 +24,8 @@ export function SectionPicker({
   const [name, setName] = useState("");
   const motion = useHeldMenuMotion(anchor);
   const shown = motion.value;
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useKeepOnScreen(pickerRef, shown);
   const heldCurrent = useRef(current);
   if (anchor) heldCurrent.current = current;
   const trimmed = name.trim();
@@ -52,20 +55,18 @@ export function SectionPicker({
 
   if (!motion.shown || !shown) return null;
   const sectionCurrent = heldCurrent.current;
-  const top = Math.max(8, Math.min(shown.y, window.innerHeight - 300));
-  const left = Math.min(shown.x, window.innerWidth - 260);
 
   return (
     <div
+      ref={pickerRef}
       data-section-picker
-      style={{ top, left }}
-      className={cn("fixed z-40 w-[236px] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}
+      className={cn("fixed z-40 max-h-[calc(100dvh-16px)] w-[236px] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}
     >
       <div className={MENU_HEADING}>
         {t("sidebar.section.moveToContext")}
       </div>
       {sections.length > 0 && (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain">
           {sections.map((section) => (
             <button
               key={section}
@@ -96,7 +97,7 @@ export function SectionPicker({
           onChange={(e) => setName(e.target.value)}
           placeholder={t("sidebar.section.newContext")}
           aria-label={t("sidebar.section.newContextAria")}
-          className="w-full rounded-md bg-ink/[0.05] px-2 py-1.5 text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none"
+          className="ui-field"
         />
         <button
           type="submit"

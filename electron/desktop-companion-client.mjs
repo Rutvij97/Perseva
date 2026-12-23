@@ -90,7 +90,6 @@ export function normalizeDesktopCompanionEndpoint(value) {
   return parsed.origin;
 }
 
-export const normalizeTailscaleCompanionEndpoint = normalizeDesktopCompanionEndpoint;
 export function desktopCompanionAccess(credentials) {
   const stored = credentials?.[DESKTOP_COMPANION_FIELD];
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return null;

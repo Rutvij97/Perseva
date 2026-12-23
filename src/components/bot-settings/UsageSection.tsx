@@ -11,14 +11,14 @@ export function UsageSection({ bot, bare = false }: { bot: Bot; bare?: boolean }
 
   if (usage.turns === 0) {
     return (
-      <div className={cn(bare ? "" : "rounded-xl bg-card p-4", "text-[13px] text-ink-secondary")}>
+      <div className={cn(bare ? "" : "ui-card p-4", "text-[13px] text-ink-secondary")}>
         {t("usage.bot.empty")}
       </div>
     );
   }
 
   return (
-    <div className={bare ? undefined : "rounded-xl bg-card p-4"}>
+    <div className={bare ? undefined : "ui-card p-4"}>
       {!bare && <div className="flex items-baseline justify-between">
         <div className="text-[15px] font-medium text-ink">{t("usage.title")}</div>
         <button
@@ -30,11 +30,11 @@ export function UsageSection({ bot, bare = false }: { bot: Bot; bare?: boolean }
       </div>}
       <div className={cn("grid grid-cols-3 gap-3 text-[13px]", !bare && "mt-3")}>
         <div>
-          <div className="text-[12px] uppercase tracking-wide text-ink-secondary">{t("usage.colTurns")}</div>
+          <div className="text-[12px] text-ink-secondary">{t("usage.colTurns")}</div>
           <div className="mt-0.5 tabular-nums text-ink">{usage.turns}</div>
         </div>
         <div>
-          <div className="text-[12px] uppercase tracking-wide text-ink-secondary">{tokensColumnLabel(usage)}</div>
+          <div className="text-[12px] text-ink-secondary">{tokensColumnLabel(usage)}</div>
           <div
             className="mt-0.5 tabular-nums text-ink"
             title={usageDetail(usage)}
@@ -43,7 +43,7 @@ export function UsageSection({ bot, bare = false }: { bot: Bot; bare?: boolean }
           </div>
         </div>
         <div>
-          <div className="text-[12px] uppercase tracking-wide text-ink-secondary">{t("usage.colCost")}</div>
+          <div className="text-[12px] text-ink-secondary">{t("usage.colCost")}</div>
           <div className="mt-0.5 tabular-nums text-ink">
             {hasFiniteCost(usage.costUsd) ? formatUsd(usage.costUsd) : "—"}
           </div>

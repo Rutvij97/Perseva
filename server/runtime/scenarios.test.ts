@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ENVELOPE_MARK } from "./envelope.ts";
-import { checkInvariants, replayStatus } from "./invariants.ts";
+import { checkInvariants, replayStatus } from "./testing/invariants.ts";
 import { Runtime, type BeginRequest } from "./runtime.ts";
 import { openRuntimeStore, type RuntimeStore } from "./store.ts";
 import { FakeClock } from "./testing/fake-clock.ts";

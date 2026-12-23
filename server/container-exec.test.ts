@@ -16,12 +16,12 @@ describe("containerExec", () => {
   it("runs as the desktop user in the durable workspace, with the limit enforced inside the container", async () => {
     const { calls, exec } = fakeExec({ stdout: "hello\n" });
     const result = await containerExec(target, "echo hello", { runtime: "podman", exec, timeoutSeconds: 30 });
-    expect(result).toEqual({ exitCode: 0, stdout: "hello\n", stderr: "", timedOut: false });
+    expect(result).toEqual({ exitCode: 0, stdout: "hello\n", stderr: "", timedOut: false, memoryKilled: false });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.command).toBe("podman");
     expect(calls[0]!.args).toEqual([
       "exec", "-u", "cua", "-w", "/home/cua/workspace", "-e", "HOME=/home/cua", "-e", "DISPLAY=:1",
-      target.containerName, "timeout", "-k", "5", "30", "sh", "-lc", "echo hello",
+      target.containerName, "timeout", "-k", "5", "30", "sh", "-c", expect.stringContaining('sh -lc "$1"'), "sh", "echo hello", expect.stringMatching(/^perseva-memory-kill-[0-9a-f]{16}$/),
     ]);
     // The client waits a little longer than the in-container limit.
     expect(calls[0]!.timeout).toBe(50_000);
@@ -54,6 +54,16 @@ describe("containerExec", () => {
     const { exec } = fakeExec({ code: 137 });
     let at = 0;
     expect(await containerExec(target, "tsc", { runtime: "podman", exec, timeoutSeconds: 300, now: () => (at += 40_000) - 40_000 })).toMatchObject({ timedOut: false, exitCode: 137 });
+  });
+
+  it("says so when a process was killed for memory while the command ran, and keeps the flag out of stderr", async () => {
+    const calls: string[][] = [];
+    const exec = async (_command: string, args: string[]) => { calls.push(args); return { stdout: "", stderr: `npm error code 1\n\n${args.at(-1)}\n`, code: 1 }; };
+    expect(await containerExec(target, "npm ci", { runtime: "podman", exec })).toEqual({ exitCode: 1, stdout: "", stderr: "npm error code 1\n", timedOut: false, memoryKilled: true });
+    const forged = async () => ({ stdout: "", stderr: "\nperseva-memory-kill-0000000000000000\n", code: 1 });
+    expect(await containerExec(target, "echo", { runtime: "podman", exec: forged })).toMatchObject({ memoryKilled: false, stderr: "\nperseva-memory-kill-0000000000000000\n" });
+    await containerExec(target, "true", { runtime: "podman", exec });
+    expect(calls[1]!.at(-1)).not.toBe(calls[0]!.at(-1));
   });
 
   it("bounds the time limit and rejects an empty or oversized command", async () => {

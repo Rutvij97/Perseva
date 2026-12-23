@@ -51,7 +51,7 @@ export function LinuxLocalControl() {
   };
 
   return (
-    <section className="mt-4 rounded-xl bg-card p-4" aria-labelledby="linux-local-control-title">
+    <section className="mt-4 ui-card p-4" aria-labelledby="linux-local-control-title">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div id="linux-local-control-title" className="flex items-center gap-2 text-[15px] font-medium text-ink">
@@ -66,7 +66,7 @@ export function LinuxLocalControl() {
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2 py-1 text-[10px] font-medium",
+            "shrink-0 rounded-full px-2 py-1 text-[12px] font-medium",
             ready
               ? "bg-success/10 text-success"
               : waylandSafetyBlocked
@@ -144,7 +144,7 @@ export function LinuxLocalControl() {
             </span>
           </div>
           {local.driverPath && (
-            <div className="mt-2 break-all font-mono text-[10px] text-ink-tertiary" title={local.driverPath}>
+            <div className="mt-2 break-all font-mono text-[12px] text-ink-tertiary" title={local.driverPath}>
               {bundledDriver ? t("computer.linux.bundledDriver") : local.driverPath}
               {local.driverVersion ? ` · ${local.driverVersion}` : ""}
             </div>
@@ -160,7 +160,7 @@ export function LinuxLocalControl() {
             type="button"
             disabled={busy}
             onClick={() => void run("enable")}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+            className="ui-button flex-1"
           >
             {pending === "enable" ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
             {t("computer.linux.tryAgain")}
@@ -170,7 +170,7 @@ export function LinuxLocalControl() {
             type="button"
             disabled={busy}
             onClick={() => void run("enable")}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+            className="ui-button ui-button-primary flex-1"
           >
             {pending === "enable" ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
             {t("computer.linux.enable")}
@@ -182,7 +182,7 @@ export function LinuxLocalControl() {
                 type="button"
                 disabled={busy}
                 onClick={() => void run("retry")}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+                className="ui-button flex-1"
               >
                 {pending === "retry" ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
                 {t("computer.linux.tryAgain")}
@@ -192,7 +192,7 @@ export function LinuxLocalControl() {
               type="button"
               disabled={pending !== null}
               onClick={() => void run("disable")}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+              className="ui-button flex-1"
             >
               {pending === "disable" ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
               {t("computer.linux.disable")}

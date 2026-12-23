@@ -122,7 +122,7 @@ describe("DecisionModelSettings", () => {
 
   it("every button shows a pointer cursor", () => {
     const view = render();
-    for (const node of [view.save, view.test, view.master, view.job]) expect(String(node.props.className)).toContain("cursor-pointer");
+    for (const node of [view.save, view.test, view.master, view.job]) expect(String(node.props.className)).toMatch(/cursor-pointer|ui-button/);
   });
 
   it("saves the key, shows Connected, and never renders the key back", async () => {

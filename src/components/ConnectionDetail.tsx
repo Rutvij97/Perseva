@@ -17,21 +17,21 @@ export function ConnectionDetail({ label, value }: { label: string; value: strin
   return (
     <div className="flex items-center gap-3 rounded-lg bg-inset px-3 py-2">
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-ink-secondary">{label}</div>
+        <div className="text-[12px] font-medium text-ink-secondary">{label}</div>
         <div className="mt-0.5 truncate font-mono text-[12px] text-ink">
           {revealed ? value : addressPreview(value)}
         </div>
       </div>
       <button
         onClick={() => setRevealed((current) => !current)}
-        className="shrink-0 rounded px-2 py-1 text-[11px] text-ink-secondary hover:bg-control hover:text-ink"
+        className="ui-button ui-button-quiet ui-button-sm shrink-0"
       >
         {t(revealed ? "connectionDetail.hide" : "connectionDetail.reveal")}
       </button>
       <button
         onClick={copy}
         aria-label={copyState === "failed" ? t("common.copyFailed") : t("connectionDetail.copy", { label })}
-        className="shrink-0 rounded p-1.5 text-ink-secondary hover:bg-control hover:text-ink"
+        className="ui-button ui-button-quiet shrink-0"
       >
         {copyState === "copied" ? <Check size={13} className="text-success" /> : copyState === "failed" ? <X size={13} className="text-danger" /> : <Copy size={13} />}
       </button>

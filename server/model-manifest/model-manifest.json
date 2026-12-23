@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-09T21:02:58Z",
+  "updatedAt": "2026-12-23T22:00:00Z",
   "engines": {
     "claude": {
       "default": "claude-sonnet-5",
@@ -23,6 +23,13 @@
           "status": "current"
         },
         {
+          "id": "claude-opus-5-6",
+          "name": "Claude Opus 5.6",
+          "status": "current",
+          "contextWindow": 1000000,
+          "minCliVersion": "2.1.354"
+        },
+        {
           "id": "claude-opus-5-5",
           "name": "Claude Opus 5.5",
           "status": "current",
@@ -32,6 +39,13 @@
           "id": "claude-opus-5",
           "name": "Claude Opus 5",
           "status": "current"
+        },
+        {
+          "id": "claude-sonnet-5-6",
+          "name": "Claude Sonnet 5.6",
+          "status": "current",
+          "contextWindow": 1000000,
+          "minCliVersion": "2.1.354"
         },
         {
           "id": "claude-sonnet-5-5",

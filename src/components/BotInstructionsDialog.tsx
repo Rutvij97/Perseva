@@ -6,6 +6,7 @@ import { BotAvatar } from "./Avatar";
 import { normalizeState } from "@/lib/mascot";
 import type { Bot } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export function BotInstructionsDialog({ bot, onClose, inline = false }: { bot: Bot; onClose: () => void; inline?: boolean }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -52,8 +53,7 @@ export function BotInstructionsDialog({ bot, onClose, inline = false }: { bot: B
   }, [close]);
 
   const content = (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px] sm:p-6"
+    <DialogScrim
       onMouseDown={(event) => event.target === event.currentTarget && close()}
     >
       <div
@@ -62,7 +62,7 @@ export function BotInstructionsDialog({ bot, onClose, inline = false }: { bot: B
         aria-modal="true"
         aria-labelledby="bot-instructions-title"
         tabIndex={-1}
-        className="animate-pop-in flex max-h-[min(760px,calc(100dvh-2rem))] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel shadow-2xl shadow-black/50 outline-none"
+        className="ui-modal flex max-h-[min(760px,calc(100dvh-2rem))] w-full max-w-[760px] flex-col overflow-hidden outline-none"
       >
         <header className="flex items-start justify-between gap-4 border-b border-hairline/40 px-6 pb-4 pt-6 sm:px-8 sm:pt-7">
           <div className="flex min-w-0 items-center gap-3">
@@ -77,9 +77,9 @@ export function BotInstructionsDialog({ bot, onClose, inline = false }: { bot: B
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-accent-text">
                 <BookOpen size={15} />
-                <span className="text-[11px] font-semibold uppercase tracking-[0.08em]">{t("botIdentity.dialog.title")}</span>
+                <span className="text-[12px] font-medium">{t("botIdentity.dialog.title")}</span>
               </div>
-              <h2 id="bot-instructions-title" className="mt-0.5 truncate text-[20px] font-semibold tracking-[-0.01em] text-ink">
+              <h2 id="bot-instructions-title" className="mt-0.5 truncate text-[15px] max-md:text-[17px] font-semibold text-ink">
                 {bot.name}
               </h2>
               {bot.title && <p className="mt-0.5 truncate text-[13px] text-ink-secondary">{bot.title}</p>}
@@ -89,7 +89,7 @@ export function BotInstructionsDialog({ bot, onClose, inline = false }: { bot: B
             type="button"
             onClick={close}
             aria-label={t("botIdentity.dialog.close")}
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink"
+            className="ui-icon-button shrink-0"
           >
             <X size={19} />
           </button>
@@ -111,12 +111,12 @@ export function BotInstructionsDialog({ bot, onClose, inline = false }: { bot: B
 
         <footer className="flex items-center justify-between gap-4 border-t border-hairline/40 px-6 py-4 text-[12px] text-ink-secondary sm:px-8">
           <span>{t("botIdentity.dialog.contextHelp")}</span>
-          <button type="button" onClick={close} className="rounded-lg bg-control px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-raised-hover">
+          <button type="button" onClick={close} className="ui-button">
             {t("common.done")}
           </button>
         </footer>
       </div>
-    </div>
+    </DialogScrim>
   );
   return inline ? content : createPortal(content, document.body);
 }

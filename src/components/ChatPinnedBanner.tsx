@@ -41,7 +41,7 @@ export function PinnedBanner({
           onClick={onUnpin}
           aria-label={t("chat.unpinMessage")}
           title={t("chat.unpin")}
-          className="shrink-0 rounded p-0.5 text-ink-secondary hover:bg-raised hover:text-ink"
+          className="ui-icon-button ui-icon-button-sm shrink-0"
         >
           <X size={13} />
         </button>}

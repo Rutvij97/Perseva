@@ -205,8 +205,6 @@ export function runSteps(messages: Message[], liveTools: ReadonlySet<string> = n
   }
   return steps;
 }
-/** @deprecated Use runSteps. */
-export const verifySteps = runSteps;
 
 export function showRun(steps: RunStep[]): boolean {
   return steps.some((step) => step.verified) || steps.length >= 2;
@@ -238,8 +236,6 @@ export function runSummary(steps: RunStep[]): {
   ].filter(Boolean).join(" · ");
   return { ...counts, label };
 }
-/** @deprecated Use runSummary. */
-export const verifySummary = runSummary;
 
 export type RunSkill = "pending" | "saved" | null;
 export function runSkill(messages: Message[], steps: RunStep[]): RunSkill {

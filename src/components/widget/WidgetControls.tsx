@@ -61,7 +61,7 @@ export function WidgetGlyph({ name, size = 16, className }: { name: unknown; siz
 
 
 const BUTTON =
-  "inline-flex h-9 max-w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[14px] font-medium leading-5 transition-[background-color,color,filter,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-45 aria-busy:opacity-100";
+  "inline-flex h-9 max-w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[14px] font-medium leading-5 transition-[background-color,color,filter,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 aria-busy:opacity-100";
 
 /** inset-ring, never ring-inset: this theme has a colour named `inset`, so ring-inset also paints the ring in it. */
 const BUTTON_LOOK: Record<string, string> = {
@@ -122,11 +122,11 @@ export function WidgetButton({ actionRef, label, look, iconStart, iconEnd, block
 
 
 export const WIDGET_FIELD =
-  "block h-9 w-full min-w-0 rounded-lg border border-hairline/40 bg-inset px-3 text-[14px] leading-5 text-ink placeholder:text-ink-tertiary disabled:cursor-not-allowed disabled:opacity-60 user-invalid:border-danger aria-[invalid=true]:border-danger";
+  "block h-9 w-full min-w-0 rounded-lg border border-hairline/40 bg-inset px-3 text-[14px] leading-5 text-ink placeholder:text-ink-tertiary disabled:cursor-not-allowed disabled:opacity-50 user-invalid:border-danger aria-[invalid=true]:border-danger";
 export const WIDGET_BARE =
-  "h-9 min-w-0 max-w-full cursor-pointer rounded-lg border border-transparent bg-transparent text-[14px] font-medium leading-5 text-ink enabled:hover:bg-ink/[0.07] disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger";
+  "h-9 min-w-0 max-w-full cursor-pointer rounded-lg border border-transparent bg-transparent text-[14px] font-medium leading-5 text-ink enabled:hover:bg-ink/[0.07] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-danger";
 export const WIDGET_FIELD_ACTION =
-  "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+  "ui-icon-button ui-icon-button-md shrink-0 text-ink-tertiary hover:text-ink";
 export function useWidgetField(node: WidgetNode) {
   const form = useWidgetForm();
   const name = widgetString(node, "name") ?? "";
@@ -280,7 +280,7 @@ export function WidgetCheckbox({ node }: { node: WidgetNode }) {
       <input {...field.control} type="checkbox" checked={checked} onChange={(event) => field.set(event.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"
-        className={cn("flex size-[18px] items-center justify-center rounded-[6px]", MARK, checked ? "bg-accent text-accent-ink" : field.invalid ? "shadow-[inset_0_0_0_1.5px_var(--color-danger)]" : MARK_IDLE)}
+        className={cn("flex size-[18px] items-center justify-center rounded-md", MARK, checked ? "bg-accent text-accent-ink" : field.invalid ? "shadow-[inset_0_0_0_1.5px_var(--color-danger)]" : MARK_IDLE)}
       >
         {checked && <Check size={12} strokeWidth={2.6} />}
       </span>

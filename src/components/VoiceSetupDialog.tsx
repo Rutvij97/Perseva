@@ -115,7 +115,7 @@ export function VoiceSetupDialog({
           <div className="flex min-w-0 items-center gap-3.5">
             <BotAvatar bot={bot} state={ready ? "happy" : "listening"} size={44} />
             <div className="min-w-0">
-              <h2 id={titleId} className="truncate text-[20px] font-semibold tracking-[-0.01em] text-ink">
+              <h2 id={titleId} className="truncate text-[15px] max-md:text-[17px] font-semibold text-ink">
                 {t("call.voiceSetup.title", { name: bot.name })}
               </h2>
               <p id={subtitleId} className="mt-0.5 text-[13px] text-ink-secondary">
@@ -127,7 +127,7 @@ export function VoiceSetupDialog({
             type="button"
             onClick={close}
             aria-label={t("call.voiceSetup.close")}
-            className="shrink-0 rounded-lg p-2 text-ink-secondary hover:bg-raised hover:text-ink"
+            className="ui-icon-button shrink-0"
           >
             <X size={20} />
           </button>
@@ -156,7 +156,7 @@ export function VoiceSetupDialog({
                 type="button"
                 data-voice-setup-start
                 onClick={onStartCall}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-medium text-accent-ink hover:brightness-110"
+                className="ui-button ui-button-primary shrink-0"
               >
                 <Phone size={14} aria-hidden="true" />
                 {t("call.voiceSetup.startCall")}

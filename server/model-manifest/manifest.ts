@@ -9,12 +9,17 @@ import { textWithin } from "../bounded-response.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelCatalog } from "../contracts.ts";
 import { parseVersionTriple, versionAtLeast, type VersionTriple } from "../drivers/acp/version-probe.ts";
+import { SERVER_ROOT } from "../proxy-paths.ts";
+import { serverReleaseSource } from "../update-check.ts";
 import { BUNDLED_MODEL_MANIFEST, bundledEngineCatalog, engineCatalogFrom } from "./bundled.ts";
 import { parseModelManifest, type ManifestEngine, type ManifestPrice, type ModelManifestData } from "./schema.ts";
 
-/** Where a fresher model list is downloaded from. Empty: this edition publishes none yet, so the list shipped with the
- *  app is the list, and nothing is fetched. */
-export const MODEL_MANIFEST_URL: string = "";
+/** Where a fresher model list is downloaded from: this file as the edition's repository carries it on its main branch, so
+ *  a model added there reaches every install without a release. Empty while package.json names no repository, and then
+ *  the list shipped with the app is the list and nothing is fetched. */
+export function modelManifestUrl(repository: string): string {
+  return repository ? `https://raw.githubusercontent.com/${repository}/main/server/model-manifest/model-manifest.json` : "";
+}
 export const MANIFEST_DISABLE_ENV = "OMB_DISABLE_MODEL_MANIFEST_FETCH";
 export const MANIFEST_TTL_MS = 60 * 60 * 1000;
 /** A file host's CDN caches about this long, so a shorter window buys nothing. */
@@ -31,7 +36,7 @@ export function modelManifestCachePath(dataDir: string): string {
 
 export interface ModelManifestOptions {
   dataDir: string;
-  /** The feed to download from; the edition's own (`MODEL_MANIFEST_URL`) when left out. */
+  /** The feed to download from; none when left out. */
   url?: string;
   env?: NodeJS.ProcessEnv;
   fetch?: typeof fetch;
@@ -73,7 +78,7 @@ export class ModelManifestStore {
   }
 
   private get url(): string {
-    return this.options.url ?? MODEL_MANIFEST_URL;
+    return this.options.url ?? "";
   }
 
   /** No download when it is switched off, and none when there is no feed to download from. */
@@ -214,7 +219,7 @@ function message(error: unknown): string {
 let store: ModelManifestStore | undefined;
 
 export function modelManifest(): ModelManifestStore {
-  return store ??= new ModelManifestStore({ dataDir: DATA_DIR });
+  return store ??= new ModelManifestStore({ dataDir: DATA_DIR, url: modelManifestUrl(serverReleaseSource(SERVER_ROOT)?.repository ?? "") });
 }
 
 let backgroundTimer: ReturnType<typeof setInterval> | undefined;

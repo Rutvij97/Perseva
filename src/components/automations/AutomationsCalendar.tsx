@@ -14,6 +14,7 @@ import { schedulableBots, useTeamPeople } from "@/state/team-people";
 import { CalendarGrid, EventDetails, EventEditor, QuickComposer, type CalendarEventItem, type EventKind, type EventSeed } from "../RoutineCalendarPage";
 import type { ResetDrop } from "../routines/LimitResetMarkers";
 import { Agenda, UpNext } from "./AgendaList";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
 /** How far ahead the phone's agenda reads. */
 const AGENDA_DAYS = 7;
@@ -107,13 +108,13 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
         const routine = state.routines.find((candidate) => candidate.id === dragged.id);
         if (!routine) return;
         if (routine.schedule.type === "cron") throw new Error(t("automations.calendar.cronMove"));
-        if (routine.schedule.type !== "once" && !window.confirm(t("automations.calendar.moveSeries"))) return;
+        if (routine.schedule.type !== "once" && !await askToConfirm(t("automations.calendar.moveSeries"))) return;
         const response = await api(`/api/routines/${routine.id}`, { method: "PATCH", body: JSON.stringify({ schedule: scheduleAt(routine.schedule, dragged.at, nextAt) }) });
         dispatch({ type: "routinePatched", routine: response.routine });
       } else {
         const call = calls.find((candidate) => candidate.id === dragged.id);
         if (!call) return;
-        if (call.schedule.type === "daily" && !window.confirm(t("automations.calendar.moveSeries"))) return;
+        if (call.schedule.type === "daily" && !await askToConfirm(t("automations.calendar.moveSeries"))) return;
         const response = await api(`/api/calendar-calls/${call.id}`, { method: "PATCH", body: JSON.stringify({ schedule: scheduleAt(call.schedule, dragged.at, nextAt) }) });
         upsertCall(response.call);
       }
@@ -171,7 +172,7 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
           </div>
         )}
         {liveSelected && (
-          <div className="absolute inset-y-0 right-0 z-30 flex shadow-2xl @min-[760px]/routines:static @min-[760px]/routines:shadow-none">
+          <div className="absolute inset-y-0 right-0 z-30 flex shadow-menu @min-[760px]/routines:static @min-[760px]/routines:shadow-none">
             <EventDetails key={`${liveSelected.kind}:${liveSelected.id}`} item={liveSelected} bots={state.bots} onClose={() => setSelected(null)} onEdit={editSelected} onOpenRun={openRun}
               onCallChanged={(id) => { if (id) setCalls((current) => current.filter((call) => call.id !== id)); else void loadCalls(); }} onOpenRoom={onOpenRoom} />
           </div>

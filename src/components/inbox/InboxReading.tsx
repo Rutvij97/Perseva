@@ -13,7 +13,7 @@ import { askOf, closeResponse, senderLabel, textOf } from "./inbox-view";
 import { useAskContext } from "./use-ask-context";
 import { useInboxActions } from "./use-inbox-actions";
 
-const NAV_BUTTON = "flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-9";
+const NAV_BUTTON = "ui-icon-button ui-icon-button-md shrink-0 disabled:pointer-events-none pointer-coarse:size-9";
 
 function settledLabel(row: InboxRow): string {
   if (row.kind !== "ask") return t("common.done");
@@ -78,7 +78,7 @@ export function InboxReading({ view, row, now, position, onStep }: {
       </header>
       <nav aria-label={t("inbox.breadcrumb")} className="flex min-w-0 items-center gap-1 border-b border-hairline/40 px-3.5 pb-2 text-[12px] text-ink-tertiary">
         <button type="button" data-inbox-action="open" onClick={() => openInChat(row)} title={t("inbox.action.openInChat")}
-          className="min-w-0 max-w-[45%] shrink truncate rounded hover:text-ink hover:underline">{place}</button>
+          className="min-w-0 max-w-[45%] shrink truncate rounded-md hover:text-ink hover:underline">{place}</button>
         <ChevronRight size={12} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
         <span className="min-w-0 truncate font-medium text-ink-secondary">{headline}</span>
       </nav>
@@ -88,7 +88,7 @@ export function InboxReading({ view, row, now, position, onStep }: {
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
               <span className="min-w-0 truncate text-[13px] font-semibold text-ink">{senderLabel(row)}</span>
-              <span className="shrink-0 text-[11px] tabular-nums text-ink-tertiary">{threadUpdatedLabel(row.at, now)}</span>
+              <span className="shrink-0 text-[12px] tabular-nums text-ink-tertiary">{threadUpdatedLabel(row.at, now)}</span>
             </div>
             {row.via && <div className="truncate text-[12px] text-ink-tertiary">{t("inbox.via", { name: row.via.name })}</div>}
             <div data-inbox-words className="mt-1 space-y-2 text-[14px] leading-6 text-ink">
@@ -99,7 +99,7 @@ export function InboxReading({ view, row, now, position, onStep }: {
         </section>
         {row.answers?.map((given) => (
           <p key={given.at} className="rounded-xl bg-ink/[0.045] px-3 py-2 text-[13px] text-ink-secondary">
-            <span className="block text-[11px] font-medium text-ink-tertiary">{t(given.by === "assistant" ? "inbox.assistantAnswered" : "inbox.youReplied")}</span>
+            <span className="block text-[12px] font-medium text-ink-tertiary">{t(given.by === "assistant" ? "inbox.assistantAnswered" : "inbox.youReplied")}</span>
             <span className="whitespace-pre-wrap break-words">{given.text}</span>
           </p>
         ))}

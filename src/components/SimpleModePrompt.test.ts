@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // The Simple mode popup: a switch that changes the app behind it as it is flipped, closed for good by Done, ×, Escape or
 // a click outside.
+import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -121,8 +122,7 @@ describe("the Simple mode popup", () => {
   });
 
   it("lets motion go for anyone who asks for less", async () => {
-    await show();
-    expect(dialog()!.className).toContain("motion-reduce:animate-none");
-    expect(toggle().className).toContain("motion-reduce:transition-none");
+    const styles = readFileSync("src/styles.css", "utf8");
+    expect(styles).toMatch(/prefers-reduced-motion: reduce\) \{[^{}]*(?:\/\*[\s\S]*?\*\/\s*)?\*,\s*\*::before,\s*\*::after \{\s*animation: none !important;/);
   });
 });

@@ -229,8 +229,6 @@ export function createJobs(deps: JobsDeps) {
   };
 }
 
-export type Jobs = ReturnType<typeof createJobs>;
-
 /** By its full path: a server started with a short PATH still has to find it, or it could stop nothing. */
 const PS = ["/bin/ps", "/usr/bin/ps"].find((path) => existsSync(path)) ?? "ps";
 

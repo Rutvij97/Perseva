@@ -203,7 +203,7 @@ describe("the bell on the window's edge, for windows without the top bar", () =>
     await mount(createElement(NotificationRail));
     const bell = host.querySelector<HTMLButtonElement>("aside [data-notification-bell]")!;
     expect(bell.getAttribute("aria-label")).toBe("Notifications, 1 unread");
-    expect(bell.className.split(" ")).toEqual(expect.arrayContaining(["size-8", "relative"]));
+    expect(bell.className.split(" ")).toEqual(expect.arrayContaining(["ui-icon-button", "relative"]));
     await act(async () => bell.click());
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleNotifications" });
     fixture.notificationsOpen = true;

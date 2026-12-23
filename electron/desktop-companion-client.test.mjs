@@ -11,7 +11,6 @@ import {
   desktopCompanionAccess,
   desktopCompanionRendererArguments,
   desktopCompanionProxyTarget,
-  normalizeTailscaleCompanionEndpoint,
   normalizeDesktopCompanionEndpoint,
   pairDesktopCompanion,
   proxyDesktopCompanionApi,
@@ -54,10 +53,10 @@ describe("desktop companion endpoint", () => {
   });
 
   it("accepts managed HTTPS and cleartext only for Tailscale MagicDNS", () => {
-    expect(normalizeTailscaleCompanionEndpoint("host.example-tailnet.ts.net")).toBe(
+    expect(normalizeDesktopCompanionEndpoint("host.example-tailnet.ts.net")).toBe(
       "http://host.example-tailnet.ts.net:8810",
     );
-    expect(normalizeTailscaleCompanionEndpoint("http://HOST.example-tailnet.ts.net:9910/")).toBe(
+    expect(normalizeDesktopCompanionEndpoint("http://HOST.example-tailnet.ts.net:9910/")).toBe(
       "http://host.example-tailnet.ts.net:9910",
     );
     expect(normalizeDesktopCompanionEndpoint(`https://${LABEL}.openmausbot.com`)).toBe(

@@ -55,7 +55,7 @@ function ListBody({ root, items, headed }: { root: WidgetNode; items: WidgetNode
     <button
       type="button"
       onClick={() => setAll(true)}
-      className="flex min-h-11 w-full items-center rounded-[12px] px-3 text-start text-[13px] font-medium leading-[18px] text-ink-secondary transition-colors hover:bg-inset hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      className="flex min-h-11 w-full items-center rounded-xl px-3 text-start text-[13px] font-medium leading-[18px] text-ink-secondary transition-colors hover:bg-inset hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       {t("widget.showAll", { count: items.length })}
     </button>

@@ -64,7 +64,7 @@ function layoutEffects() {
   return () => cleanups.forEach((cleanup) => cleanup?.());
 }
 function measuredMenu(width: number, height: number) {
-  const element = { style: { top: "", left: "" }, getBoundingClientRect: () => ({ width, height }) };
+  const element = { style: { top: "", left: "" }, offsetWidth: width, offsetHeight: height };
   fixture.portal!.node.props.ref.current = element as unknown as HTMLDivElement;
   return element;
 }

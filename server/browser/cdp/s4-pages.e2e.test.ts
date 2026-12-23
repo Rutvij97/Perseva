@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { hostTimeout } from "../../testing/host-timeout.ts";
 import type { CdpPage } from "./page.ts";
-import { PICTURE_LIMITS, pictureScale, Screencast, type ScreencastFrame } from "./screencast.ts";
+import { PICTURE_LIMITS, pictureScale } from "./screencast.ts";
 import { FixtureServer } from "./testing/fixtures.ts";
 import { CHROME, forbiddenCommands, inPageWorld, startChrome, type RunningChrome } from "./testing/real-chrome.ts";
 
@@ -318,22 +318,6 @@ suite("S4 pages, tabs and page state on real Chrome", () => {
     expect(await second.evaluate("[innerWidth, innerHeight]")).toEqual([1366, 768]);
     await first.bringToFront();
     expect(await first.evaluate("[innerWidth, innerHeight]")).toEqual([1366, 768]);
-  });
-
-  it("streams screencast frames with paced acks, and stops", async () => {
-    await open(`<p id="c">0</p><script>let n = 0; setInterval(() => document.getElementById("c").textContent = String(++n), 30)</script>`);
-    const frames: ScreencastFrame[] = [];
-    const cast = new Screencast(page.session, (frame) => frames.push(frame));
-    await cast.start({ format: "jpeg", quality: 60, maxWidth: 640, maxHeight: 360 });
-    await page.waitFor({ ms: 1_000 });
-    await cast.stop();
-    const count = frames.length;
-    expect(count).toBeGreaterThanOrEqual(2);
-    expect(count).toBeLessThanOrEqual(40);
-    expect(frames[0]!.data.subarray(0, 2).toString("hex")).toBe("ffd8");
-    expect(frames[0]!.metadata.deviceWidth).toBe(1280);
-    await page.waitFor({ ms: 300 });
-    expect(frames.length).toBeLessThanOrEqual(count + 1);
   });
 
   it("captures what a copy key put on the clipboard, from the isolated world", async () => {

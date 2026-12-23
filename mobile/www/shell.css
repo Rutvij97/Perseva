@@ -1,12 +1,19 @@
 /* Copyright (c) 2026 the Perseva authors. */
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("inter.woff2") format("woff2-variations");
+}
 :root {
-  --surface: #111111;
-  --raised: #1c1c1c;
+  --surface: #171717;
+  --raised: #0e0e0e;
   --ink: #f5f5f5;
   --ink-quiet: #f5f5f5a8;
   --hairline: #ffffff24;
-  --accent: #d93a3f;
-  --accent-ink: #ffffff;
+  --fill: #f5f5f5;
+  --fill-ink: #171717;
+  --focus: #459ffe;
   --problem: #ff8f8f;
   color-scheme: dark;
 }
@@ -18,8 +25,9 @@
     --ink: #161616;
     --ink-quiet: #161616b3;
     --hairline: #00000024;
-    --accent: #c62f34;
-    --accent-ink: #ffffff;
+    --fill: #1c1c1c;
+    --fill-ink: #ffffff;
+    --focus: #0b6fcb;
     --problem: #a8201f;
     color-scheme: light;
   }
@@ -32,7 +40,7 @@ html, body {
   margin: 0;
   background: var(--surface);
   color: var(--ink);
-  font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.45 "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -52,13 +60,13 @@ main {
   border-radius: 22px;
 }
 
-section { display: flex; flex-direction: column; gap: 0.9rem; }
+section { display: flex; flex-direction: column; gap: 0.9rem; animation: arrive 180ms cubic-bezier(0.22, 1, 0.36, 1); }
 section[hidden] { display: none; }
 
 h1 {
   margin: 0;
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font-size: 22px;
+  line-height: 28px;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-align: center;
@@ -77,26 +85,27 @@ p { margin: 0; }
 
 button {
   font: inherit;
-  min-height: 3.1rem;
+  min-height: 44px;
   border-radius: 999px;
   border: 1px solid transparent;
   padding: 0 1.25rem;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-button:disabled { opacity: 0.55; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; margin-top: 0.4rem; }
+.primary { background: var(--fill); color: var(--fill-ink); font-weight: 500; margin-top: 0.4rem; }
 .secondary { background: transparent; color: var(--ink); border-color: var(--hairline); }
-.link { background: transparent; color: var(--ink-quiet); min-height: 2.75rem; text-decoration: underline; text-underline-offset: 3px; }
+.link { background: transparent; color: var(--ink-quiet); min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 
 form { display: flex; flex-direction: column; gap: 0.5rem; }
-label { font-size: 0.9rem; color: var(--ink-quiet); margin-top: 0.4rem; }
+label { font-size: 13px; font-weight: 500; color: var(--ink); margin-top: 0.4rem; }
 input {
   font: inherit;
-  min-height: 3.1rem;
-  border-radius: 14px;
+  font-size: 16px;
+  min-height: 44px;
+  border-radius: 12px;
   border: 1px solid var(--hairline);
   background: var(--raised);
   color: var(--ink);
@@ -111,8 +120,9 @@ input::placeholder { color: var(--ink-quiet); opacity: 0.7; }
   height: 2rem;
   border-radius: 50%;
   border: 3px solid var(--hairline);
-  border-top-color: var(--accent);
+  border-top-color: var(--ink);
   animation: turn 0.9s linear infinite;
 }
+@keyframes arrive { from { opacity: 0; } }
 @keyframes turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } section { animation: none; } }

@@ -255,7 +255,7 @@ function RoomTextMessage({
                 }}
               />}
               {m.via === "api" && (
-                <div className="mt-1 text-[11px] text-ink-secondary">{t("room.viaApi")}</div>
+                <div className="mt-1 text-[12px] text-ink-secondary">{t("room.viaApi")}</div>
               )}
               {collapsible && (
                 <button type="button" onClick={() => setExpanded(true)} className="mt-1 text-[13px] text-ink-secondary hover:text-ink">
@@ -291,7 +291,7 @@ function RoomTextMessage({
           )}
         </div>
         {!tabled && botActions}
-        <span data-message-time="" className="self-end pb-1 text-[11px] tabular-nums text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100">
+        <span data-message-time="" className="self-end pb-1 text-[12px] tabular-nums text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100">
           {formatTime(m.at)}
         </span>
       </div>
@@ -610,13 +610,13 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
     <section
       data-testid="room-setup"
       aria-labelledby="room-setup-title"
-      className="relative z-20 w-full overflow-visible rounded-2xl border border-hairline/50 bg-card shadow-xl shadow-black/10"
+      className="relative z-20 w-full overflow-visible rounded-2xl border border-hairline/50 bg-menu shadow-menu shadow-black/10"
     >
       <div className="rounded-t-3xl border-b border-hairline/40 bg-panel/70 px-5 py-5 sm:px-7">
         <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-sm font-bold text-white">1</span>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-[14px] font-semibold text-white">1</span>
           <div>
-            <h1 id="room-setup-title" className="text-xl font-semibold tracking-tight text-ink">{t("room.setup.title", { name: group.name })}</h1>
+            <h1 id="room-setup-title" className="text-[22px] font-semibold text-ink">{t("room.setup.title", { name: group.name })}</h1>
             <p className="mt-1 max-w-[560px] text-[14px] leading-relaxed text-ink-secondary">
               {t("room.setup.detail")}
             </p>
@@ -638,14 +638,14 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
               value={folder}
               onChange={(event) => setFolder(event.target.value)}
               placeholder={t("room.folder.own")}
-              className="min-w-0 flex-1 rounded-xl border border-hairline/50 bg-inset px-3 py-2.5 font-mono text-[13px] text-ink placeholder:text-ink-secondary focus:border-accent focus:outline-none"
+              className="ui-field min-w-0 flex-1 font-mono"
             />
             {window.ogb?.pickFolder && (
               <button
                 type="button"
                 onClick={() => void pickFolder()}
                 disabled={saving}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-hairline/50 bg-raised px-3 py-2 text-[13px] font-medium text-ink hover:bg-raised-hover disabled:opacity-50"
+                className="ui-button shrink-0"
               >
                 <FolderOpen size={14} /> {t("room.folder.chooseShort")}
               </button>
@@ -734,7 +734,7 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
                 <div
                   role="listbox"
                   aria-label={t("room.behavior.chooseLead")}
-                  className={cn("absolute left-0 top-full z-30 mt-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-hairline/60 bg-panel shadow-2xl shadow-black/20", leadMotion.className)} {...leadMotion.exitProps}
+                  className={cn("absolute left-0 top-full z-30 mt-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-hairline/60 bg-menu shadow-menu shadow-black/20", leadMotion.className)} {...leadMotion.exitProps}
                 >
                   <div className="border-b border-hairline/40 px-3 py-2.5">
                     <div className="text-[13px] font-semibold text-ink">{t("room.behavior.chooseLead")}</div>
@@ -847,7 +847,7 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
             onChange={(event) => setInstructions(event.target.value)}
             rows={5}
             placeholder={t("room.setup.instructionsPlaceholder")}
-            className="mt-2 w-full resize-y rounded-xl border border-hairline/50 bg-inset px-3 py-2.5 text-[13px] leading-relaxed text-ink placeholder:text-ink-secondary focus:border-accent focus:outline-none"
+            className="ui-field mt-2 resize-y"
           />
         </label>
 
@@ -864,7 +864,7 @@ function RoomSetup({ group, members }: { group: Group; members: Bot[] }) {
           <button
             type="submit"
             disabled={saving}
-            className="flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
+            className="ui-button ui-button-primary ui-button-lg"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
             {t("room.setup.save")}
@@ -1003,7 +1003,7 @@ export function GroupView({ group }: { group: Group }) {
         <ManageMembersPanel group={group} onClose={closeMembers} triggerRef={membersTriggerRef} />
       )}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
-      {/* z-[25]: above the room set-up card (z-20), below the GroupCallOverlay (z-30). */}
+      {/* z-[25]: above the room set-up card (z-20), below the GroupCallOverlay and the phone's back button (z-30). */}
       <GlassBar edge="top" fade={!advancedMode && !remoteClient} className="z-[25]">
       <RoomHeader
         group={group}
@@ -1071,7 +1071,7 @@ export function GroupView({ group }: { group: Group }) {
                 onClick={() => dispatch({ type: "patchGroup", groupId: group.id, patch: { pinnedMessageId: "" } })}
                 aria-label={t("chat.unpinMessage")}
                 title={t("chat.unpin")}
-                className={cn("shrink-0 rounded p-0.5 text-ink-secondary hover:bg-raised hover:text-ink", remoteClient && "hidden")}
+                className={cn("shrink-0 rounded-md p-0.5 text-ink-secondary hover:bg-raised hover:text-ink", remoteClient && "hidden")}
               >
                 <X size={13} />
               </button>
@@ -1121,7 +1121,7 @@ export function GroupView({ group }: { group: Group }) {
             </div>
           )}
           {olderPending ? (
-            <div className="flex items-center justify-center gap-2 py-3 text-xs text-ink-secondary">
+            <div className="flex items-center justify-center gap-2 py-3 text-[12px] text-ink-secondary">
               <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
               <span>{t("chat.loadingEarlier")}</span>
             </div>
@@ -1143,7 +1143,7 @@ export function GroupView({ group }: { group: Group }) {
             <div className="flex justify-center">
               <button
                 onClick={showLater}
-                className="rounded-full border border-hairline/40 bg-panel px-3 py-1 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink"
+                className="ui-button ui-button-md"
               >
                 {t("chat.showLater", { count: laterCount })}
               </button>

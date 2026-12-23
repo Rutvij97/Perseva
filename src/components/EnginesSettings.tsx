@@ -130,7 +130,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
         aria-label={t("engines.customAria", { name: instance.displayName })}
         spellCheck={false}
         disabled={busy}
-        className="w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[12px] text-ink placeholder:font-sans placeholder:text-ink-secondary focus:outline-none disabled:opacity-50"
+        className="ui-field font-mono"
       />
       {probe && !probe.ok && probe.message && (
         <div role="alert" className="flex gap-1.5 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[12px] leading-relaxed text-warning">
@@ -146,7 +146,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
         <button
           onClick={onClose}
           disabled={busy}
-          className="rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-raised/50 hover:text-ink disabled:opacity-50"
+          className="ui-button ui-button-quiet"
         >
           {t("common.cancel")}
         </button>
@@ -155,14 +155,14 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
             <button
               onClick={() => setProbe(null)}
               disabled={busy}
-              className="rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-raised/50 hover:text-ink disabled:opacity-50"
+              className="ui-button ui-button-quiet"
             >
               {t("engines.editPath")}
             </button>
             <button
               onClick={() => persist()}
               disabled={busy}
-              className="flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] text-danger hover:bg-raised-hover disabled:opacity-50"
+              className="ui-button text-danger"
             >
               {saving ? <Loader2 size={13} className="animate-spin" /> : t("engines.saveAnyway")}
             </button>
@@ -171,13 +171,9 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
           <button
             onClick={save}
             disabled={busy || !value || !dirty}
-            className={cn(
-              "flex w-[72px] items-center justify-center gap-1.5 rounded-lg py-1.5 text-[13px]",
-              "bg-raised text-ink hover:bg-raised-hover",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-            )}
+            className="ui-button min-w-[72px] shrink-0"
           >
-            {busy ? <Loader2 size={13} className="animate-spin" /> : <><Check size={13} />{t("common.save")}</>}
+            {busy ? <Loader2 size={13} className="animate-spin" /> : t("common.save")}
           </button>
         )}
       </div>
@@ -255,11 +251,11 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
             </span>
           ) : (
             instance.cliDefault && (
-              <span className="break-all font-mono text-[11px] text-ink-secondary">{instance.cliDefault}</span>
+              <span className="break-all font-mono text-[12px] text-ink-secondary">{instance.cliDefault}</span>
             )
           )}
           {instance.snapshot.version && (
-            <span className="break-all text-[11px] text-ink-secondary" title={instance.snapshot.version}>
+            <span className="break-all text-[12px] text-ink-secondary" title={instance.snapshot.version}>
               {instance.snapshot.version}
             </span>
           )}
@@ -298,7 +294,7 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
             disabled={updating}
             aria-expanded={open}
             className={cn(
-              "shrink-0 rounded-lg border border-hairline/40 px-3 py-1 text-[12px]",
+              "ui-button shrink-0",
               open ? "bg-accent/15 text-accent" : "text-ink-secondary hover:bg-raised/50 hover:text-ink",
               "disabled:opacity-50",
             )}
@@ -350,7 +346,7 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
   };
   return <>
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" disabled={running || usedBy > 0} onClick={() => setConfirming(true)} className={cn("rounded-lg px-2.5 py-1.5 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-50", remove ? "text-danger hover:bg-danger/10" : "text-ink-secondary hover:bg-raised hover:text-ink")}>
+      <button type="button" disabled={running || usedBy > 0} onClick={() => setConfirming(true)} className={cn("ui-button ui-button-quiet ui-button-md", remove && "text-danger")}>
         {running ? <Loader2 size={13} className="animate-spin" /> : label}
       </button>
       {usedBy > 0 && <p className="text-[11px] text-ink-secondary">{t("accounts.inUse", { count: String(usedBy) })}</p>}
@@ -440,8 +436,8 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
             const ready = isReady(instance), open = opened === instance.instanceId;
             return (
               <div key={instance.instanceId} data-simple-engine={instance.instanceId} className="group">
-                <div className="flex min-h-11 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
-                  <span className="flex min-w-[min(100%,15rem)] flex-1 items-center gap-3">
+                <div className="flex min-h-11 items-center gap-5 px-4 py-2.5">
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
                     <InstanceProviderMark instance={instance} size={14} subtle />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate text-[14px] leading-5 text-ink">{instance.displayName}</span>
@@ -558,7 +554,7 @@ export function EnginesSettings({ simple = false, more }: { simple?: boolean; mo
     <div className="flex min-w-0 flex-col gap-6 pb-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-60 space-y-2 px-4">
-          <h1 className="text-[22px] font-semibold tracking-tight text-ink">{t("settings.engines.title")}</h1>
+          <h1 className="text-[22px] font-semibold text-ink">{t("settings.engines.title")}</h1>
           <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-ink-secondary">{t("engines.library.intro")}</p>
         </div>
         <RefreshEngines />

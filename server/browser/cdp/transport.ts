@@ -75,50 +75,6 @@ export function pipeTransport(writable: Writable, readable: Readable): CdpTransp
   };
 }
 
-/** A browser's DevTools WebSocket, for a Chrome OMB did not launch (the person's own, or a cloud browser). */
-export function webSocketTransport(url: string, { timeoutMs = 15_000 }: { timeoutMs?: number } = {}): Promise<CdpTransport> {
-  if (!/^wss?:\/\//i.test(url)) return Promise.reject(new Error(`Not a DevTools WebSocket address: ${url}`));
-  const socket = new WebSocket(url);
-  const listeners = new Listeners();
-  return new Promise<CdpTransport>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`The browser at ${new URL(url).host} did not accept a DevTools connection within ${timeoutMs} ms.`));
-      socket.close();
-    }, timeoutMs);
-    socket.addEventListener("open", () => {
-      clearTimeout(timer);
-      resolve({
-        send(message) {
-          if (!listeners.closed && socket.readyState === WebSocket.OPEN) socket.send(message);
-        },
-        onMessage(listener) {
-          listeners.messages.add(listener);
-        },
-        onClose(listener) {
-          listeners.onClose(listener);
-        },
-        close() {
-          listeners.close("closed by the driver");
-          socket.close();
-        },
-      });
-    });
-    socket.addEventListener("message", (event) => {
-      const data: unknown = event.data;
-      listeners.message(typeof data === "string" ? data : Buffer.from(data as ArrayBuffer).toString("utf8"));
-    });
-    socket.addEventListener("error", () => {
-      clearTimeout(timer);
-      reject(new Error(`Could not open a DevTools connection to ${new URL(url).host}.`));
-      listeners.close("the DevTools connection failed");
-    });
-    socket.addEventListener("close", (event) => {
-      clearTimeout(timer);
-      listeners.close(`the DevTools connection closed (${event.code})`);
-    });
-  });
-}
-
 export interface SentCommand {
   method: string;
   sessionId: string | null;

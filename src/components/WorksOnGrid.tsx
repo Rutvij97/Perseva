@@ -71,7 +71,7 @@ export function WorksOnGrid({ options, onSelect }: { options: readonly WorksOnOp
             {selected ? <Check size={14} className="shrink-0 text-accent" /> : <Icon size={14} className="shrink-0 text-ink-secondary" />}
             <span>{t(labelKey)}</span>
           </span>
-          <span className="mt-1.5 block text-[11px] leading-4 text-ink-secondary">
+          <span className="mt-1.5 block text-[12px] leading-4 text-ink-secondary">
             {managedBy ?? note ?? (disabled ? view.line : issue ? view.short : t(descriptionKey))}
           </span>
         </button>

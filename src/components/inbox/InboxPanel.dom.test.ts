@@ -121,7 +121,7 @@ describe("the inbox panel", () => {
     const page = document.querySelector<HTMLElement>('[data-inbox-panel="page"]')!;
     expect(page).not.toBeNull();
     expect(document.querySelector('[data-inbox-panel="side"]')).toBeNull();
-    expect(page.className).toContain("bottom-[calc(58px+env(safe-area-inset-bottom,0px))]");
+    expect(page.className).toContain("bottom-[calc(var(--phone-tab-bar)+env(safe-area-inset-bottom,0px))]");
     expect(page.querySelector("h1")!.textContent).toBe("Inbox");
     expect(page.querySelector('[aria-label="Close inbox"]')).toBeNull();
     expect(page.querySelectorAll("[data-inbox-segment]")).toHaveLength(3);

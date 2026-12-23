@@ -61,7 +61,7 @@ export function LiveCallSettings({ onClose }: { onClose: () => void }) {
       role="dialog"
       tabIndex={-1}
       aria-label={t("call.live.settings")}
-      className="flex w-[300px] max-w-[90vw] flex-col gap-3 rounded-xl border border-hairline bg-panel p-3 text-[13px] text-ink shadow-lg"
+      className="flex w-[300px] max-w-[90vw] flex-col gap-3 rounded-xl border border-hairline bg-menu p-3 text-[13px] text-ink shadow-menu"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();

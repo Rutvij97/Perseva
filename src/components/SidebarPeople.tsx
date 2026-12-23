@@ -91,14 +91,14 @@ export function SidebarPeople({ compact, onOpened }: { compact: boolean; onOpene
           return (
             <li key={person.email}>
               <button type="button" onClick={() => open(person)} aria-label={label} title={label} data-person={person.email}
-                className="relative flex rounded-full p-1 hover:bg-raised/60">
+                className="ui-button ui-button-quiet ui-button-md relative">
                 <span className="relative inline-flex shrink-0" data-person-here={here || undefined}>
                   <PersonFace person={person} size={face} />
                   {here && <HereDot size={face} />}
                 </span>
                 {person.you && waiting > 0 && (
                   <span aria-hidden="true" data-inbox-waiting={waiting}
-                    className="absolute -right-0.5 -top-0.5 rounded-full bg-warning px-1 text-[10px] font-semibold tabular-nums text-panel">{waiting}</span>
+                    className="absolute -right-0.5 -top-0.5 rounded-full bg-warning px-1 text-[12px] font-semibold tabular-nums text-panel">{waiting}</span>
                 )}
               </button>
             </li>
@@ -107,7 +107,7 @@ export function SidebarPeople({ compact, onOpened }: { compact: boolean; onOpene
         {invite && (
           <li>
             <a href={invite} target="_blank" rel="noreferrer" aria-label={t("sidebar.people.invite")} title={t("sidebar.people.invite")} data-people-invite
-              className="flex items-center justify-center rounded-full p-1 text-ink-secondary hover:bg-raised/60 hover:text-ink">
+              className="ui-button ui-button-quiet ui-button-md">
               <span className="flex items-center justify-center rounded-full border border-dashed border-hairline" style={{ width: face, height: face }}>
                 <UserPlus aria-hidden="true" size={compact ? 13 : 14} strokeWidth={1.75} className="shrink-0" />
               </span>

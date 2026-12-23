@@ -25,6 +25,8 @@ vi.mock("react", async (original) => ({
   useEffect: (effect: EffectCallback) => { fixture.effects.push(effect); },
   useLayoutEffect: () => {},
 }));
+const placed = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/keep-on-screen", () => ({ useKeepOnScreen: placed }));
 vi.mock("react-dom", () => ({ createPortal: (node: ReactNode) => node }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./MenuMotion", () => ({
@@ -207,7 +209,7 @@ describe("Simple-mode sidebar layout", () => {
     expect(work().props.menuOpen).toBe(true);
     const menu = tree.find((node) => node.props.role === "menu")!;
     expect(menu.props["aria-label"]).toBe("Work");
-    expect(menu.props.style).toEqual({ left: 24, top: 304 });
+    expect(placed).toHaveBeenLastCalledWith(menu.props.ref, { name: "Work", x: 24, y: 304 });
     const items = tree.find((node) => node.type === TeamMenuItems)!.props as Parameters<typeof TeamMenuItems>[0];
     for (const action of ["onAddBots", "onRename", "onShare", "onDelete"] as const) expect(items[action]).toBeTypeOf("function");
   });
@@ -352,7 +354,7 @@ describe("Simple-mode sidebar layout", () => {
     const item = openMenu();
     expect(item("Create department")).toBeDefined();
     expect(item("Templates")).toBeDefined();
-    (item("New Bot")!.props.onClick as () => void)();
+    (item("New bot")!.props.onClick as () => void)();
     expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
   });
 

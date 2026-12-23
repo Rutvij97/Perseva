@@ -7,6 +7,6 @@ import { writeFileAtomic } from "./atomic.ts";
 export function spillToolResult(dir: string, key: string, text: string, max: number): boolean {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const bounded = text.length > max ? `${text.slice(0, max)}\n[… ${text.length - max} more characters omitted]` : text;
-  writeFileAtomic(join(dir, `${createHash("sha256").update(key).digest("hex")}.txt`), bounded, { mode: 0o600 });
+  writeFileAtomic(join(dir, `${createHash("sha256").update(key).digest("hex")}.txt`), bounded, { mode: 0o600, durable: false });
   return text.length <= max;
 }

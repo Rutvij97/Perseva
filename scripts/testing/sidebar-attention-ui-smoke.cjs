@@ -1,5 +1,5 @@
-// The Active Threads popover geometry contract: it keeps its 16px inset at the
-// row densities, and in the avatar column anchors to the Active Threads button.
+// The Active threads popover geometry contract: it keeps its 16px inset at the
+// row densities, and in the avatar column anchors to the Active threads button.
 // Run by scripts/smoke-approval-modes.cjs (its --ui group, or
 // --sidebar-attention-only alone; --capture-only writes the PNG evidence
 // without asserting).
@@ -34,13 +34,13 @@ module.exports = async function verifySidebarAttentionUi({ root, url, api, until
   const evaluate = (js) => window.webContents.executeJavaScript(js).catch((error) => { throw new Error(`${error.message}: ${js}`); });
   const evidence = join(root, ".omb-scratch/verify-evidence/sidebar-attention");
   mkdirSync(evidence, { recursive: true });
-  const attentionButton = `[...document.querySelectorAll('button[aria-label]')].find((button) => button.getAttribute('aria-label') === 'Active Threads')`;
+  const attentionButton = `[...document.querySelectorAll('button[aria-label]')].find((button) => button.getAttribute('aria-label') === 'Active threads')`;
   const sidebarAtWidth = (width) => `(() => { const sidebar = document.querySelector('[data-sidebar]'); return sidebar ? Math.abs(sidebar.getBoundingClientRect().width - ${width}) < 1 : false; })()`;
   const openAndMeasure = async () => {
     await until(async () => await evaluate(`Boolean(${attentionButton})`));
     await evaluate(`${attentionButton}.click(); true`);
     const measured = await until(async () => await evaluate(`(() => {
-      const title = [...document.querySelectorAll('span')].find((node) => node.textContent.trim() === 'Active Threads' && node.closest('div.absolute'));
+      const title = [...document.querySelectorAll('span')].find((node) => node.textContent.trim() === 'Active threads' && node.closest('div.absolute'));
       if (!title) return null;
       const menu = title.closest('div.absolute');
       const button = ${attentionButton};
@@ -96,9 +96,9 @@ module.exports = async function verifySidebarAttentionUi({ root, url, api, until
     if (!captureOnly) {
       assert.equal(icons.rows, 1, `the icons menu must show the one unread thread: ${JSON.stringify(icons)}`);
       assert.ok(Math.abs(icons.left - icons.buttonLeft) <= 0.5,
-        `the icons menu must align its left edge with the Active Threads button: ${JSON.stringify(icons)}`);
+        `the icons menu must align its left edge with the Active threads button: ${JSON.stringify(icons)}`);
       assert.ok(Math.abs(icons.top - (icons.buttonBottom + 4)) <= 0.5,
-        `the icons menu must open directly below the Active Threads button, not below the cluster: ${JSON.stringify(icons)}`);
+        `the icons menu must open directly below the Active threads button, not below the cluster: ${JSON.stringify(icons)}`);
       assert.ok(icons.left >= -0.5,
         `the icons menu must not spill past the window's left edge: ${JSON.stringify(icons)}`);
       assert.ok(Math.abs(icons.width - 288) <= 0.5,

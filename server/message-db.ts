@@ -238,8 +238,7 @@ export interface StoredCommandReceipt {
 }
 
 export function readCommandReceipt(kind: string, key: string): StoredCommandReceipt | null {
-  const row = db()
-    .prepare("SELECT kind, key, at, result FROM command_receipts WHERE kind = ? AND key = ?")
+  const row = prepared("SELECT kind, key, at, result FROM command_receipts WHERE kind = ? AND key = ?")
     .get(kind, key) as StoredCommandReceipt | undefined;
   return row ?? null;
 }
@@ -255,14 +254,12 @@ export function withCommandReceipt(
   apply: () => string,
   at: number,
 ): { result: string; replayed: boolean } {
-  return transaction((database) => {
-    const existing = database
-      .prepare("SELECT result FROM command_receipts WHERE kind = ? AND key = ?")
+  return transaction(() => {
+    const existing = prepared("SELECT result FROM command_receipts WHERE kind = ? AND key = ?")
       .get(kind, key) as { result: string } | undefined;
     if (existing) return { result: existing.result, replayed: true };
     const result = apply();
-    database
-      .prepare("INSERT INTO command_receipts(kind, key, at, result) VALUES (?, ?, ?, ?)")
+    prepared("INSERT INTO command_receipts(kind, key, at, result) VALUES (?, ?, ?, ?)")
       .run(kind, key, at, result);
     return { result, replayed: false };
   });
@@ -381,7 +378,7 @@ export function readThread(threadId: string, legacyFile: string): ThreadRows {
 }
 
 export function readMessage(threadId: string, messageId: string): Message | null {
-  const row = db().prepare("SELECT json FROM messages WHERE thread_id = ? AND id = ?").get(threadId, messageId);
+  const row = prepared("SELECT json FROM messages WHERE thread_id = ? AND id = ?").get(threadId, messageId);
   return row ? rowToMessage(row as { json: string }) : null;
 }
 
@@ -667,11 +664,13 @@ export function deleteThreads(threadIds: readonly string[], beforeCommit?: () =>
   });
 }
 
-/** Option-card rows whose card names one of `tools`, oldest first; the caller judges each card itself. */
-export function optionCardsForTools(tools: readonly string[]): Array<{ threadId: string; messageId: string }> {
+const JSON_FALSY = (path: string) => `coalesce(json_extract(json, '${path}'), 0) IN (0, '')`;
+
+/** Option-card rows still open (a request id, not answered, not dismissed) whose card names one of `tools`, oldest first. */
+export function openOptionCardsForTools(tools: readonly string[]): Array<{ threadId: string; messageId: string }> {
   if (tools.length === 0) return [];
-  const rows = db()
-    .prepare(`SELECT thread_id, id FROM messages WHERE kind = 'options' AND json_extract(json, '$.card.tool') IN (${tools.map(() => "?").join(", ")}) ORDER BY rowid`)
+  const rows = prepared(`SELECT thread_id, id FROM messages WHERE ${WORK_KINDS} AND kind = 'options' AND json_extract(json, '$.card.tool') IN (${tools.map(() => "?").join(", ")}) ` +
+    `AND NOT ${JSON_FALSY("$.card.requestId")} AND ${JSON_FALSY("$.card.answered")} AND ${JSON_FALSY("$.card.dismissed")} ORDER BY rowid`)
     .all(...tools) as Array<{ thread_id: string; id: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
 }

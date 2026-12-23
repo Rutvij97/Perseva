@@ -51,7 +51,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
 
   return (
     <div className="mt-2 border-t border-hairline/40 pt-2">
-      <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-ink-secondary">
+      <div className="px-3 pb-1 text-[12px] font-medium text-ink-secondary">
         {hits ? t("search.messagesCount", { count: `${hits.length}${hits.length === 40 ? "+" : ""}` }) : t("search.messages")}
       </div>
       {error && <div className="px-3 py-2 text-[13px] text-danger">{t("search.failed", { error })}</div>}
@@ -70,12 +70,12 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
             {bot ? (
               <BotAvatar bot={bot} state="idle" size={26} animated={false} />
             ) : (
-              <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-raised text-[11px] text-ink-secondary">#</span>
+              <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-raised text-[12px] text-ink-secondary">#</span>
             )}
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-1.5 text-[12px] text-ink-secondary">
-                <span className="truncate font-medium text-ink">{hit.from ?? hit.name}</span>
-                {hit.task ? <span className="truncate">· {hit.task}</span> : null}
+                <span className="max-w-[60%] shrink-0 truncate font-medium text-ink">{hit.from ?? hit.name}</span>
+                {hit.task ? <span className="min-w-0 truncate">· {hit.task}</span> : null}
                 <span className="ml-auto shrink-0 tabular-nums">{formatTime(hit.at)}</span>
               </span>
               <span dir="auto" className={cn("mt-0.5 line-clamp-2 text-[13px] leading-snug", hit.role === "user" ? "text-ink" : "text-ink-secondary")}>
@@ -85,7 +85,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
                 {after}
               </span>
               {!hit.onActivePath && (
-                <span className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-secondary">
+                <span className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-secondary">
                   <GitBranch size={10} /> {t("search.otherVersion")}
                 </span>
               )}

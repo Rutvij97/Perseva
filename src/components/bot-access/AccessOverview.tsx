@@ -19,7 +19,7 @@ type Listing = "bot" | "person";
 
 const STACK_SHOWN = 4;
 const ROW = "flex w-full min-w-0 items-center gap-3 px-3 py-2 text-start";
-const LIST = "flex flex-col divide-y divide-hairline/30 overflow-hidden rounded-xl border border-hairline/40 bg-card";
+const LIST = "flex flex-col divide-y divide-hairline/30 overflow-hidden ui-card";
 
 /** The team's bots a person shares: each person's own Perseva is theirs alone and stays out. */
 export const sharedBots = (bots: readonly Bot[]): Bot[] =>
@@ -91,7 +91,7 @@ export function AccessOverview() {
           <div role="group" aria-label={t("botAccess.overview.listBy")} className="flex shrink-0 rounded-full bg-raised/70 p-0.5">
             {(["bot", "person"] as const).map((entry) => (
               <button key={entry} type="button" aria-pressed={listing === entry} data-access-listing={entry} onClick={() => { setListing(entry); setQuery(""); }}
-                className={cn("rounded-full px-3 py-1 text-[13px] leading-[18px]", listing === entry ? "bg-menu font-medium text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}>
+                className={cn("rounded-full px-3 py-1 text-[13px] leading-[18px]", listing === entry ? "bg-menu font-medium text-ink" : "text-ink-secondary hover:text-ink")}>
                 {t(entry === "bot" ? "botAccess.overview.byBot" : "botAccess.overview.byPerson")}
               </button>
             ))}
@@ -144,9 +144,9 @@ function PeopleStack({ entries, team }: { entries: string[]; team: TeamPeople })
   return (
     <span role="img" aria-label={names} title={names} data-access-stack={entries.length} className="flex shrink-0 -space-x-0.5 rtl:space-x-reverse">
       {entries.slice(0, STACK_SHOWN).map((entry) => (
-        <span key={entry} className="flex rounded-full ring-2 ring-card"><EntryFace person={personOf(entry, team)} size={22} /></span>
+        <span key={entry} className="flex rounded-full ring-2 ring-surface"><EntryFace person={personOf(entry, team)} size={22} /></span>
       ))}
-      {beyond > 0 && <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-card px-1 text-[11px] font-medium text-ink-secondary ring-2 ring-card">+{beyond}</span>}
+      {beyond > 0 && <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-card px-1 text-[11px] font-medium text-ink-secondary ring-2 ring-surface">+{beyond}</span>}
     </span>
   );
 }
@@ -182,7 +182,7 @@ function PersonBots({ person, bots, team, teamName, apply, onBack }: {
   return (
     <>
       <div>
-        <button type="button" autoFocus data-access-back onClick={onBack} className="-ms-2 flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink">
+        <button type="button" autoFocus data-access-back onClick={onBack} className="ui-button ui-button-quiet ui-button-md -ms-2">
           <ChevronLeft size={14} aria-hidden="true" className="rtl:-scale-x-100" />{t("botAccess.overview.allPeople")}
         </button>
       </div>
@@ -220,7 +220,7 @@ function PersonBotRow({ bot, person, team, teamName, apply }: {
         {owns ? <span className="px-2">{t("lookedAfter.badge")}</span> : own ? (
           <button type="button" data-access-remove={bot.id} aria-label={t("botAccess.overview.removeFrom", { name: person.name, bot: bot.name })}
             onClick={() => void apply(bot, withPerson(access, person.email, null), t("botAccess.overview.toastRemoved", { name: person.name, bot: bot.name }))}
-            className="rounded-md px-2 py-1 hover:bg-ink/[0.06] hover:text-ink">{t("botAccess.remove")}</button>
+            className="ui-button ui-button-quiet ui-button-md">{t("botAccess.remove")}</button>
         ) : null}
       </span>
     </li>

@@ -164,8 +164,7 @@ describe("Simple's sidebar before anyone drags", () => {
   });
 
   it("keeps every row draggable in the icons-only rail, where the whole tile is the drag source", () => {
-    // The rail (density "icons") collapses the sidebar to bot tiles. sections.interactive is false there, so the
-    // arrange used to answer with no drag handles at all and the rail could not be reordered.
+    // The rail (density "icons") collapses the sidebar to bot tiles, and sections.interactive is false there.
     fixture.storage.set(SIDEBAR_DENSITY_KEY, "avatars");
     const icons = rows();
     expect(icons.length).toBeGreaterThan(0);

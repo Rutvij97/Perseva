@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import en from "../src/locales/en.json";
 import {
-  cleanAskWhy, COMPUTER_ASK_REASONS, COMPUTER_ASK_WORDS, computerAskReasonLine, computerAskText, needsTheApp, turnsOnFromHere,
+  COMPUTER_ASK_REASONS, COMPUTER_ASK_WORDS, computerAskReasonLine, computerAskText, needsTheApp, turnsOnFromHere,
 } from "./computer-ask.ts";
 
 const line = (reason: (typeof COMPUTER_ASK_REASONS)[number], device: "PC" | "Mac" | "computer") => {
@@ -26,13 +26,6 @@ describe("a bot's ask to turn on what it needs from the person's computer", () =
     expect(COMPUTER_ASK_REASONS.filter(turnsOnFromHere)).toEqual(["paused", "permissions", "blocked", "off", "not-running", "terminal-off"]);
     expect(COMPUTER_ASK_REASONS.filter(needsTheApp)).toEqual(["closed", "never", "update"]);
     expect(COMPUTER_ASK_REASONS.filter((reason) => !turnsOnFromHere(reason) && !needsTheApp(reason))).toEqual(["starting", "unsupported"]);
-  });
-
-  it("keeps a bot's reason to one clean line on the card", () => {
-    expect(cleanAskWhy("  Fill in\nthe invoice‮ in Excel  ")).toBe("Fill in the invoice in Excel");
-    expect(cleanAskWhy("x".repeat(300))).toHaveLength(200);
-    expect(cleanAskWhy("   ")).toBeUndefined();
-    expect(cleanAskWhy(42)).toBeUndefined();
   });
 
   it("matches the words the app shows, key for key", () => {

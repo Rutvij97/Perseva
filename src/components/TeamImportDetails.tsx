@@ -7,10 +7,10 @@ import { t } from "@/lib/i18n";
 import type { PendingTeamImport } from "@/lib/team-import";
 
 export const TEAM_GLYPHS = [
-  "bg-purple-500/15 text-purple-300",
-  "bg-cyan-500/15 text-cyan-300",
-  "bg-orange-500/15 text-orange-300",
-  "bg-emerald-500/15 text-emerald-300",
+  "bg-(--identity-purple)/15 text-(--identity-purple)",
+  "bg-(--identity-cyan)/15 text-(--identity-cyan)",
+  "bg-(--identity-orange)/15 text-(--identity-orange)",
+  "bg-(--identity-green)/15 text-(--identity-green)",
 ] as const;
 
 export function TeamImportDetails({ pending, importedNames, org = false }: {

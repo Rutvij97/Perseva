@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { appTriggerApi } from "@/lib/app-triggers";
 import type { Automation } from "@/lib/automations";
 import { useAutomationActions } from "./actions";
+import { askToConfirm } from "@/components/ConfirmQuestions";
 
 export function useAllAutomationActions() {
   const base = useAutomationActions();
@@ -33,7 +34,7 @@ export function useAllAutomationActions() {
       : base.runNow(automation),
     remove: async (automation: Automation, question: string): Promise<boolean> => {
       if (automation.kind !== "app") return base.remove(automation, question);
-      if (!window.confirm(question)) return false;
+      if (!await askToConfirm(question, { danger: true })) return false;
       return attempt(`delete:${automation.id}`, () => appTriggerApi.remove(automation.id));
     },
   };

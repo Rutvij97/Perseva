@@ -13,7 +13,7 @@ import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import type { AvatarPatch, useAvatarImage } from "./avatar-editing";
 
 export const AVATAR_FILE_TYPES = "image/png,image/jpeg,image/gif,image/webp";
-const LABEL = "text-[12px] font-medium uppercase tracking-wide text-ink-secondary";
+const LABEL = "text-[12px] font-medium text-ink-secondary";
 
 /** The welcome's own profile edit: name, colour, look, then a picture of the person's own or one made with AI. */
 export function PersevaCustomize({ preview, name, nameRef, image, onName, onPatch }: {
@@ -38,7 +38,7 @@ export function PersevaCustomize({ preview, name, nameRef, image, onName, onPatc
           placeholder="Perseva"
           data-perseva-welcome-name=""
           onChange={(event) => onName(event.target.value)}
-          className="mt-1 w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink focus:outline-none"
+          className="ui-field mt-1"
         />
       </label>
       <div>
@@ -84,18 +84,18 @@ export function PersevaCustomize({ preview, name, nameRef, image, onName, onPatc
           <input ref={image.fileRef} type="file" accept={AVATAR_FILE_TYPES} className="sr-only" tabIndex={-1} aria-hidden="true"
             onChange={(event) => void image.upload(event.target.files?.[0])} />
           <button type="button" data-perseva-welcome-upload="" disabled={image.busy} onClick={() => image.fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-ink-secondary hover:bg-ink/[0.05] hover:text-ink disabled:opacity-50">
+            className="ui-button ui-button-quiet">
             {image.uploading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ImagePlus size={14} aria-hidden="true" />}
             {t("persevaWelcome.upload")}
           </button>
           <span aria-hidden="true" className="text-ink-tertiary">·</span>
           <button type="button" data-perseva-welcome-generate="" aria-expanded={generating} onClick={() => setGenerating(!generating)}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-ink-secondary hover:bg-ink/[0.05] hover:text-ink">
+            className="ui-button ui-button-quiet">
             <Sparkles size={14} aria-hidden="true" />{t("persevaWelcome.generate")}
           </button>
           {picture && (
             <div className="basis-full"><button type="button" data-perseva-welcome-remove="" disabled={image.busy} onClick={image.removeImage}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.05] hover:text-ink disabled:opacity-50">
+              className="ui-button ui-button-quiet">
               <Trash2 size={13} aria-hidden="true" />{t("persevaWelcome.removePicture")}
             </button></div>
           )}

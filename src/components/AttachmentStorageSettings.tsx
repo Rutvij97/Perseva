@@ -11,17 +11,19 @@ interface Cleared extends Usage { removed: number; freedBytes: number; failed: n
 /** Whole MB, or KB below one MB so a small store or a small clear never reads as "0 MB". */
 const size = (bytes: number) => bytes === 0 || bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
+let lastUsage: Usage | null = null;
+
 /** Settings → General: how full the attachments store is, and a clear for when it is. Absent where the server has none
  * (a Team Cloud, or a session that is not the owner's). */
 export function AttachmentStorageSettings() {
-  const [usage, setUsage] = useState<Usage | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(lastUsage);
   const [confirming, setConfirming] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [result, setResult] = useState<{ kind: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     let live = true;
-    api("/api/attachment-storage").then((body) => { if (live) setUsage(body as Usage); }).catch(() => {});
+    api("/api/attachment-storage").then((body) => { lastUsage = body as Usage; if (live) setUsage(lastUsage); }).catch(() => {});
     return () => { live = false; };
   }, []);
   if (!usage) return null;
@@ -47,13 +49,13 @@ export function AttachmentStorageSettings() {
   return (
     <SettingRow
       title={t("settings.attachments.title")}
-      subtitle={<>
-        <span data-attachments-used className="block">{t("settings.attachments.used", { used: size(usage.usedBytes), max: size(usage.maxBytes) })}</span>
-        <span className="block">{t(confirming ? "settings.attachments.confirmText" : "settings.attachments.help")}</span>
+      subtitle={<span data-attachments-used>{t("settings.attachments.used", { used: size(usage.usedBytes), max: size(usage.maxBytes) })}</span>}
+      message={<>
+        <p className="text-[13px] leading-[18px] text-pretty text-ink-secondary">{t(confirming ? "settings.attachments.confirmText" : "settings.attachments.help")}</p>
+        {result && <p role={result.kind === "error" ? "alert" : "status"} className={cn("mt-1", result.kind === "error" ? "text-danger" : "text-success")}>
+          {result.message}
+        </p>}
       </>}
-      message={result && <p role={result.kind === "error" ? "alert" : "status"} className={cn(result.kind === "error" ? "text-danger" : "text-success")}>
-        {result.message}
-      </p>}
     >
       <div className="flex flex-wrap gap-2">
         {confirming ? <>

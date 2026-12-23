@@ -105,7 +105,7 @@ export function PermissionsSection({
         {bot.chiefOfStaff && <ProposalStatus bot={bot} kind="owner" />}
       </div>}
 
-      {shows("approval") && <div className="rounded-xl bg-card p-4">
+      {shows("approval") && <div className="ui-card p-4">
         <div className="text-[15px] font-medium text-ink">{t("permissions.approval.title")}</div>
         <div className="mt-0.5 text-[13px] text-ink-secondary">
           {draft ? t("permissions.approval.draftHanded") : t("permissions.approval.helpHanded")}
@@ -127,7 +127,7 @@ export function PermissionsSection({
         </div>
         {!draft && approvalMode === "full" && <button
           type="button"
-          className="mt-3 text-[13px] text-accent hover:underline disabled:opacity-40"
+          className="mt-3 text-[13px] text-accent hover:underline disabled:opacity-50"
           onClick={applyFullEverywhere}
         >{t("permissions.approval.applyFull")}</button>}
         {!draft && ownerOrAdmin === true && <button
@@ -161,7 +161,7 @@ function OutboundControl({ bot, onChange }: { bot: Bot; onChange: (policy: Outbo
   const policy = bot.outbound ?? DEFAULT_OUTBOUND_POLICY;
 
   return (
-    <div className="rounded-xl bg-card p-4">
+    <div className="ui-card p-4">
       <div className="text-[15px] font-medium text-ink">{t("permissions.outbound.title")}</div>
       <div className="mt-0.5 text-[13px] text-ink-secondary">
         {t("permissions.outbound.help")}

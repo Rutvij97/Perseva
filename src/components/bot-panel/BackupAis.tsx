@@ -17,6 +17,7 @@ import { SIMPLE_POPOVER_WIDTH } from "../ModelPicker";
 import { InstanceProviderMark } from "../ProviderIcons";
 import { SimpleModelMenu } from "../SimpleModelMenu";
 import { buttonCls, Card, ColRow, RowIcon, RowText, TrashButton } from "./rows";
+import { whenViewMoves } from "@/lib/per-frame";
 
 type Backup = NonNullable<Bot["fallback"]>[number];
 
@@ -68,12 +69,8 @@ function BackupChooser({ bot, current, exclude, onPick, label, title, buttonRef,
         { width: window.innerWidth, height: window.innerHeight }, locked ?? undefined));
     };
     place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
+    const stop = whenViewMoves(place);
+    return stop;
   }, [open, triggerRef]);
 
   useEffect(() => {
@@ -180,7 +177,7 @@ function BackupChooser({ bot, current, exclude, onPick, label, title, buttonRef,
             transformOrigin: placement?.origin,
             visibility: placement ? undefined : "hidden",
           }}
-          className={cn("menu-surface z-[80] flex flex-col overflow-hidden", motion.className)}
+          className={cn("menu-surface z-70 flex flex-col overflow-hidden", motion.className)}
         >
           <SimpleModelMenu
             menu={menuFor()}
@@ -248,7 +245,7 @@ export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Ba
                     label={t("botPanel.backups.row", { position: index + 1, model: name })}
                     title={instance ? `${instance.displayName} · ${name}` : name}
                     data-panel-action="backup-change"
-                    className="group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[8px] bg-ink/[0.04] pl-2.5 pr-2 text-left text-[13px] text-ink hover:bg-ink/[0.07] aria-expanded:bg-ink/[0.08]"
+                    className="group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-ink/[0.04] pl-2.5 pr-2 text-left text-[13px] text-ink hover:bg-ink/[0.07] aria-expanded:bg-ink/[0.08]"
                   >
                     {instance
                       ? <InstanceProviderMark instance={instance} size={14} subtle />

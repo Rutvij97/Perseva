@@ -5,7 +5,7 @@ import { initialState, StoreProvider, type Bot, type Group } from "@/state/store
 import { BotThreadList, botRowProps } from "./Sidebar";
 import { GroupThreadList } from "./SidebarGroupThreadList";
 import { formatUpdatedAt } from "./SidebarThreadRow";
-import { GroupTaskPicker, TaskPicker } from "./TaskPicker";
+import { GroupTaskPicker } from "./TaskPicker";
 
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
 // Threads are an Advanced-mode surface (Simple keeps one conversation per bot), so these render as Advanced.
@@ -43,14 +43,6 @@ describe("sidebar bot threads", () => {
     expect(markup).not.toContain("test");
   });
 
-  it("keeps All threads accessible even with one thread so its history actions remain reachable", () => {
-    const render = (candidate: Bot) => renderToStaticMarkup(createElement(StoreProvider, null, createElement(TaskPicker, { bot: candidate })));
-    expect(render(bot)).toContain('aria-label="All threads"');
-    const single = render({ ...bot, tasks: [bot.tasks![1]!] });
-    expect(single).toContain("All threads");
-    expect(single).not.toContain('disabled=""');
-  });
-
   it("shows fresh threads with a relative stamp while the tooltip keeps the full date", () => {
     const recent = Date.now() - 5 * 60_000;
     const fresh = { ...bot, unread: false, busy: false, activity: "idle" as const, tasks: [{ threadId: "fresh", title: "Fresh question", createdAt: recent, busy: false, activity: "idle" as const }] };
@@ -75,7 +67,7 @@ describe("sidebar bot threads", () => {
     expect(markup).toContain('aria-label="New thread in Research"');
     expect(markup).not.toContain('aria-label="Choose folder for new thread"');
     const folderToggle = markup.match(/<button[^>]*aria-label="Collapse Research threads"[^>]*>/)?.[0];
-    expect(folderToggle).toContain("focus-visible:ring-1");
+    expect(folderToggle).toContain("ui-icon-button");
     expect(folderToggle).not.toContain("hover:bg-");
     expect(markup.indexOf('aria-label="Collapse Research threads"')).toBeLessThan(markup.indexOf('data-sidebar-folder-label="research"'));
     expect(markup).toContain("Threads");

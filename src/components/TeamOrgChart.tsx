@@ -33,7 +33,7 @@ export function MapModeToggle() {
   const current = useMapMode();
   const option = (value: MapMode, label: string) => (
     <button type="button" aria-pressed={current === value} onClick={() => setMapMode(value)}
-      className={cn("rounded-md px-2.5 py-1 text-[12px] font-medium", current === value ? "bg-panel text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}>{label}</button>
+      className={cn("rounded-md px-2.5 py-1 text-[12px] font-medium", current === value ? "bg-panel text-ink" : "text-ink-secondary hover:text-ink")}>{label}</button>
   );
   return <div role="group" aria-label={t("canvas.title")} className="flex items-center gap-0.5 rounded-lg bg-control p-0.5">
     {option("departments", t("orgChart.mode.departments"))}{option("people", t("lookedAfter.mode"))}
@@ -44,7 +44,7 @@ function BotRow({ bot, team, onDragStart }: { bot: Bot; team: TeamPeople; onDrag
   const movable = mayChangeOwner(bot, team);
   return (
     <div data-org-bot={bot.id} draggable={movable || undefined} onDragStart={movable ? (event) => onDragStart(event, bot) : undefined}
-      className={cn("group flex items-center gap-2 rounded-lg border border-hairline/40 bg-card px-2 py-1.5", movable && "cursor-grab active:cursor-grabbing")}>
+      className={cn("group flex items-center gap-2 ui-card px-2 py-1.5", movable && "cursor-grab active:cursor-grabbing")}>
       <BotAvatar bot={bot} size={24} motion="none" motionKey={0} animated={false} />
       <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{bot.name}</span>
       {bot.chiefOfStaff && <Crown size={12} className="shrink-0 text-accent" aria-label={t("orgChart.chief")} />}
@@ -53,7 +53,7 @@ function BotRow({ bot, team, onDragStart }: { bot: Bot; team: TeamPeople; onDrag
           const rect = event.currentTarget.getBoundingClientRect();
           requestOwnerPick({ botIds: [bot.id], title: t("lookedAfter.pickTitle"), current: ownerOf(bot, team)?.email ?? null, x: rect.left, y: rect.bottom + 4 });
         }}
-        className="flex size-6 shrink-0 items-center justify-center rounded text-ink-secondary opacity-0 hover:bg-raised hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"><UserRound size={13} /></button>}
+        className="ui-icon-button ui-icon-button-sm shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"><UserRound size={13} /></button>}
     </div>
   );
 }
@@ -78,12 +78,12 @@ function Column({ column, team, over, onOver, onDrop, onDragStart }: {
         </span>
       </header>
       {person && (column.chief
-        ? <div className="flex flex-col gap-1"><span className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-tertiary">{t("orgChart.chief")}</span>
+        ? <div className="flex flex-col gap-1"><span className="text-[12px] font-medium text-ink-tertiary">{t("orgChart.chief")}</span>
             <BotRow bot={column.chief} team={team} onDragStart={onDragStart} /></div>
         : null)}
       {column.departments.map((department) => (
         <div key={department.key} data-org-department={department.key} className="flex flex-col gap-1">
-          <span className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-ink-tertiary">{department.key || t("teamSettings.general")}</span>
+          <span className="truncate text-[12px] font-medium text-ink-tertiary">{department.key || t("teamSettings.general")}</span>
           {department.bots.map((bot) => <BotRow key={bot.id} bot={bot} team={team} onDragStart={onDragStart} />)}
         </div>
       ))}

@@ -11,7 +11,7 @@ import { outgoingFieldsOf, type EmailAccountView, type EmailOutgoingAnswer, type
 import { ACTION_PILL } from "./action-pill";
 
 export const EMAIL_PILL = ACTION_PILL;
-export const EMAIL_FIELD = "h-8 w-full min-w-0 rounded-lg bg-inset px-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none focus:ring-1 focus:ring-accent/50";
+export const EMAIL_FIELD = "ui-field min-w-0";
 export const EMAIL_LINK = "self-start text-[12px] text-ink-secondary underline underline-offset-2 hover:text-ink";
 
 /** A step of connecting: still going, passed (with the server it reached), or failed (with why, in one sentence). */

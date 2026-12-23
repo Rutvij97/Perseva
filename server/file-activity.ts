@@ -243,5 +243,3 @@ export function createFileActivity(deps: FileActivityDeps) {
     },
   };
 }
-
-export type FileActivity = ReturnType<typeof createFileActivity>;

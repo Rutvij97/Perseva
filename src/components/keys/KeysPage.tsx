@@ -1,3 +1,4 @@
+import { SETTINGS_CARD_SURFACE } from "@/lib/surfaces";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { useStore, type ConfigStatus } from "@/state/store";
@@ -13,7 +14,6 @@ import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from "./key-focus";
 import { AnthropicEveryClaudeBot, OpenAiCompatUrl, OpenCodeProviderKeys, VpsConnection } from "./KeyPanels";
 import { KEY_ROW, KeyRow, MaskedKey, RowHeading, type KeyStatus } from "./KeyRow";
 
-const CARD = "rounded-xl bg-card in-data-[settings-look=simple]:rounded-[12px] in-data-[settings-look=simple]:border-[0.5px] in-data-[settings-look=simple]:border-(--settings-edge) in-data-[settings-look=simple]:bg-menu";
 const HIGHLIGHT_MS = 1600;
 
 const PANELS: Partial<Record<KeyId, (visible: boolean) => ReactNode>> = {
@@ -86,7 +86,7 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
   const bodyId = useId();
   const count = rows.filter((entry) => connected(entry, state.config)).length;
   return (
-    <section data-keys-section={id} aria-labelledby={headId} className={CARD}>
+    <section data-keys-section={id} aria-labelledby={headId} className={SETTINGS_CARD_SURFACE}>
       <button
         type="button"
         aria-expanded={open}
@@ -158,7 +158,7 @@ export function KeysPage() {
   return (
     <div ref={pageRef} data-keys-page className="flex flex-col gap-4">
       <p className="text-[13px] leading-[18px] text-ink-secondary">{t("settings.connections.subtitle")}</p>
-      <div className="flex h-8 items-center gap-2 rounded-lg bg-ink/[0.05] px-[9px] focus-within:ring-2 focus-within:ring-focus/60">
+      <div className="ui-search">
         <Search size={15} aria-hidden="true" className="shrink-0 text-ink-secondary" />
         <input
           data-keys-search

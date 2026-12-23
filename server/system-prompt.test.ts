@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 
 import { soulSystemPrompt } from "./bot-folder.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "./browser-engine.ts";
 import { longCommandsPrompt, buildSystemPrompt, CONVERSATIONAL_STYLE_PROMPT, userProfileSystemPrompt, computerPrompt, resolveComputerPromptKind, COMPOSIO_PROMPT, composioSystemPrompt, customMcpPrompt, CREDENTIAL_PROMPT, PROFILE_PROMPT, TRIGGER_PROMPT, WIDGET_PROMPT, ROUTINE_EXECUTION_PROMPT, WEBHOOK_PROMPT, SANDBOX_DESKTOP_INPUT, SIGN_IN_PROMPT, savedLoginsPrompt, savedSecretsPrompt, everyBotRulesPrompt, heavyPrompt, HEAVY_PROMPT_BYTES, type ComputerPromptKind, type PromptSection } from "./system-prompt.ts";
 import { loginPlace } from "../shared/logins.ts";
 import { REPLY_HABITS_PROMPT } from "./reply-habits.ts";
+
+// The machine's own name and address are tested in runs-here.test.ts; here they would make every expected prompt differ by host.
+vi.mock("./runs-here.ts", () => ({ runsHerePrompt: () => "" }));
 
 describe("the stable half", () => {
   it("leaves out a conversation's folder, so a new thread can read the bot's cached prompt", () => {

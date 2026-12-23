@@ -9,6 +9,7 @@ import {
   sectionContextKey,
   sectionContextLabel,
   sectionContextSystemPrompt,
+  sectionMemoryKey,
   writeSectionContext,
   SECTION_CONTEXT_MAX_BYTES,
   SECTION_CONTEXTS_FILE,
@@ -60,6 +61,24 @@ describe("section context", () => {
     expect(readSectionContext("Work")).toBeNull();
     expect(() => ensureSections(["New"])).toThrow("left unchanged");
     expect(readFileSync(SECTION_CONTEXTS_FILE, "utf8")).toBe("not json");
+  });
+
+  it("registers nothing for teams it already holds, and still refuses a file it cannot read", () => {
+    ensureSections(["Work", "Home"]);
+    const saved = readFileSync(SECTION_CONTEXTS_FILE, "utf8");
+    const key = sectionMemoryKey("Work");
+    expect(ensureSections(["Work", " Home ", undefined])).toBe(false);
+    expect(ensureSections([])).toBe(false);
+    expect(readFileSync(SECTION_CONTEXTS_FILE, "utf8")).toBe(saved);
+
+    writeFileSync(SECTION_CONTEXTS_FILE, JSON.stringify({ ...JSON.parse(saved), sections: ["Work", "Home", "Added elsewhere"] }));
+    expect(ensureSections(["Added elsewhere"])).toBe(false);
+    expect(sectionMemoryKey("Work")).toBe(key);
+
+    writeFileSync(SECTION_CONTEXTS_FILE, "not json");
+    expect(() => ensureSections(["Work"])).toThrow("left unchanged");
+    expect(() => ensureSections([])).toThrow("left unchanged");
+    expect(() => sectionMemoryKey("Work")).toThrow("left unchanged");
   });
 
   it("retains empty teams and migrates legacy shared instructions", () => {

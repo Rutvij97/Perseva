@@ -22,7 +22,7 @@ export function PromptPreview({
   onToggle: () => void;
 }) {
   return (
-    <div className="rounded-xl bg-card p-4">
+    <div className="ui-card p-4">
       <button
         type="button"
         onClick={onToggle}
@@ -56,7 +56,7 @@ export function PromptPreview({
               </pre>
             </details>
           ))}
-          {data.note && <div className="text-[11px] text-ink-secondary">{data.note}</div>}
+          {data.note && <div className="text-[12px] text-ink-secondary">{data.note}</div>}
         </div>
       )}
     </div>

@@ -28,7 +28,7 @@ function ShortcutRow({ item, isMac }: { item: ShortcutItem; isMac: boolean }) {
         {keys.map((key, index) => (
           <kbd
             key={index}
-            className="inline-flex min-w-[22px] items-center justify-center rounded-md border border-hairline/60 bg-control px-1.5 py-0.5 font-mono text-[12px] font-semibold text-ink shadow-xs"
+            className="inline-flex min-w-[22px] items-center justify-center rounded-md border border-hairline/60 bg-control px-1.5 py-0.5 font-mono text-[12px] font-semibold text-ink"
           >
             {key}
           </kbd>
@@ -63,7 +63,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
     <dialog
       ref={dialogRef}
       aria-labelledby="shortcuts-dialog-title"
-      className="m-auto w-[min(500px,calc(100%-32px))] max-h-[85vh] overflow-hidden rounded-2xl border border-hairline/50 bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-xs"
+      className="m-auto w-[min(560px,calc(100%-32px))] max-h-[85vh] overflow-hidden ui-modal p-0 text-ink"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onKeyDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
@@ -77,7 +77,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
               <Keyboard size={18} />
             </span>
             <div>
-              <h2 id="shortcuts-dialog-title" className="text-[16px] font-semibold text-ink">
+              <h2 id="shortcuts-dialog-title" className="text-[15px] font-semibold text-ink">
                 {t("shortcuts.title")}
               </h2>
               <p className="text-[12px] text-ink-secondary">
@@ -89,14 +89,14 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
             type="button"
             onClick={onClose}
             aria-label={t("shortcuts.close")}
-            className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised hover:text-ink"
+            className="ui-icon-button ui-icon-button-md"
           >
             <X size={18} />
           </button>
         </div>
 
         <div className="border-b border-hairline/30 px-5 py-2.5">
-          <div className="flex items-center gap-2 rounded-xl border border-hairline/40 bg-inset px-3 py-1.5 focus-within:border-focus">
+          <div className="ui-search">
             <Search size={14} className="shrink-0 text-ink-secondary" />
             <input
               ref={inputRef}
@@ -117,10 +117,10 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
           ) : (
             groups.map((group) => (
               <div key={group.category} className="space-y-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
+                <div className="text-[12px] font-medium text-ink-tertiary">
                   {shortcutCategory(group)}
                 </div>
-                <div className="divide-y divide-hairline/20 rounded-xl bg-card/40 px-3 py-1 border border-hairline/30">
+                <div className="divide-y divide-hairline/20 ui-card px-3 py-1">
                   {group.items.map((item) => (
                     <ShortcutRow key={item.id} item={item} isMac={isMac} />
                   ))}
@@ -132,7 +132,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
 
         <div className="flex items-center justify-between border-t border-hairline/40 bg-card/30 px-5 py-2.5 text-[12px] text-ink-secondary">
           <span>
-            {t("shortcuts.openHintBefore")} <kbd className="rounded bg-control px-1 py-0.5 font-mono text-[11px]">?</kbd> {t("shortcuts.openHintAfter")}
+            {t("shortcuts.openHintBefore")} <kbd className="rounded-sm bg-control px-1 py-0.5 font-mono text-[12px]">?</kbd> {t("shortcuts.openHintAfter")}
           </span>
           <button
             type="button"

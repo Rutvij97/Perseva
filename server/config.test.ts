@@ -173,9 +173,10 @@ describe("configuration boundaries", () => {
     }
   });
 
-  it("keeps thread event logs forever unless a retention window is configured", () => {
-    expect(threadEventLogRetentionDays({})).toBeNull();
-    expect(threadEventLogRetentionDays(parseStoredConfig({ threads: { maxConcurrentPerBot: 2 } }))).toBeNull();
+  it("keeps a closed thread's event logs seven days unless another window, or forever, is configured", () => {
+    expect(threadEventLogRetentionDays({})).toBe(7);
+    expect(threadEventLogRetentionDays(parseStoredConfig({ threads: { maxConcurrentPerBot: 2 } }))).toBe(7);
+    expect(threadEventLogRetentionDays(parseStoredConfig({ threads: { maxConcurrentPerBot: 2, eventLogRetentionDays: 3650 } }))).toBeNull();
     const configured = parseStoredConfig({ threads: { maxConcurrentPerBot: 2, eventLogRetentionDays: 30 } });
     expect(threadEventLogRetentionDays(configured)).toBe(30);
     expect(parseConfigPatch({ threads: { eventLogRetentionDays: 30 } })).toEqual({ threads: { eventLogRetentionDays: 30 } });
@@ -876,11 +877,11 @@ describe("saving the newer sections", () => {
       saveConfig({ threads: { maxConcurrentPerBot: 3, eventLogRetentionDays: 30, eventLogMaxBytes: 50 * 1024 * 1024 } });
       saveConfig({ threads: { eventLogRetentionDays: null } });
       let disk = JSON.parse(readFileSync(path, "utf8"));
-      expect(disk.threads).toEqual({ maxConcurrentPerBot: 3, eventLogMaxBytes: 50 * 1024 * 1024 });
+      expect(disk.threads).toEqual({ maxConcurrentPerBot: 3, eventLogRetentionDays: 3650, eventLogMaxBytes: 50 * 1024 * 1024 });
       saveConfig({ threads: { eventLogMaxBytes: null } });
       disk = JSON.parse(readFileSync(path, "utf8"));
-      expect(disk.threads).toEqual({ maxConcurrentPerBot: 3 });
-      expect(parseStoredConfig(disk).threads).toEqual({ maxConcurrentPerBot: 3 });
+      expect(disk.threads).toEqual({ maxConcurrentPerBot: 3, eventLogRetentionDays: 3650 });
+      expect(parseStoredConfig(disk).threads).toEqual({ maxConcurrentPerBot: 3, eventLogRetentionDays: 3650 });
       expect(threadEventLogRetentionDays(parseStoredConfig(disk))).toBeNull();
       expect(threadEventLogMaxBytes(parseStoredConfig(disk))).toBeNull();
     } finally {

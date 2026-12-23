@@ -802,9 +802,8 @@ export function attachmentExists(name: string): boolean {
 
 /** Only a bare filename inside ATTACHMENTS_DIR resolves: the route must never become a file server for the data dir. */
 export function readAttachment(name: string): { bytes: Buffer; mime: string } | null {
-  if (!/^[A-Za-z0-9-]+\.(png|jpg|jpeg|gif|webp|mp3|wav)$/.test(name)) return null;
+  if (!/^[A-Za-z0-9-]+\.(png|jpg|gif|webp|mp3|wav)$/.test(name)) return null;
   const path = join(ATTACHMENTS_DIR, name);
-  if (extname(path) === ".jpeg") return null;
   try {
     // Read whole only up to the preview size: a larger one (a long recording sent in pieces) is saved from its message, streamed.
     // Opened without following a link, then checked and read through that one descriptor: a name swapped for a link

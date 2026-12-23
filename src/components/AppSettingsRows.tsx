@@ -149,7 +149,7 @@ export function NewBotDefaultsRow({ onEdit, onShare }: { onEdit: () => void; onS
       message={effort.error ? <p role="alert" className="text-danger">{effort.error}</p> : null}
     >
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-        <NewBotEffortSelect effort={effort} className="w-auto" />
+        <NewBotEffortSelect effort={effort} className="w-auto max-md:basis-full" />
         <button type="button" className="ui-button" data-new-bot-share onClick={onShare}>{t("newBot.sharePreset")}</button>
         <button type="button" className="ui-button" data-new-bot-defaults onClick={onEdit}>{t("newBot.edit")}</button>
       </div>

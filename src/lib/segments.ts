@@ -4,8 +4,8 @@
 import { cn } from "./cn";
 
 /** The frame around the segments. */
-export const SEGMENTS = "flex items-center rounded-lg border border-hairline/50 bg-panel p-0.5";
+export const SEGMENTS = "flex items-center gap-0.5 rounded-full bg-ink/[0.05] p-[3px]";
 
 /** One segment. `spans`: the row fills its container at every width (the Inbox's panel), not only on a phone. */
 export const segment = (chosen: boolean, spans = false): string =>
-  cn("min-w-0 truncate rounded-md px-3 py-1 text-center text-[13px] font-medium max-md:flex-auto max-md:px-2 touch:py-2", spans && "flex-auto", chosen ? "bg-raised text-ink shadow-sm" : "text-ink-secondary hover:text-ink");
+  cn("h-[26px] min-w-0 truncate rounded-full px-3 text-center text-[13px] leading-[18px] transition-colors max-md:flex-auto max-md:px-2 touch:h-9", spans && "flex-auto", chosen ? "bg-ink/[0.1] font-medium text-ink" : "text-ink-secondary hover:text-ink");

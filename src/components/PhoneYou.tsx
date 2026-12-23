@@ -1,5 +1,6 @@
 // The phone's You tab: the person, then everything that is not a daily place. Team, Apps, Usage, Settings and About
 // were behind an avatar, a gear and an unlabelled grid; here each is one row with its name.
+import { CARD_SURFACE } from "@/lib/surfaces";
 import { ChevronRight, Download, Gauge, Info, Puzzle, Settings, UsersRound, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -26,7 +27,6 @@ function Row({ id, icon: Icon, lead, label, detail, onClick }: { id: string; ico
   );
 }
 
-const CARD = "overflow-hidden rounded-xl border border-hairline/50 bg-card";
 
 /** `onLeave`: a row opened a page of the app that is no tab (the team), so this page and the bot list step aside. */
 export function PhoneYou({ onLeave }: { onLeave: () => void }) {
@@ -44,20 +44,20 @@ export function PhoneYou({ onLeave }: { onLeave: () => void }) {
   /** A page that is no tab: the You page stays under it, so Back returns here. */
   const settings = (section?: "general" | "usage") => dispatch(section ? { type: "toggleAppSettings", open: true, section } : { type: "toggleAppSettings", open: true });
   return (
-    <section aria-label={t("phone.tab.you")} data-phone-you className="absolute inset-0 z-40 flex flex-col overflow-y-auto bg-app md:hidden">
-      <h1 className="flex h-16 shrink-0 items-center px-4 text-[22px] font-semibold tracking-tight text-ink">{t("phone.tab.you")}</h1>
+    <section aria-label={t("phone.tab.you")} data-phone-you className="animate-fade-in absolute inset-0 z-40 flex flex-col overflow-y-auto bg-app md:hidden">
+      <h1 className="flex h-16 shrink-0 items-center px-4 text-[22px] font-semibold text-ink">{t("phone.tab.you")}</h1>
       <div className="flex flex-col gap-3 px-4 pb-6">
-        <div className={CARD}>
+        <div className={CARD_SURFACE}>
           <Row id="profile" lead={<InitialsAvatar initials={profileInitials(profile)} avatarUrl={profile?.avatarUrl} size={40} />}
             label={profileLabel(profile)} detail={t("phone.you.profile")} onClick={() => settings("general")} />
         </div>
-        <div className={CARD}>
+        <div className={CARD_SURFACE}>
           <Row id="team" icon={UsersRound} label={t("sidebar.place.team")} detail={bots === 1 ? t("canvas.botCountOne") : t("canvas.botCount", { count: bots })}
             onClick={() => { onLeave(); dispatch({ type: "showTeamMap" }); }} />
           <Row id="apps" icon={Puzzle} label={t("sidebar.nav.apps")} detail={t("phone.you.apps")} onClick={() => dispatch({ type: "togglePlugins", open: true })} />
           {!remote && <Row id="usage" icon={Gauge} label={t("settings.section.usage")} detail={t("phone.you.usage")} onClick={() => settings("usage")} />}
         </div>
-        <div className={CARD}>
+        <div className={CARD_SURFACE}>
           <Row id="settings" icon={Settings} label={t("sidebar.menu.settings")} detail={t("phone.you.settings")} onClick={() => settings()} />
           {PHONE_APP_OFFERED && <Row id="phone-app" icon={Download} label={t("sidebar.menu.getPhoneApp")} onClick={() => setPhoneAppOpen(true)} />}
           <Row id="about" icon={Info} label={t("sidebar.menu.about")} onClick={() => setAboutOpen(true)} />

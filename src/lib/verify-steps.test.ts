@@ -13,8 +13,6 @@ import {
   showRun,
   skillPrompt,
   runSkill,
-  verifySteps,
-  verifySummary,
 } from "./verify-steps";
 import type { Message } from "@/state/store";
 
@@ -205,10 +203,6 @@ describe("runSteps", () => {
     expect(runSteps([claude("npm publish", true), claude(DOCTOR, true)]).map((s) => s.label)).toEqual(["npm publish", "doctor"]);
   });
 
-  it("keeps its old names for one release", () => {
-    expect(verifySteps).toBe(runSteps);
-    expect(verifySummary).toBe(runSummary);
-  });
 });
 
 describe("askText", () => {

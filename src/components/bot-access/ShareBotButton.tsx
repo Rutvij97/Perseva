@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Share } from "lucide-react";
 
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { saveAccess } from "./access";
@@ -26,7 +27,7 @@ export function ShareBotButton({ bot, className, headerMenu, iconSize = 16 }: { 
   return (
     <>
       <button type="button" data-panel-share data-share-bot-button aria-label={t("botAccess.share")} title={t("botAccess.share")}
-        aria-haspopup="dialog" onClick={() => setOpen(true)} className={className}>
+        aria-haspopup="dialog" onClick={() => setOpen(true)} className={cn("touch-area", className)}>
         <Share size={iconSize} aria-hidden="true" className="pointer-events-none" />
       </button>
       {open && <ShareBotDialog bot={bot} teamName={teamName} onClose={() => setOpen(false)} onChanged={setChange} headerMenu={headerMenu} />}
@@ -44,10 +45,10 @@ export function UndoToast({ text, onUndo, onDone, actionLabel = t("common.undo")
     return () => window.clearTimeout(timer);
   }, [onDone]);
   return createPortal(
-    <div role="status" data-access-toast className="fixed bottom-5 left-1/2 z-[70] flex max-w-[min(420px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3 rounded-xl border border-hairline/50 bg-card px-3.5 py-2.5 text-[13px] text-ink shadow-xl">
+    <div role="status" data-access-toast className="fixed bottom-5 left-1/2 z-[70] flex max-w-[min(420px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3 rounded-xl border border-hairline/50 bg-menu px-3.5 py-2.5 text-[13px] text-ink shadow-menu">
       <span className="min-w-0 flex-1">{failed ? t("botAccess.undoFailed") : text}</span>
       {!failed && (
-        <button type="button" onClick={() => void onUndo().then(onDone, () => setFailed(true))} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent hover:bg-raised">
+        <button type="button" onClick={() => void onUndo().then(onDone, () => setFailed(true))} className="ui-button ui-button-quiet ui-button-sm shrink-0 text-accent">
           {actionLabel}
         </button>
       )}

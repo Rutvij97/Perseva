@@ -37,7 +37,7 @@ export function AboutMeSettings() {
             className="flex size-6 cursor-pointer list-none items-center justify-center rounded-md text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 [&::-webkit-details-marker]:hidden">
             <CircleHelp size={14} aria-hidden="true" />
           </summary>
-          <p className="absolute left-0 z-30 mt-1 w-56 rounded-xl border border-hairline bg-panel p-3 text-[12px] text-ink-secondary shadow-xl">
+          <p className="absolute left-0 z-30 mt-1 w-56 rounded-xl border border-hairline bg-menu p-3 text-[12px] text-ink-secondary shadow-menu">
             {t("settings.profile.aboutMeHelp")}
           </p>
         </details>
@@ -45,7 +45,7 @@ export function AboutMeSettings() {
       <textarea id="profile-about-me" value={value} rows={5} maxLength={24_000}
         onChange={(event) => controller.edit(event.target.value)}
         onBlur={() => void flush()}
-        className="min-h-[120px] w-full resize-y rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink focus:outline-none"
+        className="ui-field min-h-[120px] resize-y"
       />
       <LearnedFacts onChanged={(aboutMe) => { controller.confirm(aboutMe); dispatch({ type: "profileSaved", profile: { aboutMe } }); }} />
       <div className="min-h-4 text-[12px]" role="status">
@@ -106,7 +106,7 @@ function LearnedFacts({ onChanged }: { onChanged: (aboutMe: string) => void }) {
               <span className="text-[12px] text-ink-secondary">{t("settings.profile.learned.from", { name: fact.botName })}</span>
             </span>
             <button type="button" disabled={busy === fact.id} onClick={() => void remove(fact.id)}
-              className="rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50">
+              className="ui-button ui-button-quiet ui-button-md">
               {t("settings.profile.learned.remove")}
             </button>
           </li>

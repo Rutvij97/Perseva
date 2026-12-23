@@ -100,7 +100,7 @@ export function MacLocalControl() {
                 type="button"
                 onClick={() => void openSettings()}
                 disabled={pending}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-50"
+                className="ui-button ui-button-primary"
               >
                 {t("computer.mac.openSystemSettings")}
               </button>
@@ -109,7 +109,7 @@ export function MacLocalControl() {
               type="button"
               onClick={() => void retry()}
               disabled={pending}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline/50 px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised disabled:opacity-50"
+              className="ui-button"
             >
               {pending && <Loader2 size={13} className="animate-spin" />}
               {t("commandAllowlist.retry")}

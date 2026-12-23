@@ -43,7 +43,7 @@ import { newEventId, newId } from "../contracts.ts";
 import { askInputSummary, commandSummary, toolDetailPreview } from "../tool-summary.ts";
 import { classifyError, computeBackoff, interruptibleDelay, mayResendTurn, USAGE_LIMIT } from "./retry.ts";
 import { claudeApiError, claudeApiErrorMessage, claudeLimitError, claudeLimitFacts, claudeLimitRefusal, claudeUsageLimit, claudeVersionTooOld, type ClaudeLimit } from "./claude-limits.ts";
-import { createOrgModelBlocks, modelSwapNotice, withOrgBlocks } from "./claude-model-access.ts";
+import { createOrgModelBlocks, modelSwapNotice, withCliKnownModels, withOrgBlocks } from "./claude-model-access.ts";
 import { TEAM_TOOLS_FAILED, failedCustomMcp, teamToolsFailed } from "./team-tools.ts";
 import { armIdleClose, engineIdleMs, sessionIdlePolicy, stopIdleClose } from "./session-idle.ts";
 import { promptHalves, volatileNoteBlocks } from "./prompt-split.ts"; import { CLAUDE_OWN_MEMORY_OFF } from "./claude-own-memory.ts";
@@ -782,7 +782,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     let cliVersionChecked = false;
     let models = config.managedModels ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) }
       : endpointModelCatalog(config.endpointModels) ?? currentEngineCatalog("claude");
-    const orgBlocks = createOrgModelBlocks(() => [catalogEnv], (blocked) => { models = withOrgBlocks(models, blocked); });
+    const orgBlocks = createOrgModelBlocks(() => [catalogEnv], (blocked, known = []) => { models = withOrgBlocks(withCliKnownModels(models, known), blocked); });
     const refreshModels = async () => {
       if (config.managed || config.endpointModels) return;
       try {
@@ -800,7 +800,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     }))?.pending ?? null;
 
     // Whether `claude --help` lists --autocompact (2.1.129 rejects it despite the floor); a launch refusing it keeps it off for that version (every refusing version is remembered).
-    let [cliHasAutocompact, cliHelpVersion]: [boolean | null, string | null] = [null, null], autocompactRefusedBy = new Set<string>();
+    let [cliHasAutocompact, cliHelpVersion]: [boolean | null, string | null] = [null, null], autocompactRefusedBy = new Set<string>(), helpReadFailed = false;
     const readCliVersion = cliVersionProbe(config.cli);
     const ensureCliVersion = async (env: NodeJS.ProcessEnv): Promise<void> => {
       if (cliVersionChecked) return;
@@ -816,7 +816,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           execCli(config.cli, ["--help"], { timeout: 8000, env }, (err, stdout) => resolve(err ? null : stdout));
         }).then((help) => {
           cliHasAutocompact = help === null ? null : !autocompactRefusedBy.has(version) && /^\s*--autocompact\b/m.test(help);
-          cliHelpVersion = version;
+          helpReadFailed = help === null; cliHelpVersion = helpReadFailed ? null : version;
           if (helpRead === read) helpRead = null;
         }),
       };
@@ -1912,7 +1912,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const { version } = probe;
       [cliVersion, cliVersionChecked] = [parseClaudeCliVersion(version), true];
       if (!config.managed && !config.endpointModels) models = withCliVersionGate(models, "claude", cliVersion);
-      if (version !== cliHelpVersion) await readCliHelp(version, env);
+      if (version !== cliHelpVersion) { const read = readCliHelp(version, env); if (helpReadFailed) read.catch(() => {}); else await read; }
       const update = claudeCliUpdate(version, config.cli);
       const warning = claudeInheritWarning(env);
       if (config.requireApiKey && !input.environment.ANTHROPIC_API_KEY) return { state: "unavailable", version, reason: NO_ANTHROPIC_KEY };

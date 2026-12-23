@@ -11,6 +11,7 @@ import { EMAIL_SLUG } from "../../shared/email";
 import { BotAvatar } from "./Avatar";
 import { UndoToast } from "./bot-access/ShareBotButton";
 import { BotSwitch } from "./bot-panel/rows";
+import { DialogScrim } from "@/components/DialogScrim";
 
 let connectingFromBot: string | null = null;
 let notice: { slug: string; text: string } | null = null;
@@ -180,9 +181,9 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
   });
 
   return (
-    <div
+    <DialogScrim
       data-app-grant-prompt={slug}
-      className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-6"
+      className="absolute z-10"
       onMouseDown={(event) => event.target === event.currentTarget && onDismiss()}
     >
       <div
@@ -191,11 +192,11 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
         aria-modal="true"
         aria-labelledby="app-grant-title"
         tabIndex={-1}
-        className="flex max-h-full w-full max-w-[360px] flex-col rounded-2xl border border-hairline/50 bg-panel p-5 shadow-2xl"
+        className="ui-modal flex max-h-full w-full max-w-[420px] flex-col p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <h3 id="app-grant-title" className="min-w-0 text-[15px] font-semibold text-ink">{t("apps.whichBots", { app })}</h3>
-          <button type="button" aria-label={t("common.close")} onClick={onDismiss} className="-mt-1 -me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink">
+          <button type="button" aria-label={t("common.close")} onClick={onDismiss} className="ui-icon-button ui-icon-button-md -mt-1 -me-1 shrink-0">
             <X size={16} />
           </button>
         </div>
@@ -209,11 +210,11 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
           ))}
         </div>
         <div className="mt-4 flex justify-end">
-          <button type="button" onClick={() => onDone(on)} className="rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-white hover:brightness-110">
+          <button type="button" onClick={() => onDone(on)} className="ui-button ui-button-primary">
             {t("common.done")}
           </button>
         </div>
       </div>
-    </div>
+    </DialogScrim>
   );
 }

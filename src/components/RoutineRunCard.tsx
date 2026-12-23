@@ -83,7 +83,7 @@ export function RoutineRunCard({
   return (
     <section
       aria-label={t("routines.run.cardLabel", { name: run.routineName, status: t(copy.label) })}
-      className="w-full max-w-[680px] rounded-xl border border-hairline/45 bg-card px-4 py-3"
+      className="w-full max-w-[680px] ui-card px-4 py-3"
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -150,7 +150,7 @@ export function AutomationCaption({ message, line, botId }: { message: Message; 
     !state.bots.find((bot) => bot.id === botId)?.messages.some((later) => later.role === "user" && later.at > message.at));
   const tone = line.partial ? "text-warning" : line.failed ? "text-danger" : asking ? "text-warning" : "text-accent";
   return (
-    <div data-automation-caption={line.runId} className="-mb-2 flex min-w-0 items-center gap-1.5 pl-0.5 text-[11px] text-ink-tertiary">
+    <div data-automation-caption={line.runId} className="-mb-2 flex min-w-0 items-center gap-1.5 pl-0.5 text-[12px] text-ink-tertiary">
       <Zap aria-hidden="true" size={12} className={cn("shrink-0", tone)} />
       <span className="truncate font-medium text-ink-secondary">{line.name}</span>
       <time className="shrink-0" dateTime={new Date(line.scheduledFor).toISOString()}>· {formatTime(line.scheduledFor)}</time>
@@ -160,7 +160,7 @@ export function AutomationCaption({ message, line, botId }: { message: Message; 
           type="button"
           onClick={() => openThread(dispatch, { botId, threadId: line.executionThreadId }, state, showThreads)}
           aria-label={t("chat.automation.openRunFor", { name: line.name })}
-          className="shrink-0 rounded px-1 hover:bg-inset hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="ui-button ui-button-quiet ui-button-sm shrink-0"
         >
           {t("chat.automation.openRun")}
         </button>

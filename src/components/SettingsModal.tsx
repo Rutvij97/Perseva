@@ -1,7 +1,9 @@
+import { reducedMotion } from "@/lib/reduced-motion";
+import { useExitMotion, useSheetDrag } from "./dialog-motion";
 import { SECTIONS, SETTINGS_GROUPS, SIMPLE_HIDDEN_SECTIONS } from "./settings-sections";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Gauge, CloudDownload, Monitor, Search, Settings, Sparkles, User, Users, X, UserPlus } from "lucide-react";
-import { useMediaQuery } from "@/lib/use-media-query";
+import { ChevronLeft, Gauge, CloudDownload, Monitor, Search, Settings, Sparkles, User, Users, X, UserPlus } from "lucide-react";
+import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useStore, type AppSettingsSection } from "@/state/store";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { type LocaleKey } from "@/locales";
@@ -65,12 +67,12 @@ import { glassPopupFrameStyle } from "@/lib/glass-popup";
 import { NotificationRows } from "./NotificationSettingsRows";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { SIMPLE_ONLY } from "@/lib/simple-only";
-import { Select } from "./Select";
 import { SavedStepsRow } from "./SavedStepsRow";
 import { AffiliateLinksRow, BrowserProfilesRow, ColorUserBubblesRow, AdvancedModeRow, ExperimentalFeaturesRow, LanguageRow, NewBotEffortRow, PinnedCirclesRow, ReplayTourRow, RunCardRow, FollowUpRow, SendKeyRow, ShowThreadsRow, ToolCallsRow, UniversalPinsRow, UpdatesRow } from "./AppSettingsRows";
 import { ServerUpdateRow } from "./ServerUpdateRow";
 import { edition } from "@/lib/edition";
 import { SIMPLE_ADVANCED_ONLY, SIMPLE_MORE_LIMITS, SimpleAiPage, SimpleBillingPage, SimpleComputerPage, SimpleGeneralPage, SimpleLooksPage, SimpleMorePage, SimpleUpdatesPage, type Disclose, type SimpleDisclosureId } from "./SettingsSimplePages";
+import { PhoneSettingsList } from "@/components/PhoneSettingsList";
 
 export { SECTIONS, SETTINGS_GROUPS, SIMPLE_HIDDEN_SECTIONS, type SettingsGroup } from "./settings-sections";
 
@@ -168,12 +170,18 @@ function SettingsDialog() {
       : advanced && requested === "updates" ? "general" : requested;
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  useExitMotion(frameRef);
+  useSheetDrag(frameRef, true);
   const searchFirst = useRef(advanced);
   const [query, setQuery] = useState("");
   // A phone has no room for the list of sections beside a section, so Settings opens on that list and each section is
   // one tap in, with a way back: unless something asked for a section by name.
-  const phoneSheet = useMediaQuery("(max-width: 639.98px)");
+  const phoneSheet = useMediaQuery(PHONE_LAYOUT);
   const [phoneHome, setPhoneHome] = useState(() => state.appSettingsListFirst);
+  useEffect(() => {
+    if (phoneSheet && !reducedMotion()) scrollRef.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+  }, [phoneSheet, phoneHome, section]);
   useEffect(() => window.ogb?.environments?.onOpenSettings?.(() => setQuery("")), []);
   useEffect(() => window.ogb?.onOpenAppSettings?.(() => setQuery("")), []);
   const q = query.trim().toLowerCase();
@@ -424,9 +432,9 @@ function SettingsDialog() {
     const has = (id: AppSettingsSection) => page.sections.includes(id);
     switch (page.id) {
       case "general": return subPage === "looks"
-        ? <SimpleLooksPage toolCalls={!remoteActive} onBack={() => { setSubPage(null); setReveal("appearance"); }} />
+        ? <SimpleLooksPage toolCalls={!remoteActive} />
         : subPage === "more"
-          ? <SimpleMorePage sections={moreSections} onOpen={(id) => { setSubPage(null); openSection(id); }} onBack={() => { setSubPage(null); setReveal("more"); }} />
+          ? <SimpleMorePage sections={moreSections} onOpen={(id) => { setSubPage(null); openSection(id); }} />
           : <SimpleGeneralPage has={has} peopleOpen={section === "people"} onLooks={() => setSubPage("looks")} onMore={has("general") ? () => setSubPage("more") : undefined} />;
       case "ai": return <SimpleAiPage has={has} disclose={disclose} connections={renderSection("connections")} />;
       case "computer": return <SimpleComputerPage has={has} remoteAccess={remoteAccess} servers={<ConnectedWorkspacesSettings />} disclose={disclose} />;
@@ -465,6 +473,8 @@ function SettingsDialog() {
 
   if (!advanced) {
     const subOpen = currentPage?.id === "general" ? subPage : null;
+    const subTitle = subOpen === "looks" ? t("settings.simple.page.looks") : subOpen === "more" ? t("settings.simple.more.title") : null;
+    const leaveSubPage = () => { setSubPage(null); setReveal(subOpen === "looks" ? "appearance" : "more"); };
     const resultClass = "flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg px-[9px] py-1.5 text-left text-[13px] leading-[18px] text-ink transition-colors hover:bg-ink/[0.06] motion-reduce:transition-none";
     const goTo = (id: AppSettingsSection) => { setSubPage(null); openSection(id); };
     const moreMatches = !q ? [] : [
@@ -474,6 +484,7 @@ function SettingsDialog() {
     ];
     return (
       <div
+        ref={frameRef}
         className="glass-popup-frame"
         data-settings-sheet
         data-settings-look="simple"
@@ -488,12 +499,12 @@ function SettingsDialog() {
           aria-labelledby="app-settings-title"
           tabIndex={-1}
           style={{ outline: "none" }}
-          className="glass-surface glass-popup animate-pop-in relative flex overflow-hidden rounded-2xl text-ink"
+          className="glass-surface glass-popup max-md:animate-sheet-in md:animate-pop-in relative flex overflow-hidden rounded-2xl text-ink"
         >
           <span id="app-settings-title" className="sr-only">{t("settings.title")}</span>
-          <nav aria-label={t("settings.title")} className="glass-rail hidden min-h-0 w-[198px] shrink-0 flex-col gap-0.5 overflow-y-auto px-3 py-4 sm:flex">
+          <nav aria-label={t("settings.title")} className="glass-rail hidden min-h-0 w-[198px] shrink-0 flex-col gap-0.5 overflow-y-auto px-3 py-4 md:flex">
             {searchField(
-              "mb-2 flex h-8 shrink-0 items-center gap-2 rounded-lg bg-ink/[0.05] px-[9px] text-[13px] focus-within:ring-2 focus-within:ring-focus/60",
+              "ui-search mb-2 shrink-0",
               "w-full min-w-0 bg-transparent text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none",
             )}
             {visiblePages.length === 0 && advancedMatches.length === 0 && moreMatches.length === 0 && keyResults.length === 0 && (
@@ -548,17 +559,22 @@ function SettingsDialog() {
           </nav>
 
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <header className="flex shrink-0 items-center gap-3 py-3 pl-4 pr-14 sm:pb-1.5 sm:pl-12 sm:pt-8">
+            <header className="flex shrink-0 items-center gap-3 pl-4 pr-14 max-md:h-[68px] md:pb-1.5 md:pl-12 md:pt-8">
               {phoneHome ? (
-                <h2 data-settings-phone-title className="truncate text-[18px] font-semibold leading-6 tracking-tight text-ink sm:hidden">{t("settings.title")}</h2>
+                <h2 data-settings-phone-title className="truncate text-[17px] font-semibold leading-6 text-ink md:hidden">{t("settings.title")}</h2>
               ) : (
-                <button type="button" data-settings-phone-back onClick={() => { setQuery(""); setPhoneHome(true); }} className="-ml-1.5 flex min-h-9 min-w-0 cursor-pointer items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-ink sm:hidden">
+                <button type="button" data-settings-phone-back onClick={() => { setQuery(""); if (subOpen) leaveSubPage(); else setPhoneHome(true); }} className="touch-area -ml-1.5 flex min-h-9 min-w-0 cursor-pointer items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-ink md:hidden">
                   <ChevronLeft size={20} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
-                  <span className="truncate">{currentPage ? t(currentPage.labelKey) : t("settings.title")}</span>
+                  <span className="truncate">{subTitle ?? (currentPage ? t(currentPage.labelKey) : t("settings.title"))}</span>
                 </button>
               )}
-              <h2 className="hidden truncate text-[17px] font-medium leading-6 tracking-[-0.008em] text-ink sm:block">
-                {subOpen === "looks" ? t("settings.simple.page.looks") : subOpen === "more" ? t("settings.simple.more.title") : currentPage ? t(currentPage.labelKey) : null}
+              {subOpen && (
+                <button type="button" data-settings-back onClick={leaveSubPage} aria-label={t("settings.simple.looks.back")} title={t("settings.simple.looks.back")} className="ui-icon-button ui-icon-button-md -ml-10 -mr-2 max-md:hidden">
+                  <ChevronLeft size={18} aria-hidden="true" className="rtl:-scale-x-100" />
+                </button>
+              )}
+              <h2 className="hidden truncate text-[17px] font-medium leading-6 text-ink md:block">
+                {subTitle ?? (currentPage ? t(currentPage.labelKey) : null)}
               </h2>
             </header>
             <button
@@ -566,7 +582,7 @@ function SettingsDialog() {
               onClick={close}
               aria-label={t("settings.close")}
               title={`${t("settings.close")} (${shortcutLabel("close-panel")})`}
-              className="absolute right-5 top-[18px] flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink motion-reduce:transition-none"
+              className="ui-icon-button absolute right-5 top-[18px]"
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -575,34 +591,14 @@ function SettingsDialog() {
               ref={scrollRef}
               data-settings-scroll
               className={cn(
-                "settings-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-10 pt-4 sm:px-8 sm:pb-12 sm:pt-[22px]",
+                "settings-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-10 pt-4 md:px-8 md:pb-12 md:pt-[22px]",
                 SIMPLE_BUTTONS,
                 "[&_.uppercase]:normal-case [&_.uppercase]:tracking-normal",
               )}
             >
               <LicenseExpiryBanner config={state.config} />
               {phoneSheet && phoneHome ? (
-                <nav data-settings-phone-list aria-label={t("settings.title")} className="flex flex-col gap-4">
-                  {/* The same headings as the desktop's list of pages: one card of pages under each. */}
-                  {simplePages.reduce<Array<typeof simplePages>>((groups, page) => { if (groups.length && groups.at(-1)![0]!.group === page.group) groups.at(-1)!.push(page); else groups.push([page]); return groups; }, []).map((group) => (
-                    <div key={group[0]!.id} className="flex flex-col">
-                      {group[0]!.group && <div data-settings-heading={group[0]!.group} className="px-1 pb-1.5 text-[12px] font-medium leading-4 text-ink-secondary">{t(SIMPLE_GROUP_LABEL[group[0]!.group])}</div>}
-                      <div className="flex flex-col overflow-hidden rounded-xl border border-hairline/50 bg-card">
-                        {group.map((page, index) => {
-                          const Icon = page.icon;
-                          return (
-                            <button key={page.id} type="button" data-settings-page={page.id} onClick={() => { goTo(page.sections[0]!); setPhoneHome(false); }}
-                              className={cn("flex min-h-[52px] cursor-pointer items-center gap-3 px-4 text-left text-[16px] text-ink active:bg-ink/[0.06]", index > 0 && "border-t border-hairline/50")}>
-                              <Icon size={20} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-                              <span className="min-w-0 flex-1 truncate">{t(page.labelKey)}</span>
-                              <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </nav>
+                <PhoneSettingsList groups={[...new Set(simplePages.map((page) => page.group))].map((group) => ({ id: group ?? "", label: group ? t(SIMPLE_GROUP_LABEL[group]) : undefined, entries: simplePages.filter((page) => page.group === group).map((page) => ({ id: page.id, label: t(page.labelKey), icon: page.icon, open: () => { goTo(page.sections[0]!); setPhoneHome(false); } })) }))} />
               ) : currentPage ? renderSimplePage(currentPage) : null}
             </div>
           </div>
@@ -613,7 +609,8 @@ function SettingsDialog() {
 
   return (
     <div
-      className="glass-popup-frame"
+      ref={frameRef}
+        className="glass-popup-frame"
       data-settings-sheet
       data-settings-look="advanced"
       style={glassPopupFrameStyle()}
@@ -627,15 +624,15 @@ function SettingsDialog() {
         aria-modal="true"
         aria-labelledby="app-settings-title"
         tabIndex={-1}
-        className="glass-surface glass-popup animate-pop-in relative flex overflow-hidden rounded-2xl outline-none"
+        className="glass-surface glass-popup max-md:animate-sheet-in md:animate-pop-in relative flex overflow-hidden rounded-2xl outline-none"
       >
         <span id="app-settings-title" className="sr-only">{t("settings.title")}</span>
-        <nav className="glass-rail hidden min-h-0 w-[200px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-hairline/30 p-3 sm:flex">
+        <nav className="glass-rail hidden min-h-0 w-[200px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-hairline/30 p-3 md:flex">
           <div className="shrink-0 px-2 py-3 text-[15px] font-semibold text-ink">
             {t("settings.title")}
           </div>
           {searchField(
-            "mb-2 mt-1 flex h-8 shrink-0 items-center gap-2 rounded-lg bg-ink/[0.05] px-[9px] text-[13px] focus-within:ring-2 focus-within:ring-focus/60",
+            "ui-search mb-2 mt-1 shrink-0",
             "w-full min-w-0 bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none",
           )}
           {visibleSections.length === 0 && (
@@ -673,42 +670,33 @@ function SettingsDialog() {
         </nav>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/30 px-3 py-3 sm:pl-9">
-            <Select className="min-w-0 sm:hidden"
-              aria-label={t("settings.title")}
-              value={section}
-              onChange={(event) => {
-                setQuery("");
-                openSection(event.target.value as AppSettingsSection);
-              }}
-            >
-              {SETTINGS_GROUPS.map((group) => {
-                const entries = availableSections.filter((entry) => entry.group === group.id);
-                return entries.length === 0 ? null : (
-                  <optgroup key={group.id} label={t(group.labelKey)}>
-                    {entries.map(({ id, labelKey }) => (
-                      <option key={id} value={id}>{t(labelKey)}</option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-            </Select>
-            <span className="hidden text-[15px] font-semibold text-ink sm:block">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/30 px-3 py-3 md:pl-9">
+            {phoneHome ? (
+              <h2 data-settings-phone-title className="truncate text-[17px] font-semibold leading-6 text-ink md:hidden">{t("settings.title")}</h2>
+            ) : (
+              <button type="button" data-settings-phone-back onClick={() => { setQuery(""); setPhoneHome(true); }} className="-ml-1.5 flex min-h-11 min-w-0 cursor-pointer items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-ink md:hidden">
+                <ChevronLeft size={20} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
+                <span className="truncate">{sectionLabelKey ? t(sectionLabelKey) : t("settings.title")}</span>
+              </button>
+            )}
+            <span className="hidden text-[15px] font-semibold text-ink md:block">
               {sectionLabelKey ? t(sectionLabelKey) : null}
             </span>
             <button
               onClick={close}
               aria-label={t("settings.close")}
               title={`${t("settings.close")} (${shortcutLabel("close-panel")})`}
-              className="ui-icon-button cursor-pointer shrink-0 max-md:size-9 max-md:rounded-full max-md:border max-md:border-hairline max-md:bg-card"
+              className="ui-icon-button shrink-0"
             >
               <X size={18} />
             </button>
           </div>
 
-          <div ref={scrollRef} className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5 sm:pb-5">
+          <div ref={scrollRef} className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 md:px-5 md:pb-5">
             <LicenseExpiryBanner config={state.config} />
-            {renderSection(section)}
+            {phoneSheet && phoneHome ? (
+              <PhoneSettingsList groups={SETTINGS_GROUPS.map((group) => ({ id: group.id, label: t(group.labelKey), entries: availableSections.filter((entry) => entry.group === group.id).map((entry) => ({ id: entry.id, label: t(entry.labelKey), icon: entry.icon, open: () => { openSection(entry.id); setPhoneHome(false); } })) }))} />
+            ) : renderSection(section)}
           </div>
         </div>
       </div>

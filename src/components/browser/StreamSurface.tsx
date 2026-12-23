@@ -702,7 +702,7 @@ export function StreamSurface(props: {
           />
         ) : null}
         {fileChooser && you ? (
-          <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-hairline/60 bg-card p-3 text-ink shadow-xl" role="dialog" aria-label={t("browser.page.chooseFilesLabel")}>
+          <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-hairline/60 bg-menu p-3 text-ink shadow-menu" role="dialog" aria-label={t("browser.page.chooseFilesLabel")}>
             <p className="flex items-center gap-2 text-[13px]"><FileUp size={14} aria-hidden="true" />{t(fileChooser.multiple ? "browser.page.asksFiles" : "browser.page.asksFile")}</p>
             <input
               ref={fileInputRef}
@@ -717,20 +717,20 @@ export function StreamSurface(props: {
               }}
             />
             <div className="flex justify-end gap-2">
-              <button type="button" className="rounded-lg px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-inset" onClick={() => answerFileChooser([])}>{t("common.cancel")}</button>
-              <button type="button" className="rounded-lg bg-accent px-3 py-1.5 text-[12px] text-accent-ink" onClick={() => fileInputRef.current?.click()}>{t(fileChooser.multiple ? "browser.page.chooseFiles" : "browser.page.chooseFile")}</button>
+              <button type="button" className="ui-button ui-button-quiet ui-button-md" onClick={() => answerFileChooser([])}>{t("common.cancel")}</button>
+              <button type="button" className="ui-button ui-button-primary ui-button-md" onClick={() => fileInputRef.current?.click()}>{t(fileChooser.multiple ? "browser.page.chooseFiles" : "browser.page.chooseFile")}</button>
             </div>
           </div>
         ) : null}
         {control?.dialog && control.controller !== "another-viewer" ? (
-          <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-hairline/60 bg-card p-3 text-ink shadow-xl" role="dialog" aria-label={t("browser.dialog.label")}>
+          <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-hairline/60 bg-menu p-3 text-ink shadow-menu" role="dialog" aria-label={t("browser.dialog.label")}>
             <p className="break-words text-[13px]">{control.dialog.message}</p>
             {you ? (
               <>
-                {control.dialog.type === "prompt" ? <input aria-label={t("browser.dialog.response")} value={promptText} onChange={(event) => setPromptText(event.target.value)} className="rounded-lg bg-inset px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-accent" /> : null}
+                {control.dialog.type === "prompt" ? <input aria-label={t("browser.dialog.response")} value={promptText} onChange={(event) => setPromptText(event.target.value)} className="ui-field w-auto" /> : null}
                 <div className="flex justify-end gap-2">
-                  <button type="button" className="rounded-lg px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-inset" onClick={() => direct({ type: "dialog", accept: false })}>{t("browser.dialog.dismiss")}</button>
-                  <button type="button" className="rounded-lg bg-accent px-3 py-1.5 text-[12px] text-accent-ink" onClick={() => direct({ type: "dialog", accept: true, ...(control.dialog?.type === "prompt" ? { promptText } : {}) })}>{t("browser.dialog.accept")}</button>
+                  <button type="button" className="ui-button ui-button-quiet ui-button-md" onClick={() => direct({ type: "dialog", accept: false })}>{t("browser.dialog.dismiss")}</button>
+                  <button type="button" className="ui-button ui-button-primary ui-button-md" onClick={() => direct({ type: "dialog", accept: true, ...(control.dialog?.type === "prompt" ? { promptText } : {}) })}>{t("browser.dialog.accept")}</button>
                 </div>
               </>
             ) : <p className="text-[12px] text-ink-secondary">{t("browser.dialog.takeControl")}</p>}
@@ -750,20 +750,20 @@ export function StreamSurface(props: {
         {notices.length ? (
           <div className="absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-2" role="status">
             {notices.map((notice) => (
-              <div key={notice.id} className="flex max-w-full items-center gap-2 rounded-xl border border-hairline/60 bg-card px-3 py-2 text-[12px] text-ink shadow-lg">
+              <div key={notice.id} className="flex max-w-full items-center gap-2 rounded-xl border border-hairline/60 bg-menu px-3 py-2 text-[12px] text-ink shadow-menu">
                 {notice.kind === "download" ? (
                   <>
                     <Download size={13} aria-hidden="true" className="shrink-0" />
                     <span className="min-w-0 truncate">{t("browser.notice.downloaded", { name: notice.download.fileName })}</span>
-                    <button type="button" className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-accent-ink" onClick={() => { save(notice.download); dismiss(notice.id); }}>{t("common.save")}</button>
+                    <button type="button" className="ui-button ui-button-primary ui-button-sm shrink-0" onClick={() => { save(notice.download); dismiss(notice.id); }}>{t("common.save")}</button>
                   </>
                 ) : notice.kind === "clipboard" ? (
                   <>
                     <span className="min-w-0 truncate">{t("browser.notice.copied")}</span>
-                    <button type="button" className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-accent-ink" onClick={() => { void copyText(notice.text); dismiss(notice.id); }}>{t("common.copy")}</button>
+                    <button type="button" className="ui-button ui-button-primary ui-button-sm shrink-0" onClick={() => { void copyText(notice.text); dismiss(notice.id); }}>{t("common.copy")}</button>
                   </>
                 ) : <span role="alert" className="min-w-0 text-danger">{notice.message}</span>}
-                <button type="button" aria-label={t("browser.dialog.dismiss")} className="shrink-0 rounded-md p-0.5 text-ink-secondary hover:bg-inset" onClick={() => dismiss(notice.id)}><X size={12} /></button>
+                <button type="button" aria-label={t("browser.dialog.dismiss")} className="ui-icon-button ui-icon-button-sm shrink-0" onClick={() => dismiss(notice.id)}><X size={12} /></button>
               </div>
             ))}
           </div>
@@ -777,7 +777,7 @@ export function StreamSurface(props: {
           ) : (
             <code className="max-w-md select-all break-all rounded-lg bg-inset px-3 py-2 text-left text-[12px] text-ink">{PREVIEW_STREAM_SANDBOX_STEPS}</code>
           )}
-          <button type="button" className="rounded-lg border border-hairline px-3 py-1.5 text-[12px] text-ink hover:bg-inset" onClick={() => setHostSetup(null)}>{t("common.tryAgain")}</button>
+          <button type="button" className="ui-button ui-button-md" onClick={() => setHostSetup(null)}>{t("common.tryAgain")}</button>
         </div>
       ) : null}
     </div>

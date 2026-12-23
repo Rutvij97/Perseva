@@ -36,16 +36,11 @@ describe("fonts", () => {
     for (const id of blocks) expect(FONT_IDS).toContain(id as (typeof FONT_IDS)[number]);
   });
 
-  it("leads every skin with the bundled Geist face, except the paper skins and Pop", () => {
-    const skins = [...css.matchAll(/\[data-skin="([a-z-]+)"\]\s*\{[^}]*?--font-sans:\s*([^;]+);/g)];
-    expect(skins.length).toBeGreaterThan(8);
-    for (const [, skin, stack] of skins) {
-      const first = stack.split(",")[0].trim();
-      if (["atelier", "lagoon", "linen"].includes(skin)) expect(first, skin).toBe("system-ui");
-      else if (skin === "pop") expect(first, skin).toBe('"Plus Jakarta Sans"');
-      else expect(first, skin).toBe('"Geist Variable"');
-    }
-    expect(css).toMatch(/@import "@fontsource-variable\/geist";/);
+  it("sets Inter once, for every skin", () => {
+    const stacks = [...css.matchAll(/^\s*--font-sans:\s*([^;]+);/gm)].map(([, stack]) => stack!.split(",")[0]!.trim());
+    expect(stacks[0]).toBe('"Inter Variable"');
+    expect(stacks).toHaveLength(1 + blocks.size);
+    expect(css).toMatch(/@import "@fontsource-variable\/inter\/opsz\.css";/);
     expect(css).toMatch(/--font-mono:\s*"Geist Mono Variable"/);
   });
 

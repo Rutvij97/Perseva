@@ -15,6 +15,7 @@ import { BotAvatar } from "./Avatar";
 import { RoomContextBadge } from "./ContextWarning";
 import { ConversationTurnLimit } from "./ConversationTurnLimit";
 import { useCaptionChrome } from "./DesktopCapabilities";
+import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
 import { ExportTranscriptMenu } from "./ExportTranscriptMenu";
 import { RoomHeaderCallButton } from "./GroupCallView";
 import { GroupUsageChip } from "./GroupUsageChip";
@@ -154,9 +155,9 @@ export function RoomHeader({
   if (simple) {
     const more = members.length - SIMPLE_FACES;
     return (
-      <div {...headerDragProps} className="@container/roomhead px-5 py-3 pl-11 md:pl-5 max-md:pl-14">
-        <div data-roomhead-row className="flex items-center justify-between gap-3">
-          <div data-roomhead-identity className="flex min-w-0 flex-col items-start" style={headerNoDragStyle}>
+      <div {...headerDragProps} className="@container/roomhead px-5 py-2.5 max-md:pl-14 max-md:pr-3">
+        <div data-roomhead-row className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 max-md:flex max-md:justify-between">
+          <div data-roomhead-identity className="flex min-w-0 flex-col items-center gap-1 max-md:flex-1 md:col-start-2" style={headerNoDragStyle}>
             <button
               type="button"
               data-room-name
@@ -165,14 +166,14 @@ export function RoomHeader({
               aria-label={t("room.panel.openAria", { name: group.name })}
               aria-haspopup="dialog"
               style={headerNoDragStyle}
-              className="group -mx-2 flex min-w-0 max-w-[calc(100%+1rem)] items-center gap-1 rounded-lg px-2 py-0.5 hover:bg-raised/60 focus-visible:bg-raised/60"
+              className={cn("group flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full px-[13.5px] text-ink", ELEVATED_FLOAT, ELEVATED_HOVER)}
             >
-              <span className="truncate text-[15px] font-semibold text-ink">{group.name}</span>
-              <ChevronRight size={14} aria-hidden="true" className="-ml-1 w-0 shrink-0 text-ink-secondary opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-0 group-hover:w-3.5 group-hover:opacity-100 group-focus-visible:ml-0 group-focus-visible:w-3.5 group-focus-visible:opacity-100" />
+              <span dir="auto" className="truncate text-[14px] font-medium leading-5">{group.name}</span>
+              <ChevronRight size={12} aria-hidden="true" className="-ml-0.5 shrink-0 text-ink-tertiary transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5" />
             </button>
             {group.description && <p className="max-w-full truncate text-[12px] leading-4 text-ink-secondary">{group.description}</p>}
           </div>
-          <div data-roomhead-controls className="flex shrink-0 items-center gap-1.5">
+          <div data-roomhead-controls className="flex shrink-0 items-center gap-1.5 md:col-start-3 md:justify-self-end">
             <ThreadPresenceFaces threadId={group.threadId} />
             <button
               ref={membersTriggerRef}
@@ -182,12 +183,12 @@ export function RoomHeader({
               title={t("room.members.manage")}
               aria-label={membersLabel}
               style={headerNoDragStyle}
-              className="flex items-center rounded-full py-0.5 pl-1 pr-1.5 hover:bg-raised/60"
+              className="flex h-10 items-center rounded-full px-1.5 hover:bg-raised/60"
             >
               <span className="flex items-center -space-x-1.5">
                 {faces.slice(0, SIMPLE_FACES)}
                 {more > 0 && (
-                  <span className="relative flex h-6 min-w-6 items-center justify-center rounded-full border border-app bg-raised px-1 text-[11px] font-medium tabular-nums text-ink-secondary">
+                  <span className="relative flex h-6 min-w-6 items-center justify-center rounded-full border border-app bg-raised px-1 text-[12px] font-medium tabular-nums text-ink-secondary">
                     +{more}
                   </span>
                 )}
@@ -201,14 +202,11 @@ export function RoomHeader({
   return (
       <div
         {...headerDragProps}
-        className={cn(
-          // A container query never matches the container itself, so the row that wraps is the child below.
-          "@container/roomhead px-5 py-3",
-          "pl-11 md:pl-5",
-        )}
+        // A container query never matches the container itself, so the row that wraps is the child below.
+        className="@container/roomhead px-5 py-3 pl-11 md:pl-5 max-md:pl-14"
       >
-        <div data-roomhead-row className="flex items-center justify-between @max-3xl/roomhead:flex-wrap @max-3xl/roomhead:gap-y-1">
-        <div data-roomhead-identity className="flex min-w-0 items-center gap-2 @max-3xl/roomhead:basis-full" style={headerNoDragStyle}>
+        <div data-roomhead-row className={cn("flex items-center justify-between", !setupPending && "@max-3xl/roomhead:flex-wrap @max-3xl/roomhead:gap-y-1")}>
+        <div data-roomhead-identity className={"flex min-w-0 items-center gap-2"} style={headerNoDragStyle}>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="truncate text-[15px] font-semibold text-ink">{group.name}</span>
@@ -228,7 +226,7 @@ export function RoomHeader({
             aria-label={t("chat.find")}
             aria-pressed={findOpen}
             className={cn(
-              "flex size-8 items-center justify-center rounded-full transition-colors hover:bg-ink/[0.06]",
+              "ui-icon-button",
               findOpen ? "text-accent" : "text-ink-secondary hover:text-ink",
             )}
             title={t("chat.findShortcut")}

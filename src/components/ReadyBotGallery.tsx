@@ -44,13 +44,13 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     <div className="mb-3 mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("readyBots.categories")}>
       {[null, ...READY_BOT_CATEGORIES].map((value) => <button key={value ?? "all"} type="button" aria-pressed={category === value}
         onClick={() => setCategory(value)}
-        className={cn("rounded-full px-3 py-1 text-[13px] transition-colors",
+        className={cn("rounded-full px-3 py-1 text-[13px] transition-colors touch:py-2",
           category === value ? "bg-ink text-panel" : "bg-raised/70 text-ink-secondary hover:text-ink")}>
         {value ? t(CATEGORY_KEYS[value]) : t("readyBots.all")}
       </button>)}
     </div>
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-      {visible.map((bot) => { const copy = readyBotCopy(bot); return <article key={bot.id} data-ready-bot={bot.id} className="flex flex-col rounded-2xl border border-hairline/40 bg-card p-4">
+      {visible.map((bot) => { const copy = readyBotCopy(bot); return <article key={bot.id} data-ready-bot={bot.id} className="flex flex-col ui-card p-4">
         <div className="flex items-center gap-3">
           <PersevaAvatar color={bot.look.color} bodyId={bot.look.mascotBody} size={40} animated={false} label={bot.name} />
           <div className="min-w-0 flex-1">
@@ -58,7 +58,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
             <p className="truncate text-[12px] text-ink-secondary">{copy.title} · {t(CATEGORY_KEYS[bot.category])}</p>
           </div>
           <button type="button" onClick={() => open(bot.id)} aria-label={t("readyBots.addAria", { name: bot.name, title: copy.title })}
-            className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-raised px-3 text-[13px] font-medium text-ink hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent">
+            className="ui-button shrink-0">
             <Plus size={14} aria-hidden="true" />{t("readyBots.add")}
           </button>
         </div>

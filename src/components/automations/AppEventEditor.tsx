@@ -12,8 +12,9 @@ import { type Bot } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { Select } from "../Select";
 import { suggestedName } from "../WebhookTrigger";
+import { DialogScrim } from "@/components/DialogScrim";
 
-const FIELD = "w-full rounded-xl border border-hairline/60 bg-panel px-3.5 py-2.5 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent/70";
+const FIELD = "ui-field";
 const LABEL = "mb-1.5 block text-[12px] font-medium text-ink-secondary";
 
 export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }: { trigger?: AppTrigger; bots: Bot[]; initialBotId?: string; onClose: () => void; onSaved?: (trigger: AppTrigger) => void }) {
@@ -87,11 +88,11 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
   const title = trigger ? t("automations.editor.app.editTitle") : t("automations.editor.appEvent.title");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5" onMouseDown={(click) => click.target === click.currentTarget && onClose()}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-hairline/60 bg-panel shadow-2xl">
+    <DialogScrim onMouseDown={(click) => click.target === click.currentTarget && onClose()}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="ui-modal flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden">
         <div className="flex items-start justify-between border-b border-hairline/40 px-5 py-4">
           <div className="text-[17px] font-semibold text-ink">{title}</div>
-          <button type="button" onClick={onClose} aria-label={t("automations.newBox.cancel")} className="rounded-lg p-2 text-ink-secondary hover:bg-raised hover:text-ink"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label={t("automations.newBox.cancel")} className="ui-icon-button"><X size={18} /></button>
         </div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
           {!trigger && (
@@ -108,7 +109,7 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
           {!trigger && catalog && (catalog.unavailable || !catalog.apps.some((candidate) => candidate.events.length)) && (
             <div className="rounded-xl border border-hairline/45 bg-inset/50 p-3.5 text-[13px] text-ink-secondary">
               <p>{catalog.unavailable ?? t("automations.editor.appEvent.noApps")}</p>
-              {!catalog.unavailable && <button type="button" onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} className="mt-2.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink hover:brightness-110">{t("automations.editor.appEvent.connect")}</button>}
+              {!catalog.unavailable && <button type="button" onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} className="ui-button ui-button-primary mt-2.5">{t("automations.editor.appEvent.connect")}</button>}
             </div>
           )}
           {!trigger && catalog && appEntry && (
@@ -167,10 +168,10 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
           {error && <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-3 text-[12px] text-danger">{error}</div>}
         </div>
         <div className="flex justify-end gap-2 border-t border-hairline/40 px-5 py-4">
-          <button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink">{t("automations.newBox.cancel")}</button>
-          <button type="button" disabled={saving || !botId || (!trigger && !chosen) || required.some((field) => !config[field.name]?.trim())} onClick={() => void save()} className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-accent-ink hover:brightness-110 disabled:opacity-40">{saving && <Loader2 size={14} className="animate-spin" />}{trigger ? t("automations.editor.app.save") : t("automations.editor.app.create")}</button>
+          <button type="button" onClick={onClose} className="ui-button ui-button-quiet">{t("automations.newBox.cancel")}</button>
+          <button type="button" disabled={saving || !botId || (!trigger && !chosen) || required.some((field) => !config[field.name]?.trim())} onClick={() => void save()} className="ui-button ui-button-primary">{saving && <Loader2 size={14} className="animate-spin" />}{trigger ? t("automations.editor.app.save") : t("automations.editor.app.create")}</button>
         </div>
       </div>
-    </div>
+    </DialogScrim>
   );
 }

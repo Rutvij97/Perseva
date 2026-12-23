@@ -65,7 +65,7 @@ describe("task picker copy", () => {
   });
 
   it("titles the attention section with the active threads name", () => {
-    expect(t("attention.title")).toBe("Active Threads");
+    expect(t("attention.title")).toBe("Active threads");
     expect(t("attention.empty")).toBe("No active threads");
   });
 });

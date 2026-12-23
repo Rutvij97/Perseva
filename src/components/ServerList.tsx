@@ -42,7 +42,7 @@ function UpdateNote({ name, status, appVersion, onHide }: { name: string; status
 function CopyAddress({ origin, name }: { origin: string; name: string }) {
   const { state, copy } = useCopyFeedback(origin);
   return <button type="button" onClick={copy} aria-label={t("servers.copyAddressFor", { name })} title={t(state === "copied" ? "servers.copied" : "servers.copyAddress")}
-    className="rounded-md p-1.5 text-ink-secondary hover:bg-control hover:text-ink">{state === "copied" ? <Check size={14} /> : <Copy size={14} />}</button>;
+    className="ui-button ui-button-quiet">{state === "copied" ? <Check size={14} /> : <Copy size={14} />}</button>;
 }
 
 /** One row's status line, with at most one button. */
@@ -121,13 +121,13 @@ export function ServerList({ saved, busy, sharingOffered, ownServers = [], appVe
             </div>
             {active ? <span className="flex shrink-0 items-center gap-1 text-[12px] text-ink-secondary"><Check size={13} />{t("servers.current")}</span> :
               <button type="button" disabled={busy} aria-label={t("servers.switchTo", { name: entry.name })} onClick={() => onSwitch(entry.id)}
-                className="rounded-md px-2 py-1.5 text-[12px] text-ink hover:bg-control disabled:opacity-50">{t("servers.switch")}</button>}
+                className="ui-button ui-button-quiet ui-button-md">{t("servers.switch")}</button>}
             {byHand(entry) && status?.state !== "signedOut" && <button type="button" disabled={busy} onClick={() => pairAgain(entry)}
-              className="rounded-md px-2 py-1.5 text-[12px] text-ink hover:bg-control disabled:opacity-50">{t("servers.pairAgain")}</button>}
-            {entry.id !== "local" && !entry.home && !entry.cloud && !share && sharingOffered && <button type="button" disabled={busy} aria-label={t("servers.computerAccessFor", { name: entry.name })} onClick={() => onComputerAccess(entry.id)} className="rounded-md px-2 py-1.5 text-[12px] text-ink hover:bg-control">{t("servers.computerAccess")}</button>}
+              className="ui-button ui-button-quiet ui-button-md">{t("servers.pairAgain")}</button>}
+            {entry.id !== "local" && !entry.home && !entry.cloud && !share && sharingOffered && <button type="button" disabled={busy} aria-label={t("servers.computerAccessFor", { name: entry.name })} onClick={() => onComputerAccess(entry.id)} className="ui-button ui-button-quiet ui-button-md">{t("servers.computerAccess")}</button>}
             {byHand(entry) && <CopyAddress origin={entry.origin!} name={entry.name} />}
             {entry.id !== "local" && !entry.home && <button type="button" disabled={busy} aria-label={t("servers.removeName", { name: entry.name })} title={t("servers.removeName", { name: entry.name })}
-              onClick={() => onForget(entry.id)} className="rounded-md p-1.5 text-ink-secondary hover:bg-control hover:text-danger disabled:opacity-50"><Trash2 size={14} /></button>}
+              onClick={() => onForget(entry.id)} className="ui-icon-button ui-icon-button-md"><Trash2 size={14} /></button>}
           </div>
           {share && <ShareRow name={entry.name} share={share} busy={busy} onShare={(on) => onShare(entry.id, on)} onOpen={() => onComputerAccess(entry.id)} />}
           {showUpdate && <UpdateNote name={entry.name} status={status!} appVersion={appVersion!} onHide={() => setHidden((list) => [...list, `${entry.id}:${status!.version}`])} />}
@@ -135,7 +135,7 @@ export function ServerList({ saved, busy, sharingOffered, ownServers = [], appVe
       })}
     </ul>
     <button type="button" data-server-connect disabled={busy} onClick={() => setSheet({ address: "", locked: false, title: t("connect.title") })}
-      className="mt-3 flex w-fit items-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-accent-ink disabled:opacity-50"><Plus size={14} />{t("connect.title")}</button>
+      className="ui-button ui-button-primary mt-3 w-fit"><Plus size={14} />{t("connect.title")}</button>
     {sheet && <RailSheet focusKey={sheet.locked ? "pair-again" : "connect"} onClose={() => setSheet(null)}>
       <OwnServerLink onBack={null} onConnected={() => setSheet(null)} start={sheet} />
     </RailSheet>}

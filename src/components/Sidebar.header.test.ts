@@ -60,7 +60,7 @@ describe("sidebar header", () => {
     fixture.density = density;
     const html = render();
     expect(html).toContain('aria-label="Inbox"');
-    expect(html).not.toContain('aria-label="Active Threads"');
+    expect(html).not.toContain('aria-label="Active threads"');
     expect(html).toContain('aria-label="New or share"');
     expect(html).not.toMatch(collapse);
   });
@@ -70,7 +70,7 @@ describe("sidebar header", () => {
     fixture.density = density;
     const html = render();
     expect(html).toContain('aria-label="Inbox"');
-    expect(html).not.toContain('aria-label="Active Threads"');
+    expect(html).not.toContain('aria-label="Active threads"');
     expect(html).toContain('aria-label="New or share"');
     expect(html).not.toMatch(collapse);
     expect(html, "the edge that is dragged, open or as avatars, so the avatars are never a dead end").toMatch(/role="separator" aria-label="Resize sidebar"/);
@@ -151,7 +151,7 @@ describe("sidebar top row", () => {
     expect(row, "no round box round either").not.toContain("bg-composer");
     expect(html).toMatch(/aria-label="New or share" class="[^"]*\bsize-\[26px\][^"]*\brounded-lg\b/);
     expect(html).not.toContain("data-sidebar-edge-toggle");
-    expect(html).not.toContain('title="Active Threads"');
+    expect(html).not.toContain('title="Active threads"');
     expect(html).not.toContain("data-sidebar-search-pill");
   });
 

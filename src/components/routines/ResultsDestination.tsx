@@ -50,7 +50,7 @@ export function ResultsDestination({ bot, value, allowCurrent = false, team, onC
         </optgroup> : null;
       })}
     </Select>
-    <p id={`${id}-help`} className="text-[11px] leading-relaxed text-ink-secondary">{t("routines.results.mainHelp")}</p>
+    <p id={`${id}-help`} className="text-[12px] leading-relaxed text-ink-secondary">{t("routines.results.mainHelp")}</p>
   </div>;
 }
 
@@ -67,6 +67,6 @@ function TeamResultsDestination({ id, bot, value, allowCurrent, onChange }: {
       <option value="me">{t("routines.results.justMe")}</option>
       <option value="shared">{t("task.sharedChat")}</option>
     </Select>
-    <p id={`${id}-help`} className="text-[11px] leading-relaxed text-ink-secondary">{t("routines.results.teamHelp")}</p>
+    <p id={`${id}-help`} className="text-[12px] leading-relaxed text-ink-secondary">{t("routines.results.teamHelp")}</p>
   </div>;
 }

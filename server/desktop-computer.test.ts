@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createDesktopComputer, DESKTOP_COMPUTER_GRANT, thisComputerNotReady } from "./desktop-computer.ts";
+import { createDesktopComputer, DESKTOP_COMPUTER_GRANT, thisComputerNotReadyError } from "./desktop-computer.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const READY = { mode: "embedded", status: "ready", socketPath: "/fixture/cua.sock", mcpCommand: "/fixture/cua-driver", mcpArgs: ["mcp"], mcpEnv: {} };
@@ -34,7 +34,7 @@ describe("this computer, only for the desktop app's own server", () => {
       expect(desktop.granted(), platform).toBe(false);
       expect(desktop.unavailableReason(), platform).toBeNull();
     }
-    expect(thisComputerNotReady(createDesktopComputer())).toBe(
+    expect(thisComputerNotReadyError(createDesktopComputer()).message).toBe(
       "Only the Perseva app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.",
     );
   });
@@ -47,13 +47,13 @@ describe("this computer, only for the desktop app's own server", () => {
     expect(desktop.receive({ type: DESKTOP_COMPUTER_GRANT, connection: { mode: "unavailable", reason } })).toBe(true);
     expect(desktop.connection()).toBeNull();
     expect(desktop.unavailableReason()).toBe(reason);
-    expect(thisComputerNotReady(desktop, "darwin")).toBe(
+    expect(thisComputerNotReadyError(desktop, "darwin").message).toBe(
       `Perseva can't use this computer yet — ${reason}. Relaunch Perseva after granting the missing macOS permission.`,
     );
     expect(desktop.receive({ type: DESKTOP_COMPUTER_GRANT, connection: null })).toBe(true);
     expect(desktop.connection()).toBeNull();
     expect(desktop.granted()).toBe(true);
-    expect(thisComputerNotReady(desktop)).toBe("Perseva can't use this computer yet — make sure Perseva has the permissions it asks for, then restart it");
+    expect(thisComputerNotReadyError(desktop).message).toBe("Perseva can't use this computer yet — make sure Perseva has the permissions it asks for, then restart it");
   });
 
   it("decodes again on every use, so a Linux driver that stopped is no longer used", () => {

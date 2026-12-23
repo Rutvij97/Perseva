@@ -33,7 +33,7 @@ export function McpAppsSwitch<T>({ server, disabled, onSaved }: {
         <div role={error ? "alert" : undefined} className={error ? "mt-0.5 text-[12px] text-danger" : "mt-0.5 text-[12px] text-ink-secondary"}>{error ?? t("mcp.apps.desc")}</div>
       </div>
       {busy && <Loader2 aria-hidden="true" size={13} className="animate-spin text-ink-secondary" />}
-      <Switch checked={on} disabled={disabled || busy} onClick={() => void toggle()} aria-label={t("mcp.apps.toggleAria", { name: server.name })} className="disabled:opacity-40" />
+      <Switch checked={on} disabled={disabled || busy} onClick={() => void toggle()} aria-label={t("mcp.apps.toggleAria", { name: server.name })} className="disabled:opacity-50" />
     </div>
   );
 }

@@ -112,7 +112,7 @@ export function VoiceNoteBubble({
           disabled={onLiveCall && !playing}
           aria-label={playing ? t("chat.voiceNote.pause") : onLiveCall ? t("chat.voiceNote.onLiveCall") : t("chat.voiceNote.play")}
           title={playing ? t("chat.voiceNote.pause") : onLiveCall ? t("chat.voiceNote.onLiveCall") : t("chat.voiceNote.play")}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {playing ? <Pause size={13} className="fill-current" /> : <Play size={13} className="translate-x-px fill-current" />}
         </button>
@@ -127,7 +127,7 @@ export function VoiceNoteBubble({
           disabled={!duration}
           className="h-1 flex-1 accent-accent"
         />
-        <span className="shrink-0 text-[11px] tabular-nums text-ink-secondary">
+        <span className="shrink-0 text-[12px] tabular-nums text-ink-secondary">
           {clock(time)} / {duration === null ? "--:--" : clock(duration)}
         </span>
       </div>
@@ -140,7 +140,7 @@ export function VoiceNoteBubble({
             aria-expanded={transcriptOpen}
             className="mt-1 flex items-center gap-0.5 self-start text-[12px] text-ink-secondary transition-colors hover:text-ink"
           >
-            <ChevronRight size={12} aria-hidden="true" className={cn("transition-transform duration-150", transcriptOpen && "rotate-90")} />
+            <ChevronRight size={12} aria-hidden="true" className={cn("transition-transform", transcriptOpen && "rotate-90")} />
             {t("chat.voiceNote.transcript")}
           </button>
           {transcriptOpen && (

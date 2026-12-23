@@ -12,6 +12,7 @@ import { imeComposing } from "@/lib/send-key";
 import type { GoTo } from "@/lib/go-to";
 import { GoToIcon, useGoTo } from "./GoToList";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { DialogScrim } from "@/components/DialogScrim";
 
 type PaletteEntry =
   | { kind: "goto"; item: GoTo }
@@ -162,8 +163,8 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-6 pt-[14vh] [:root[data-skin=daylight]_&]:bg-black/[0.18]"
+    <DialogScrim question
+      className="items-start pt-[14vh]"
       onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
       onKeyDown={onKeyDown}
     >
@@ -171,7 +172,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
         role="dialog"
         aria-modal="true"
         aria-label={t("palette.label")}
-        className="popover-surface flex max-h-[min(480px,70vh)] w-full max-w-[560px] flex-col overflow-hidden rounded-[var(--radius-menu)] border border-hairline/50 bg-menu shadow-2xl shadow-black/60"
+        className="ui-modal flex max-h-[min(480px,70vh)] w-full max-w-[560px] flex-col overflow-hidden"
       >
         <div className="flex items-center gap-3 border-b border-hairline/40 px-4 py-3">
           <Search size={16} className="shrink-0 text-ink-secondary" />
@@ -183,7 +184,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             placeholder={t("commandPalette.searchPlaceholder")}
             className="w-full bg-transparent text-[14px] text-ink placeholder:text-ink-secondary focus:outline-none"
           />
-          <kbd className="shrink-0 rounded-md border border-hairline/40 px-1.5 py-0.5 text-[11px] text-ink-secondary">
+          <kbd className="shrink-0 rounded-md border border-hairline/40 px-1.5 py-0.5 text-[12px] text-ink-secondary">
             esc
           </kbd>
         </div>
@@ -274,6 +275,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             })}
         </div>
       </div>
-    </div>
+    </DialogScrim>
   );
 }

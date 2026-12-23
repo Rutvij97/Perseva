@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import { PersevaAvatar } from "./Avatar";
 import { GrokBotMark } from "./GrokBotMark";
 import { NotNowButton, PRIMARY_BUTTON } from "./NoticeCard";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export const GROK_MOVE_POPUP = "[data-grok-move-popup]";
 const TITLE = "grok-move-popup-title";
@@ -39,19 +40,19 @@ export function GrokMovePopup({ onDone }: { onDone: (action: GrokMovePopupAction
   });
 
   return (
-    <div className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4 motion-reduce:animate-none">
+    <DialogScrim question>
       <div role="dialog" aria-modal="true" aria-labelledby={TITLE} aria-describedby={BODY} data-grok-move-popup=""
-        className="ui-modal animate-pop-in relative flex w-[min(380px,calc(100vw-32px))] flex-col items-center border-0 px-6 pb-3 pt-8 text-center text-ink motion-reduce:animate-none">
+        className="ui-modal relative flex w-[min(420px,calc(100vw-32px))] flex-col items-center px-6 pb-3 pt-8 text-center text-ink">
         <div aria-hidden="true" className="flex items-center gap-5">
           <GrokBotMark size={44} />
           <PersevaAvatar color="chrome" size={52} state="idle" animated={false} />
         </div>
-        <h2 id={TITLE} className="mt-5 text-[19px] font-semibold leading-6 tracking-[-0.012em]">{t("settings.import.grokTitle")}</h2>
+        <h2 id={TITLE} className="mt-5 text-[15px] max-md:text-[17px] font-semibold leading-6">{t("settings.import.grokTitle")}</h2>
         <p id={BODY} className="mt-1.5 text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{t("grokMove.popup.body")}</p>
         <button type="button" data-primary="" onClick={() => onDone("start")} className={cn(PRIMARY_BUTTON, "mt-5 w-full")}>{t("grokMove.popup.start")}</button>
         <div className="mt-1"><NotNowButton onClick={() => onDone("not_now")} /></div>
         <button type="button" onClick={() => onDone("close")} aria-label={t("common.close")} className="ui-icon-button absolute end-3 top-3"><X size={16} /></button>
       </div>
-    </div>
+    </DialogScrim>
   );
 }

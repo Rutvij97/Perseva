@@ -61,7 +61,7 @@ describe("Settings → Harness: when something breaks", () => {
   it("shows sending as on from the start, and says so, where there is a receiver", async () => {
     backend("https://errors.example.test/reports");
     await page();
-    expect(host.querySelector<HTMLInputElement>('input[name="sendErrorReports"]')!.checked).toBe(true);
+    expect(host.querySelector('[role="switch"][name="sendErrorReports"]')!.getAttribute("aria-checked")).toBe("true");
     expect(card()!.textContent).toContain("On unless you switch it off here.");
   });
 
@@ -83,18 +83,18 @@ describe("Settings → Harness: when something breaks", () => {
     const reports = backend("https://errors.example.test/reports");
     reports.note(new Error("x"), "server");
     await page();
-    const box = host.querySelector<HTMLInputElement>('input[name="sendErrorReports"]')!;
+    const box = host.querySelector<HTMLButtonElement>('[role="switch"][name="sendErrorReports"]')!;
     await reactAct(async () => { box.click(); });
     await settle();
     expect(reports.sending()).toBe(false);
-    expect(host.querySelector<HTMLInputElement>('input[name="sendErrorReports"]')!.checked).toBe(false);
+    expect(host.querySelector('[role="switch"][name="sendErrorReports"]')!.getAttribute("aria-checked")).toBe("false");
     const clear = [...host.querySelectorAll("button")].find((button) => button.textContent === "Clear the list")!;
     await reactAct(async () => { clear.click(); });
     await settle();
     expect(reports.recent()).toEqual([]);
     expect(card()!.textContent).toContain("Nothing has broken.");
     expect(reports.sending()).toBe(false);
-    await reactAct(async () => { host.querySelector<HTMLInputElement>('input[name="sendErrorReports"]')!.click(); });
+    await reactAct(async () => { host.querySelector<HTMLButtonElement>('[role="switch"][name="sendErrorReports"]')!.click(); });
     await settle();
     expect(reports.sending()).toBe(true);
   });

@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { localSetupImport } from "@/lib/setup-import";
 import { api, useStore } from "@/state/store";
 import { GROK_EXPORT_MAX_CHARS, GROK_EXPORT_PROMPT, parseGrokExport, type GrokBot } from "../../shared/grok-import";
+import { DialogScrim } from "@/components/DialogScrim";
 
 const PRIMARY = "ui-button ui-button-primary min-h-9 px-4 text-[14px]";
 const SECONDARY = "ui-button min-h-9 px-4 text-[14px]";
@@ -84,7 +85,7 @@ function BringBack({ local, look, found, reply, error, onReply, onFile, onFound 
         {found.refused.map((item) => <p key={item.file} role="alert" className="text-[13px] leading-relaxed text-danger">{t("grokMove.refused", { file: item.file, reason: item.error })}</p>)}
         <textarea value={reply} onChange={(event) => onReply(event.target.value)} rows={4}
           aria-label={t("grokMove.replyLabel")} placeholder={t("grokMove.replyPlaceholder")}
-          className="mt-1 w-full resize-y rounded-xl border border-hairline/40 bg-inset px-3 py-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none" />
+          className="ui-field mt-1 resize-y" />
         {error && <p role="alert" className="text-[13px] leading-relaxed text-danger">{error}</p>}
         <div>
           <button type="button" onClick={() => picker.current?.click()} className={cn(SECONDARY, "inline-flex items-center gap-2")}><FileUp size={15} />{t("grokMove.chooseFile")}</button>
@@ -186,7 +187,7 @@ export function GrokMoveDialog({ onClose, inline = false }: { onClose: () => voi
             {preview ? t("grokMove.previewTitle") : t("settings.import.grokTitle")}
           </h2>
           {!inline && <button type="button" disabled={importing} onClick={onClose} aria-label={t("common.close")} title={t("common.close")}
-            className="flex size-7 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40">
+            className="ui-icon-button ui-icon-button-md">
             <X size={16} />
           </button>}
         </div>
@@ -235,8 +236,8 @@ export function GrokMoveDialog({ onClose, inline = false }: { onClose: () => voi
   );
   if (inline) return panel;
   return (
-    <div className="ui-scrim fixed inset-0 z-[60] flex items-center justify-center p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !importing) onClose(); }}>
+    <DialogScrim className="z-[60]" onMouseDown={(event) => { if (event.target === event.currentTarget && !importing) onClose(); }}>
       {panel}
-    </div>
+    </DialogScrim>
   );
 }

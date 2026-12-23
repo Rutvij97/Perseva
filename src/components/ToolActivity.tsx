@@ -40,21 +40,21 @@ export function ToolActivity({ tool, place = null, live = false, source }: { too
         <ChevronRight size={13} className="ml-auto shrink-0 group-open/tool:rotate-90" aria-hidden="true" />
       </summary>
       <div className="space-y-3 border-t border-hairline/40 p-3 text-ink-secondary">
-        <div className={cn("text-[11px] font-medium", failed && "text-danger")}>{status}</div>
+        <div className={cn("text-[12px] font-medium", failed && "text-danger")}>{status}</div>
         {label !== tool.name && !notice && <div>
-          <div className="mb-1 text-[11px] font-medium">{t("toolDetail.tool")}</div>
-          <p dir="ltr" className="break-words font-mono text-xs text-ink" data-testid="tool-name">{tool.name}</p>
+          <div className="mb-1 text-[12px] font-medium">{t("toolDetail.tool")}</div>
+          <p dir="ltr" className="break-words font-mono text-[12px] text-ink" data-testid="tool-name">{tool.name}</p>
         </div>}
         <div>
-          <div className="mb-1 text-[11px] font-medium">{t("toolDetail.input")}</div>
-          <pre dir="ltr" className="max-h-52 overflow-auto rounded-lg bg-inset p-2.5 font-mono text-xs whitespace-pre-wrap break-words text-ink">{tool.input ?? (tool.summary ? summary : notice ? label : tool.name)}</pre>
+          <div className="mb-1 text-[12px] font-medium">{t("toolDetail.input")}</div>
+          <pre dir="ltr" className="max-h-52 overflow-auto rounded-lg bg-inset p-2.5 font-mono text-[12px] whitespace-pre-wrap break-words text-ink">{tool.input ?? (tool.summary ? summary : notice ? label : tool.name)}</pre>
         </div>
         <div>
-          <div className="mb-1 text-[11px] font-medium">{t("toolDetail.output")}</div>
-          {output ? <pre dir="ltr" className="max-h-64 overflow-auto rounded-lg bg-inset p-2.5 font-mono text-xs whitespace-pre-wrap break-words text-ink">{output}</pre> : <p className="text-xs">{tool.ok === undefined ? (live ? t("toolDetail.waiting") : t("toolDetail.unverified")) : t("toolDetail.noOutput")}</p>}
+          <div className="mb-1 text-[12px] font-medium">{t("toolDetail.output")}</div>
+          {output ? <pre dir="ltr" className="max-h-64 overflow-auto rounded-lg bg-inset p-2.5 font-mono text-[12px] whitespace-pre-wrap break-words text-ink">{output}</pre> : <p className="text-xs">{tool.ok === undefined ? (live ? t("toolDetail.waiting") : t("toolDetail.unverified")) : t("toolDetail.noOutput")}</p>}
         </div>
-        {(full.state === "loading" || full.state === "failed") && <p className="text-[11px] text-ink-secondary" role="status">{t(full.state === "loading" ? "toolDetail.loadingFull" : "toolDetail.partial")}</p>}
-        <p className="text-[11px] text-ink-secondary">{t("toolDetail.previewHint")}</p>
+        {(full.state === "loading" || full.state === "failed") && <p className="text-[12px] text-ink-secondary" role="status">{t(full.state === "loading" ? "toolDetail.loadingFull" : "toolDetail.partial")}</p>}
+        <p className="text-[12px] text-ink-secondary">{t("toolDetail.previewHint")}</p>
       </div>
     </details>
   );

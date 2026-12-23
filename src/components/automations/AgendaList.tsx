@@ -1,5 +1,6 @@
 // The calendar read as a list. On a desktop it is the "Up next" column beside the week: today, then the routines that
 // run when something happens and so never sit on a clock. On a phone it is the Agenda: the coming days, one card a day.
+import { CARD_SURFACE } from "@/lib/surfaces";
 import { Check, TriangleAlert, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -55,7 +56,6 @@ function Line({ line, bot, now, roomy = false, onOpen }: { line: AgendaLine; bot
   );
 }
 
-const CARD = "overflow-hidden rounded-xl border border-hairline/50 bg-card";
 const LABEL = "px-1 pb-1.5 text-[12px] leading-4 text-ink-secondary";
 
 /** The day's name: "Today · Wednesday, December 2", "Thursday, Dec 3". */
@@ -83,12 +83,12 @@ export function UpNext({ today, events, bots, now, sentence, onOpen, children }:
         <div className={LABEL}>{t("routines.today")}</div>
         {today.length === 0
           ? <p data-agenda-empty className="rounded-xl border border-dashed border-hairline/60 px-3 py-4 text-center text-[13px] leading-[18px] text-ink-secondary">{t("calendar.nothingToday")}</p>
-          : <div className={CARD}>{today.map((line) => <Line key={line.id} line={line} bot={botOf(line.botId)} now={now} onOpen={onOpen} />)}</div>}
+          : <div className={CARD_SURFACE}>{today.map((line) => <Line key={line.id} line={line} bot={botOf(line.botId)} now={now} onOpen={onOpen} />)}</div>}
       </section>
       {events.length > 0 && (
         <section aria-label={t("calendar.notOnAClock")}>
           <div className={LABEL}>{t("calendar.notOnAClock")}</div>
-          <div className={CARD}>
+          <div className={CARD_SURFACE}>
             {events.map((automation) => (
               <button key={automation.id} type="button" data-agenda-event={automation.id} onClick={() => onOpen(automation.id)}
                 className="flex min-h-10 w-full items-start gap-2.5 px-3 py-2 text-left outline-none transition-colors hover:bg-raised/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 not-first:border-t not-first:border-hairline/50">
@@ -115,14 +115,14 @@ export function Agenda({ days, bots, now, onOpen, onNew, calls = 0 }: { days: Ag
         <div data-agenda-empty className="mx-auto flex max-w-[18rem] flex-col items-center px-4 py-14 text-center">
           <p className="text-[15px] font-medium text-ink">{calls > 0 ? t("calendar.onlyCallsThisWeek") : t("calendar.nothingThisWeek")}</p>
           <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("calendar.hintPhone")}</p>
-          <button type="button" onClick={onNew} className="mt-5 rounded-xl bg-accent px-4 py-2.5 text-[14px] font-medium text-accent-ink hover:brightness-110">{t("calendar.newRoutine")}</button>
+          <button type="button" onClick={onNew} className="ui-button ui-button-primary ui-button-lg mt-5">{t("calendar.newRoutine")}</button>
         </div>
       ) : (
         <div className="flex flex-col gap-4">
           {days.filter((entry) => entry.lines.length > 0).map((entry) => (
             <section key={entry.day} aria-label={dayLabel(entry.day, now)}>
               <div className={LABEL}>{dayLabel(entry.day, now)}</div>
-              <div className={CARD}>{entry.lines.map((line) => <Line key={line.id} line={line} bot={botOf(line.botId)} now={now} roomy onOpen={onOpen} />)}</div>
+              <div className={CARD_SURFACE}>{entry.lines.map((line) => <Line key={line.id} line={line} bot={botOf(line.botId)} now={now} roomy onOpen={onOpen} />)}</div>
             </section>
           ))}
         </div>

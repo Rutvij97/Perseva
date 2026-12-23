@@ -257,7 +257,7 @@ export function CallTargetButton({
         data-call-button={placement}
         style={fill && !active ? { backgroundColor: fill, color: ink } : undefined}
         className={cn(
-          "relative flex shrink-0 items-center justify-center disabled:opacity-60",
+          "touch-area relative flex shrink-0 items-center justify-center disabled:opacity-50",
           round ? "rounded-full transition-[color,background,filter]" : "rounded-l-3xl rounded-r-lg active:rounded-3xl transition-[color,background,border-radius]",
           composer && fill ? "size-7" : composer || placement === "panel" ? "size-8" : "size-9",
           active
@@ -301,7 +301,7 @@ export function CallTargetButton({
           title={t("call.mode.menu")}
           className={cn(
               "grid place-content-center",
-              "bg-control w-8 hover:bg-raised-hover text-ink-secondary hover:text-ink disabled:opacity-40 transition-colors",
+              "bg-control w-8 hover:bg-raised-hover text-ink-secondary hover:text-ink disabled:opacity-50 transition-colors",
               "rounded-l-lg rounded-r-3xl active:rounded-3xl transition-[color,background,border-radius]",
               composer ? "h-8" : "h-9"
             )}
@@ -328,7 +328,7 @@ export function CallTargetButton({
         <div
           ref={keyRef}
           id={keyId}
-          className={cn("animate-pop-in absolute right-0 z-30 max-h-[calc(100dvh-80px)] w-[340px] max-w-[90vw] overflow-y-auto overscroll-contain rounded-xl shadow-2xl", composer ? "bottom-full mb-1.5" : "top-full mt-1.5")}
+          className={cn("animate-pop-in absolute right-0 z-30 max-h-[calc(100dvh-80px)] w-[340px] max-w-[90vw] overflow-y-auto overscroll-contain rounded-xl shadow-menu", composer ? "bottom-full mb-1.5" : "top-full mt-1.5")}
         >
           <LiveKeyNeeded />
         </div>
@@ -339,7 +339,7 @@ export function CallTargetButton({
           id={helpId}
           role="group"
           aria-label={t("call.turns.unavailable")}
-          className={cn("absolute right-0 z-30 w-[280px]", composer ? "bottom-full mb-1.5" : "mt-1.5", "rounded-xl border border-hairline bg-panel p-3 text-left shadow-2xl", helpMotion.className)} {...helpMotion.exitProps}
+          className={cn("absolute right-0 z-30 w-[280px]", composer ? "bottom-full mb-1.5" : "mt-1.5", "rounded-xl border border-hairline bg-menu p-3 text-left shadow-menu", helpMotion.className)} {...helpMotion.exitProps}
         >
           <div className="text-[13px] font-medium text-ink">{t("call.turns.unavailable")}</div>
           <div className="mt-1 text-[12px] leading-[1.45] text-ink-secondary">{reason}</div>
@@ -350,7 +350,7 @@ export function CallTargetButton({
                 setCallMode("live");
                 start("live");
               }}
-              className="mt-2.5 mr-2 rounded-lg border border-hairline px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-raised"
+              className="ui-button ui-button-md mt-2.5 mr-2"
               title={callModeHint("live")}
             >
               {t("call.live.startInstead")}
@@ -370,7 +370,7 @@ export function CallTargetButton({
                 }
                 setVoiceSetupOpen(true);
               }}
-              className="mt-2.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-ink hover:brightness-110"
+              className="ui-button ui-button-primary ui-button-md mt-2.5"
             >
               {t("call.voiceSetup.open")}
             </button>
@@ -776,7 +776,7 @@ function Call({ bot }: { bot: Bot }) {
       <button
         onClick={() => endCall(bot.id)}
         aria-label={t("call.live.hangUp")}
-        className="absolute right-5 top-5 rounded-md p-2 text-ink-secondary hover:bg-raised hover:text-ink"
+        className="ui-icon-button absolute right-5 top-5"
       >
         <X size={18} />
       </button>
@@ -784,7 +784,7 @@ function Call({ bot }: { bot: Bot }) {
       <BotAvatar bot={bot} state={mascotState} size={220} animated trackPointer />
 
       <div className="flex flex-col items-center gap-1.5 text-center">
-        <div className="text-[20px] font-medium text-ink">{bot.name}</div>
+        <div className="text-[17px] font-medium text-ink">{bot.name}</div>
         <div className="flex items-center gap-2 text-[14px] text-ink-secondary">
           {(phase === "working" || phase === "sending") && <Loader2 size={13} className="animate-spin" />}
           {status}
@@ -824,14 +824,14 @@ function Call({ bot }: { bot: Bot }) {
               speaker.stop();
               listen();
             }}
-            className="rounded-full border border-hairline/50 px-4 py-2 text-[14px] text-ink hover:bg-raised"
+            className="ui-button"
           >
             {t("call.turns.interrupt")}
           </button>
         )}
         <button
           onClick={() => endCall(bot.id)}
-          className="flex items-center gap-2 rounded-full bg-danger px-5 py-2.5 text-[14px] font-medium text-white hover:brightness-110"
+          className="ui-button ui-button-danger ui-button-lg"
         >
           <PhoneOff size={16} /> {t("call.live.hangUp")}
         </button>

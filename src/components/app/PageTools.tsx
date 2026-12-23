@@ -20,7 +20,7 @@ import { ASK_CHIP, ASK_CHIP_IDLE, ASK_CHIP_PICKED } from "../AskCard";
 export const PAGE_HEIGHT = { start: 520, cap: 560 } as const;
 const FLASH_MS = 2_500;
 const TOOL =
-  "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-40";
+  "ui-icon-button ui-icon-button-md shrink-0 text-ink-tertiary hover:text-ink";
 
 /** The oldest version a row's page still keeps, and its current one. */
 export function pageVersions(app: AppPayload): { first: number; last: number } {
@@ -170,7 +170,7 @@ export function PageToolbar({ version, point, save, ready, fullScreen, room, pin
         <span data-page-version className="min-w-6 text-center tabular-nums">{label}</span>
         <button type="button" className={TOOL} aria-label={t("chat.preview.newer")} title={t("chat.preview.newer")} disabled={version.latest}
           onClick={() => version.show(version.rev + 1)}><ChevronRight size={15} /></button>
-        {!version.latest && <button type="button" className="ms-1 rounded px-1 text-accent-text hover:underline" onClick={() => version.show(null)}>{t("chat.preview.latest")}</button>}
+        {!version.latest && <button type="button" className="ms-1 rounded-md px-1 text-accent-text hover:underline" onClick={() => version.show(null)}>{t("chat.preview.latest")}</button>}
         {version.flash && <span role="status" data-page-updated className="ms-1 rounded-full bg-accent/15 px-2 py-px font-medium text-accent-text">{t("chat.preview.updated")}</span>}
       </div>
       <div className="ms-auto flex flex-wrap items-center gap-1">
@@ -196,7 +196,7 @@ export function PageToolbar({ version, point, save, ready, fullScreen, room, pin
           {fullScreen.open ? <X size={16} /> : <Maximize2 size={14} />}
         </button>
       </div>
-      {!room && pin?.show && pin.full && <p data-page-pin-full className="basis-full text-end text-xs text-ink-secondary">{t("chat.preview.pinFull", { max: MAX_WEB_PANELS })}</p>}
+      {!room && pin?.show && pin.full && <p data-page-pin-full className="basis-full text-end text-[12px] text-ink-secondary">{t("chat.preview.pinFull", { max: MAX_WEB_PANELS })}</p>}
     </div>
   );
 }

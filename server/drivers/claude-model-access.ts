@@ -39,6 +39,40 @@ export function parseOrgBlockedModels(text: string): Set<string> {
   return blocked;
 }
 
+/** The models the installed CLI itself knows, read from the price list it keeps in its account config (2.1.357). Fails
+ * open: a missing or malformed list names none. */
+export function parseCliKnownModels(text: string): string[] {
+  const costs = topLevelJsonMember(text, "additionalModelCostsCache");
+  if (!costs || typeof costs !== "object" || Array.isArray(costs)) return [];
+  return [...new Set(Object.keys(costs).map(claudeModelKey).filter((id) => MODEL_OF_FAMILY.test(id)))];
+}
+
+const MODEL_OF_FAMILY = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/;
+const familyVersion = (id: string): { family: string; version: number } | null => {
+  const match = MODEL_OF_FAMILY.exec(claudeModelKey(id));
+  return match ? { family: match[1]!, version: Number(match[2]) * 1000 + Number(match[3] ?? 0) } : null;
+};
+
+/** Adds what the CLI knows and the shipped list does not: only a model newer than every listed one of its own family, so a
+ * release Anthropic made after this build shows up, and the retired ones the CLI still prices do not come back. */
+export function withCliKnownModels(catalog: ModelCatalog, known: readonly string[]): ModelCatalog {
+  const options = [...catalog.options], shipped = new Map<string, number>();
+  for (const option of options) {
+    const listed = option.custom ? null : familyVersion(option.id);
+    if (listed) shipped.set(listed.family, Math.max(shipped.get(listed.family) ?? -1, listed.version));
+  }
+  const newer = known.flatMap((id) => {
+    const found = familyVersion(id), floor = found ? shipped.get(found.family) : undefined;
+    return found && floor !== undefined && found.version > floor ? [{ id: claudeModelKey(id), ...found }] : [];
+  }).sort((a, b) => a.version - b.version);
+  for (const { id, family } of newer) {
+    if (options.some((option) => option.id === id)) continue;
+    const label = `Claude ${family[0]!.toUpperCase()}${family.slice(1)} ${id.slice(`claude-${family}-`.length).replace("-", ".")}`;
+    options.splice(options.findIndex((option) => !option.custom && familyVersion(option.id)?.family === family), 0, { id, label });
+  }
+  return options.length === catalog.options.length ? catalog : { ...catalog, options };
+}
+
 /** Where 2.1.312 keeps its account config: `.config.json` in its config folder when that has content (older installs), else
  * `.claude.json` in `CLAUDE_CONFIG_DIR` or the home folder. Its home folder is `os.homedir()`: on Windows that is USERPROFILE,
  * never a HOME a POSIX-flavoured shell left behind. */
@@ -64,7 +98,7 @@ type AccountEnv = Record<string, string | undefined>;
  * Team Cloud each audience's engine home holds its own copy of the same organization's answer, and the newest speaks. */
 export function createOrgModelBlocks(
   environments: () => AccountEnv[],
-  apply: (blocked: ReadonlySet<string>) => void,
+  apply: (blocked: ReadonlySet<string>, known?: readonly string[]) => void,
   read: (path: string) => Promise<string> = (path) => readFile(path, "utf8"),
 ) {
   let lastRead = "";
@@ -90,7 +124,7 @@ export function createOrgModelBlocks(
       const text = await read(newest.path).catch(() => null);
       if (text === null) return;
       lastRead = version;
-      apply(parseOrgBlockedModels(text));
+      apply(parseOrgBlockedModels(text), parseCliKnownModels(text));
     },
   };
 }

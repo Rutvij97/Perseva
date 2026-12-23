@@ -9,6 +9,7 @@ import { productName } from "../lib/brand";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
+import { DialogScrim } from "@/components/DialogScrim";
 
 export function updateIndicatorShown(state: UpdaterState | null): boolean {
   return Boolean(state && ["downloading", "preparing", "downloaded", "installing"].includes(state.status));
@@ -73,7 +74,7 @@ export function UpdateIndicator({ className, bar }: { className?: string; bar?: 
         title={label}
         onClick={() => setOpen(true)}
         className={cn(
-          "relative flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-neutral-900 shadow-sm ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          "relative flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-neutral-900 ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         )}
       >
         <ArrowDown size={16} strokeWidth={2.25} aria-hidden className={cn(!ready && "animate-pulse")} />
@@ -180,8 +181,7 @@ export function UpdateCard({
           : t("update.card.restartNote", { app: productName() });
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    <DialogScrim question
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
@@ -191,13 +191,13 @@ export function UpdateCard({
         aria-labelledby="update-card-title"
         aria-describedby="update-card-note"
         data-update-card
-        className="animate-pop-in relative w-full max-w-[420px] rounded-2xl border border-hairline/50 bg-panel p-6 shadow-2xl shadow-black/50"
+        className="ui-modal relative w-full max-w-[420px] p-6"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label={t("update.card.close")}
-          className="absolute end-3 top-3 flex size-7 items-center justify-center rounded-full text-ink-secondary hover:bg-control hover:text-ink"
+          className="ui-icon-button ui-icon-button-md absolute end-3 top-3"
         >
           <X size={16} aria-hidden />
         </button>
@@ -217,7 +217,7 @@ export function UpdateCard({
 
         {highlights.length > 0 && (
           <div className="mt-5">
-            <h3 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-secondary">{t("update.card.whatsNew")}</h3>
+            <h3 className="text-[12px] font-medium text-ink-secondary">{t("update.card.whatsNew")}</h3>
             <ul className="mt-2 space-y-2">
               {highlights.map((line) => (
                 <li key={line} className="flex gap-2.5 text-[14px] leading-5 text-ink">
@@ -245,7 +245,7 @@ export function UpdateCard({
             aria-valuemax={100}
             aria-valuenow={percent}
           >
-            <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
+            <div className="h-full rounded-full bg-accent transition-[width] duration-(--motion-slow)" style={{ width: `${percent}%` }} />
           </div>
         )}
 
@@ -273,7 +273,7 @@ export function UpdateCard({
           </button>
         </div>
       </div>
-    </div>,
+    </DialogScrim>,
     document.body,
   );
 }

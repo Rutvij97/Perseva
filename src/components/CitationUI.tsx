@@ -9,17 +9,12 @@ import {
   type CitationAttachment,
 } from "@/lib/citations";
 import { captureCitationSelection, citationShortcutHint, citationTabShortcut, isCitationShortcut } from "@/lib/citations-dom";
+import { keepOnScreen } from "@/lib/keep-on-screen";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { sendsMessage, useSendKey } from "@/lib/send-key";
 import { intlLocale, t } from "@/lib/i18n";
 
 type Point = { left: number; top: number };
-
-function place(element: HTMLElement, point: Point): void {
-  const rect = element.getBoundingClientRect();
-  element.style.left = `${Math.max(8, Math.min(point.left, window.innerWidth - rect.width - 8))}px`;
-  element.style.top = `${Math.max(8, Math.min(point.top, window.innerHeight - rect.height - 8))}px`;
-}
 
 function focusComposer(): void {
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-tour="composer"] textarea')?.focus());
@@ -47,7 +42,7 @@ function CitationEditor({
       if (!editor) return;
       const input = point ? null : document.querySelector<HTMLTextAreaElement>('[data-tour="composer"] textarea');
       const rect = input?.getBoundingClientRect();
-      place(editor, point ?? {
+      keepOnScreen(editor, point ?? {
         left: rect ? rect.left + (rect.width - editor.offsetWidth) / 2 : 8,
         top: rect ? rect.top - editor.offsetHeight - 8 : 8,
       });
@@ -62,7 +57,7 @@ function CitationEditor({
       ref={ref}
       role="dialog"
       aria-label={t("chat.citation.commentDialog")}
-      className="fixed z-50 w-[min(28rem,calc(100vw-1rem))] rounded-xl border border-hairline/50 bg-panel p-3 text-ink shadow-2xl"
+      className="fixed z-50 w-[min(28rem,calc(100vw-1rem))] rounded-xl border border-hairline/50 bg-menu p-3 text-ink shadow-menu"
       style={point}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -73,7 +68,7 @@ function CitationEditor({
       }}
     >
       <div className="mb-2 max-h-36 overflow-auto rounded-lg border border-hairline/30 bg-inset px-3 py-2">
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-secondary">{t("chat.citation.quoted")}</div>
+        <div className="mb-1 text-[12px] font-medium text-ink-secondary">{t("chat.citation.quoted")}</div>
         <pre dir="auto" className="whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed">{citation.quote}</pre>
       </div>
       <textarea
@@ -91,12 +86,12 @@ function CitationEditor({
             if (!tooLong) onSave(withCitationComment(citation, comment));
           }
         }}
-        className="w-full resize-none rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] outline-none focus:border-accent"
+        className="ui-field resize-none"
       />
-      {tooLong && <p role="status" className="mt-1 text-[11px] text-danger">{t("chat.citation.commentTooLong", { count: CITATION_MAX_COMMENT_LENGTH.toLocaleString(intlLocale()) })}</p>}
+      {tooLong && <p role="status" className="mt-1 text-[12px] text-danger">{t("chat.citation.commentTooLong", { count: CITATION_MAX_COMMENT_LENGTH.toLocaleString(intlLocale()) })}</p>}
       <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded-lg px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-raised">{t("common.cancel")}</button>
-        <button type="button" disabled={tooLong} onClick={() => onSave(withCitationComment(citation, comment))} className="rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40">{t("common.save")}</button>
+        <button type="button" onClick={onCancel} className="ui-button ui-button-quiet ui-button-md">{t("common.cancel")}</button>
+        <button type="button" disabled={tooLong} onClick={() => onSave(withCitationComment(citation, comment))} className="ui-button ui-button-primary ui-button-md">{t("common.save")}</button>
       </div>
     </div>,
     document.body,
@@ -174,7 +169,7 @@ export function CitationSelectionToolbar({
 
   useLayoutEffect(() => {
     if (!captured || editing) return;
-    const update = () => { if (buttonRef.current) place(buttonRef.current, captured.point); };
+    const update = () => { if (buttonRef.current) keepOnScreen(buttonRef.current, captured.point); };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
@@ -209,11 +204,11 @@ export function CitationSelectionToolbar({
       onKeyDown={(event) => {
         if (event.key === "Escape") { event.preventDefault(); setCaptured(null); }
       }}
-      className="fixed z-50 flex items-center gap-1.5 rounded-full border border-hairline/50 bg-panel px-3 py-1.5 text-[12px] font-medium text-ink shadow-lg disabled:text-danger"
+      className="fixed z-50 flex items-center gap-1.5 rounded-full border border-hairline/50 bg-menu px-3 py-1.5 text-[12px] font-medium text-ink shadow-menu disabled:text-danger"
       style={captured.point}
     >
       <Quote size={13} aria-hidden="true" /> {t(tooLong ? "chat.citation.shorten" : "chat.citation.cite")}
-      {!tooLong && <kbd aria-hidden="true" className="font-sans text-[11px] font-normal text-ink-secondary">{shortcut}</kbd>}
+      {!tooLong && <kbd aria-hidden="true" className="font-sans text-[12px] font-normal text-ink-secondary">{shortcut}</kbd>}
     </button>,
     document.body,
   );
@@ -248,7 +243,7 @@ export function CitationBadge({
       const details = detailsRef.current;
       if (!trigger || !details) return;
       const rect = trigger.getBoundingClientRect();
-      place(details, { left: rect.left, top: rect.bottom + 6 });
+      keepOnScreen(details, { left: rect.left, top: rect.bottom + 6 });
     };
     update();
     window.addEventListener("resize", update);
@@ -269,38 +264,38 @@ export function CitationBadge({
         onClick={() => { setUnavailable(false); setOpen((value) => !value); }}
         aria-expanded={open}
         aria-label={t("chat.citation.open", { quote: citation.quote.slice(0, 80) })}
-        className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] text-accent-text hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
+        className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[12px] text-accent-text hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
       >
         <Quote size={11} className="shrink-0" aria-hidden="true" />
         <span className="truncate">{citation.quote.replace(/\s+/g, " ")}</span>
       </button>
       {onRemove && (
-        <button type="button" onClick={onRemove} aria-label={t("chat.citation.remove")} className="flex size-5 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink"><X size={11} /></button>
+        <button type="button" onClick={onRemove} aria-label={t("chat.citation.remove")} className="ui-icon-button ui-icon-button-sm"><X size={11} /></button>
       )}
       {open && createPortal(
         <div
           role="dialog"
           aria-label={t("chat.citation.details")}
-          className="fixed z-50 w-[min(30rem,calc(100vw-1rem))] rounded-xl border border-hairline/50 bg-panel p-3 text-left text-ink shadow-2xl"
+          className="fixed z-50 w-[min(30rem,calc(100vw-1rem))] rounded-xl border border-hairline/50 bg-menu p-3 text-left text-ink shadow-menu"
           style={point}
           ref={(element) => {
             detailsRef.current = element;
-            if (element) place(element, point);
+            if (element) keepOnScreen(element, point);
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") { event.preventDefault(); setOpen(false); restoreTriggerFocus(); }
           }}
         >
           <div className="max-h-56 overflow-auto rounded-lg bg-inset px-3 py-2">
-            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-secondary">{t("chat.citation.quoted")}</div>
+            <div className="mb-1 text-[12px] font-medium text-ink-secondary">{t("chat.citation.quoted")}</div>
             <pre dir="auto" className="whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed">{citation.quote}</pre>
           </div>
           {citation.comment && <div className="mt-2 text-[12px]"><span className="font-semibold">{t("chat.citation.comment")}</span> <span className="whitespace-pre-wrap">{citation.comment}</span></div>}
-          {unavailable && <p role="status" className="mt-2 text-[11px] text-warning">{t("chat.citation.unavailable")}</p>}
+          {unavailable && <p role="status" className="mt-2 text-[12px] text-warning">{t("chat.citation.unavailable")}</p>}
           <div className="mt-3 flex justify-end gap-2">
-            {onNavigate && <button type="button" onClick={() => { void onNavigate().then((found) => { setUnavailable(!found); if (found) setOpen(false); }); }} className="rounded-lg border border-hairline/40 px-3 py-1.5 text-[12px] hover:bg-raised">{t("chat.citation.goToSource")}</button>}
-            {onChange && <button type="button" onClick={() => { setOpen(false); setEditing(true); }} className="rounded-lg border border-hairline/40 px-3 py-1.5 text-[12px] hover:bg-raised">{t("chat.citation.editComment")}</button>}
-            <button type="button" onClick={() => { setOpen(false); restoreTriggerFocus(); }} className="rounded-lg bg-accent px-3 py-1.5 text-[12px] text-white">{t("common.close")}</button>
+            {onNavigate && <button type="button" onClick={() => { void onNavigate().then((found) => { setUnavailable(!found); if (found) setOpen(false); }); }} className="ui-button ui-button-md">{t("chat.citation.goToSource")}</button>}
+            {onChange && <button type="button" onClick={() => { setOpen(false); setEditing(true); }} className="ui-button ui-button-md">{t("chat.citation.editComment")}</button>}
+            <button type="button" onClick={() => { setOpen(false); restoreTriggerFocus(); }} className="ui-button ui-button-primary ui-button-md">{t("common.close")}</button>
           </div>
         </div>,
         document.body,

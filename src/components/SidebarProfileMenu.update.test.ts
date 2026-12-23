@@ -8,7 +8,7 @@ vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: {} }, disp
 vi.mock("@/lib/updater", async (original) => ({ ...(await original<typeof import("@/lib/updater")>()), useUpdaterState: () => fixture.update }));
 vi.mock("./SidebarPhoneButton", () => ({ useSidebarPhoneStatus: () => ({ kind: "unavailable" }) }));
 // This file tests inherited behaviour that this edition switches off (src/lib/edition.ts), so it switches it on.
-vi.mock("@/lib/edition", () => ({ edition: { upstreamNotices: false, hostedCloud: false, phoneApp: false, updates: true, upstreamLinks: false } }));
+vi.mock("@/lib/edition", () => ({ edition: { phoneApp: false, updates: true, upstreamLinks: false } }));
 
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 

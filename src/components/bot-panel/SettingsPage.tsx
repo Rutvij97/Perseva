@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AppWindow, AudioLines, Bell, ChevronRight, ExternalLink, Eye, FileText, MessageSquareText, PenLine, ShieldCheck, Slack, Tag } from "lucide-react";
+import { AppWindow, AudioLines, Bell, ChevronRight, ExternalLink, Eye, FileText, MessageSquareText, ShieldCheck, Slack, Tag } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -126,7 +126,6 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
             <SoulChanges bot={bot} />
             <SwitchRow
               data-panel-row="soul-self-revise"
-              icon={PenLine}
               title={t("botSettings.soul.selfRevise", { bot: name })}
               hint={selfRevise.failed ? t("botSettings.switch.failed") : t("botSettings.soul.selfReviseHint")}
               color={bot.color}

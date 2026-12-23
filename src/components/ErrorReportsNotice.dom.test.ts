@@ -27,8 +27,8 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 
 const settle = async () => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
 const show = async (hold = false) => { await act(async () => { root.render(createElement(ErrorReportsNotice, { hold })); }); await settle(); };
-const card = () => container.querySelector<HTMLElement>('[data-notice="error-reports"]');
-const button = (label: string) => [...container.querySelectorAll("button")].find((item) => item.textContent === label);
+const card = () => document.querySelector<HTMLElement>('[data-notice="error-reports"]');
+const button = (label: string) => [...document.querySelectorAll("button")].find((item) => item.textContent === label);
 const click = async (target: Element | null | undefined) => { expect(target).toBeTruthy(); await act(async () => { (target as HTMLElement).click(); }); await settle(); };
 
 describe("the first word about error reports", () => {
@@ -58,7 +58,7 @@ describe("the first word about error reports", () => {
 
   it("takes closing it as having been told, and leaves them as they were", async () => {
     await show();
-    await click(container.querySelector('button[aria-label="Dismiss for good"]'));
+    await click(document.querySelector('button[aria-label="Dismiss for good"]'));
     expect(server.saved).toEqual([true]);
     expect(card()).toBeNull();
   });

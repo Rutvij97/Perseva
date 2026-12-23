@@ -35,7 +35,7 @@ export function ChatErrorBanner({ message, onDismiss }: { message: string | null
           onClick={onDismiss}
           aria-label={t("chat.error.dismiss")}
           title={t("chat.error.dismiss")}
-          className="shrink-0 rounded p-0.5 hover:bg-danger/10"
+          className="ui-icon-button ui-icon-button-sm shrink-0"
         >
           <X size={13} />
         </button>

@@ -116,7 +116,7 @@ describe("BotListItem", () => {
     expect(markup).toContain('role="button" tabindex="0"');
     expect(markup).toContain('</div><button type="button" aria-label="Expand Atlas threads" aria-expanded="false"');
     const toggle = markup.match(/<button[^>]*aria-label="Expand Atlas threads"[^>]*>/)?.[0];
-    expect(toggle).toContain("focus-visible:ring-1");
+    expect(toggle).toContain("ui-icon-button");
     expect(toggle).not.toContain("hover:bg-");
   });
 
@@ -409,7 +409,7 @@ describe("archive / delete confirmation", () => {
     expect(markup).toContain("Delete Willow?");
     expect(markup).toContain(">Cancel</button>");
     expect(markup).toContain(">Delete</button>");
-    expect(markup).toContain("bg-danger");
+    expect(markup).toContain("ui-button-danger");
   });
 });
 

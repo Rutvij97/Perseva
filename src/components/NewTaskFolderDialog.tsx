@@ -5,6 +5,7 @@ import { type Bot } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { t } from "@/lib/i18n";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
+import { DialogScrim } from "@/components/DialogScrim";
 
 /** A pin is chosen while creating a thread, never by moving the working directory of an existing provider session. */
 export function NewTaskFolderDialog({ bot, onClose, onReturnFocus }: { bot: Bot; onClose: () => void; onReturnFocus?: () => void }) {
@@ -26,10 +27,10 @@ export function NewTaskFolderDialog({ bot, onClose, onReturnFocus }: { bot: Bot;
     else if (error) input.current?.focus();
   }, [saving, error]);
 
-  return createPortal(<div data-thread-overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+  return createPortal(<DialogScrim data-thread-overlay
     onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <div ref={dialog} role="dialog" tabIndex={-1} aria-modal="true" aria-label={t("task.folder.new")} aria-busy={saving || undefined}
-      className="w-full max-w-[440px] rounded-2xl border border-hairline/50 bg-panel p-5 text-ink shadow-2xl">
+      className="ui-modal w-full max-w-[420px] p-5 text-ink">
       <h2 className="flex items-center gap-2 text-[15px] font-semibold"><FolderOpen size={16} />{t("task.folder.new")}</h2>
       <p id="new-task-folder-description" className="mt-2 text-[13px] leading-relaxed text-ink-secondary">{t("task.folder.detail")}</p>
       <form onSubmit={(event) => {
@@ -46,14 +47,14 @@ export function NewTaskFolderDialog({ bot, onClose, onReturnFocus }: { bot: Bot;
         <label className="mt-4 block text-[12px] text-ink-secondary">{t("task.folder.path")}
           <input ref={input} value={cwd} disabled={saving} aria-describedby="new-task-folder-description" autoComplete="off" spellCheck={false}
             onChange={(event) => { setCwd(event.target.value); setError(null); }} placeholder={t("task.folder.placeholder")}
-            className="mt-1 w-full rounded-lg border border-hairline/50 bg-inset px-3 py-2 font-mono text-[13px] text-ink focus:border-focus focus:outline-none" />
+            className="ui-field mt-1 font-mono" />
         </label>
         {error && <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" disabled={saving} onClick={close} className="rounded-lg px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised disabled:opacity-40">{t("common.cancel")}</button>
-          <button type="submit" disabled={saving || !cwd.trim()} className="rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-white disabled:opacity-40">{t(saving ? "task.folder.creating" : "task.newShort")}</button>
+          <button type="button" disabled={saving} onClick={close} className="ui-button ui-button-quiet">{t("common.cancel")}</button>
+          <button type="submit" disabled={saving || !cwd.trim()} className="ui-button ui-button-primary">{t(saving ? "task.folder.creating" : "task.newShort")}</button>
         </div>
       </form>
     </div>
-  </div>, document.body);
+  </DialogScrim>, document.body);
 }

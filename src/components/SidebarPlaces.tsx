@@ -1,6 +1,5 @@
 // The places at the top of the sidebar that never move: Inbox (its own file, SidebarInboxRow), then Calendar, Projects
-// and Team. They used to be entries in the menu behind the person's initial, where few found them. All four are drawn
-// by the one row below, in the look of the app's tools list, so they read as one group.
+// and Team. All four are drawn by the one row below, in the look of the app's tools list, so they read as one group.
 import { CalendarDays, FolderKanban, UsersRound } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
@@ -38,7 +37,7 @@ export function SidebarPlaceRow({ place, label, title = label, icon, active, ico
       <button type="button" data-tour={tourId} data-sidebar-place={place} {...data} aria-label={title} title={title} aria-pressed={active} onClick={onClick}
         className={cn("relative mx-auto mb-1 flex size-[46px] shrink-0 items-center justify-center rounded-xl text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus", active && "bg-raised text-ink")}>
         {icon(20, 1.5)}
-        {alert && <span aria-hidden="true" data-place-alert {...(place === "inbox" ? { "data-inbox-count": "" } : {})} className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-warning px-0.5 text-[10px] font-semibold leading-4 text-panel">{alert}</span>}
+        {alert && <span aria-hidden="true" data-place-alert {...(place === "inbox" ? { "data-inbox-count": "" } : {})} className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-warning px-0.5 text-[11px] font-semibold leading-4 text-panel">{alert}</span>}
         {mark}
       </button>
     );

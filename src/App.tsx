@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, Loader2, Menu } from "lucide-react";
+import { ChevronLeft, Menu } from "lucide-react";
+import { LoadingBubbles } from "@/components/LoadingShapes";
 import { openBot, StoreProvider, useStore } from "@/state/store";
 import { nextShortcutBot, shortcutBots, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -45,6 +46,7 @@ import { NewLocalFromMenu } from "@/components/PlaceAddSheet";
 import { DesktopCapabilitiesProvider, useCaptionChrome, useDesktopCapabilities, WindowDragStrip, windowFramed } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
+import { useKeyboardOpen } from "@/hooks/use-keyboard-open";
 import { cn } from "@/lib/cn";
 import { NoEngines } from "@/components/NoEngines";
 import { EmptyChatShell } from "@/components/onboarding/EmptyChatShell";
@@ -64,6 +66,7 @@ import { useChiefStepOpen } from "@/lib/default-bot";
 import { useSessionEnded } from "@/lib/session-ended";
 import { PairPage } from "./pair/PairPage";
 import { WebPanelPage } from "@/components/WebPanelPage";
+import { ConfirmQuestions } from "@/components/ConfirmQuestions";
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
@@ -168,6 +171,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     window.addEventListener("pointerdown", dropFallback, true);
     return () => { delete window.__persevaBack; window.removeEventListener("pointerdown", dropFallback, true); dropFallback(); };
   }, []);
+  const typing = useKeyboardOpen();
   const loading = loadingLine({ connected: state.connected, hydrated: state.hydrated === true, developer: import.meta.env.DEV });
   const group = state.groups.find((g) => g.id === state.selectedId);
   const chiefStep = useChiefStepOpen();
@@ -185,7 +189,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const notificationTray = notificationFeed && !calendarFocus;
   // The phone's five tabs. The bar is drawn on the places themselves and put away inside a chat.
   const phoneYou = usePhoneYou(), workProjects = useWorkProjects(), inboxWaiting = useInboxWaiting(), calendarAlert = useAutomationsNeedYou();
-  const tab = sidebarInline ? null : phoneTab({ you: phoneYou, projects: state.activeView === "projects", inbox: inboxShown, calendar: state.activeView === "routines", list: drawerOpen, covered: state.appSettingsOpen || state.pluginsOpen });
+  const tab = sidebarInline ? null : phoneTab({ you: phoneYou, projects: state.activeView === "projects", inbox: inboxShown, calendar: state.activeView === "routines", list: drawerOpen, covered: state.pluginsOpen });
+  const listCoversChat = tab === "chats" && !typing;
   const selectTab = (next: PhoneTab) => {
     setPhoneReturn(null);
     showPhoneYou(next === "you");
@@ -203,6 +208,13 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const hiddenTabs: PhoneTab[] = [...(inboxWaiting === null ? ["inbox" as const] : []), ...(workProjects.loaded && !workProjects.refused ? [] : ["projects" as const])];
   useEffect(() => { if (sidebarInline) showPhoneYou(false); }, [sidebarInline]);
   useEffect(() => watchWorkProjects(), []);
+  useEffect(() => {
+    if (!state.tourOpen || sidebarInline) return;
+    showPhoneYou(false);
+    closeInbox();
+    setDrawerOpen(false);
+    dispatch({ type: "showChat" });
+  }, [state.tourOpen, sidebarInline, dispatch]);
 
   const noEngines =
     state.connected &&
@@ -339,27 +351,21 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   </>;
   return (
     <div className={cn("flex h-full flex-col", framed && "bg-frame")}>
+      <ConfirmQuestions />
       <WindowFrameBar notifications={notificationTray} />
       {!framed && strips}
-      <div className="relative flex min-h-0 flex-1">
+      <div className={cn("relative flex min-h-0 flex-1", listCoversChat && "[&>div>div>main]:h-[calc(100%+var(--phone-tab-bar))]")}>
       {!calendarFocus && <button
         type="button"
         ref={menuButtonRef}
         aria-label={t("app.openBotList")}
         aria-expanded={drawerOpen}
         onClick={() => (sidebarInline ? setDrawerOpen(true) : leaveChat())}
-        className="absolute left-3 top-3 z-30 rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink max-md:flex max-md:size-9 max-md:items-center max-md:justify-center max-md:rounded-full max-md:border max-md:border-hairline max-md:bg-card max-md:p-0 max-md:text-ink md:hidden"
+        className="touch-area absolute left-3 top-3 z-30 rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink max-md:flex max-md:size-9 max-md:items-center max-md:justify-center max-md:rounded-full max-md:bg-composer max-md:ring-1 max-md:ring-inset max-md:ring-ink/[0.07] max-md:p-0 max-md:text-ink md:hidden"
       >
         <Menu size={18} className="max-md:hidden" />
         <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
       </button>}
-      {drawerOpen && !calendarFocus && (
-        <div
-          aria-hidden
-          onMouseDown={(e) => e.target === e.currentTarget && setDrawerOpen(false)}
-          className="absolute inset-0 z-30 bg-black/50 md:hidden"
-        />
-      )}
       {!calendarFocus && <PlacesRail />}
       <NewLocalFromMenu />
       {/* A framed window shows the app, its sidebar and the chat or page, as one square pane under the top bar and beside
@@ -403,11 +409,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <main data-app-loading={loading.text} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-app text-ink-secondary">
           <WindowDragStrip />
           <div className="w-full max-w-md"><ChatNotice notice={state.notice} /></div>
-          {loading.busy && <Loader2 size={20} className="animate-spin" />}
-          <div className="text-[14px]">{t(loading.text)}</div>
+          {loading.busy && <LoadingBubbles />}
+          <div role="status" className="text-[13px]">{t(loading.text)}</div>
           {loading.command && (
             <div className="text-[12px]">
-            {t("app.loading.startServer")} <code className="rounded bg-raised px-1.5 py-0.5">pnpm dev:server</code>
+            {t("app.loading.startServer")} <code className="rounded-sm bg-raised px-1.5 py-0.5">pnpm dev:server</code>
             </div>
           )}
         </main>
@@ -460,7 +466,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       />}
       </div>
       {/* Last child on purpose: Blink resolves -webkit-app-region in DOM order, so no-drag buttons must follow every drag region. */}
-      {tab && <PhoneTabBar current={tab} waiting={inboxWaiting ?? 0} calendarAlert={calendarAlert} projectsUnread={huddleUnread(workProjects.projects, state.groups)} hidden={hiddenTabs} onSelect={selectTab} />}
+      {tab && !typing && <PhoneTabBar current={tab} waiting={inboxWaiting ?? 0} calendarAlert={calendarAlert} projectsUnread={huddleUnread(workProjects.projects, state.groups)} hidden={hiddenTabs} onSelect={selectTab} />}
       <WindowCaptionButtons
         visible={capabilities.windowChrome === "win-caption" && Boolean(window.ogb?.windowControls)}
       />

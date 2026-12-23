@@ -101,7 +101,7 @@ export function OrganisationRow({
         type="button"
         disabled={busy}
         onClick={() => void perform(() => bridge.begin({ portalOrigin: DEFAULT_ADMIN_ORIGIN }))}
-        className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-50"
+        className="ui-button ui-button-primary shrink-0"
       >
         {busy ? t("organization.working") : t("onboarding.org.signIn")}
       </button>
@@ -113,7 +113,7 @@ export function OrganisationRow({
         {connection.enrollment && (
           <p className="text-[12px] text-ink-secondary">
             {t("onboarding.org.finishHelp")}{" "}
-            <code dir="ltr" className="select-all rounded bg-inset px-1.5 py-0.5 tracking-widest text-ink">
+            <code dir="ltr" className="select-all rounded-sm bg-inset px-1.5 py-0.5 tracking-widest text-ink">
               {connection.enrollment.userCode}
             </code>
           </p>
@@ -125,7 +125,7 @@ export function OrganisationRow({
         type="button"
         disabled={busy}
         onClick={() => void perform(() => bridge.cancelEnrollment())}
-        className="shrink-0 rounded-md px-2 py-1 text-[12px] text-ink-secondary transition-colors hover:bg-raised hover:text-ink disabled:opacity-50"
+        className="ui-button ui-button-quiet ui-button-md shrink-0"
       >
         {t("organization.cancel")}
       </button>
@@ -153,7 +153,7 @@ export function OrganisationRow({
 
   return (
     <div
-      className="animate-rise mt-4 flex items-center gap-3 rounded-xl border border-hairline/40 bg-card px-3.5 py-3"
+      className="animate-rise mt-4 flex items-center gap-3 ui-card px-3.5 py-3"
       style={staggerIndex(1)}
     >
       <Building2 size={18} className="shrink-0 text-ink-secondary" aria-hidden="true" />

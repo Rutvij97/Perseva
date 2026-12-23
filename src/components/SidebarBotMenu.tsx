@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Archive, BellDot, Check, CheckCheck, ChevronRight, ClipboardCopy, Copy, Crown, FolderMinus, FolderOpen, FolderPlus, Loader2, MessagesSquare, MoreHorizontal, Pencil, Pin, PinOff, SquarePen, Star, Trash2, UserPlus, Users } from "lucide-react"; import { askToShare } from "@/lib/client-share-ask"; import { shareableConversations } from "@/lib/clients";
 import { api, useStore, openBot, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { useKeepOnScreen } from "@/lib/keep-on-screen";
 import { useHeldMenuMotion } from "./MenuMotion";
 import { t } from "@/lib/i18n";
 import { copyText } from "@/lib/copy-text";
@@ -22,6 +23,7 @@ import type { MenuState } from "./Sidebar";
 import { departmentNames, moveBotsToSection, useMayMoveBots } from "./bot-sections";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { isArchived } from "./SidebarThreadRow";
+import { SubmenuBack } from "@/components/SidebarPopoverMenu";
 
 type Flyout = "more" | "move";
 
@@ -98,18 +100,7 @@ export function BotContextMenu({
       setReadingBotId(null);
     }
   };
-  useLayoutEffect(() => {
-    const element = menuRef.current;
-    if (!element || !shown) return;
-    const place = () => {
-      const { width, height } = element.getBoundingClientRect();
-      element.style.top = `${Math.max(8, Math.min(shown.y, window.innerHeight - height - 8))}px`;
-      element.style.left = `${Math.max(8, Math.min(shown.x, window.innerWidth - width - 8))}px`;
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  });
+  useKeepOnScreen(menuRef, shown);
   // Kept apart from the listeners: onClose is fresh every render, and re-running this would pull focus back to the
   // first item.
   useEffect(() => {
@@ -351,6 +342,7 @@ export function BotContextMenu({
         style={{ top: shown.y, left: shown.x }}
         className={cn("fixed z-40 max-h-[calc(100dvh-16px)] w-max min-w-[180px] max-w-[calc(100vw-16px)] animate-pop-in overflow-y-auto overscroll-contain", MENU_SHEET)}
       >
+        <SubmenuBack label={flyout === "more" ? t("sidebar.bot.more") : t("sidebar.bot.moveToSection")} onBack={() => more.closeNow()} />
         {flyout === "more" ? moreItems : moveItems}
       </div>,
       document.body,

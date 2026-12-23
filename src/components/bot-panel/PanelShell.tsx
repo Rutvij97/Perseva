@@ -163,7 +163,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
             </div>
           </>
         ) : (
-          <div data-panel-page-view={page}>
+          <div key={page} data-panel-page-view={page} className="animate-fade-in">
             <span id="bot-settings-title" className="sr-only">{bot.name}</span>
             <PageHeader
               back={backLabel}

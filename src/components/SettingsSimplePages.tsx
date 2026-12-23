@@ -138,10 +138,9 @@ function LooksRow({ onLooks }: { onLooks: () => void }) {
   );
 }
 
-export function SimpleLooksPage({ onBack, toolCalls = true }: { onBack: () => void; toolCalls?: boolean }) {
+export function SimpleLooksPage({ toolCalls = true }: { toolCalls?: boolean }) {
   return (
     <>
-      <div><button type="button" className="ui-button" onClick={onBack}>{t("settings.simple.looks.back")}</button></div>
       <div data-settings-block="looks"><SkinPicker /></div>
       {toolCalls && <SettingsRows><ToolCallsRow /></SettingsRows>}
     </>
@@ -150,10 +149,9 @@ export function SimpleLooksPage({ onBack, toolCalls = true }: { onBack: () => vo
 
 type MoreSection = { id: AppSettingsSection; labelKey: LocaleKey };
 
-export function SimpleMorePage({ sections, onOpen, onBack }: { sections: readonly MoreSection[]; onOpen: (id: AppSettingsSection) => void; onBack: () => void }) {
+export function SimpleMorePage({ sections, onOpen }: { sections: readonly MoreSection[]; onOpen: (id: AppSettingsSection) => void }) {
   return (
     <>
-      <div><button type="button" className="ui-button" onClick={onBack}>{t("settings.simple.looks.back")}</button></div>
       {sections.length > 0 && (
         <SettingsGroup block="more-sections">
           <SettingsRows>

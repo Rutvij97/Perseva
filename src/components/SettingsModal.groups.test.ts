@@ -118,7 +118,6 @@ describe("Settings rail groups", () => {
       account: ["usage", "backups", "import"],
       advanced: ["experimental"],
     });
-    expect(html).toContain('<optgroup label="Connections">');
   });
 
   it("keeps the browser-only pages for a hosted workspace's admins", () => {

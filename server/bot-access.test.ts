@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from "../shared/bot-access.ts";
 import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet } from "./bot-visibility.ts";
 import { readBody } from "./harness/http.ts";
-import { createBotAccessGate, levelNeeded, relayedSendRefusal, setupCardRefusal } from "./host/bot-access-gate.ts";
+import { createBotAccessGate, levelNeeded, setupCardRefusal } from "./host/bot-access-gate.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import { memberBotPatchViolation } from "./request-auth.ts";
 import { settledAccess } from "./routes/bot-access.ts";
@@ -132,14 +132,6 @@ describe("what a request needs", () => {
     await expect(body).rejects.toMatchObject({ message: refusal.error, status: 403, errorKey: refusal.errorKey, errorParams: refusal.errorParams });
   });
 
-  it("relays another app's message only for someone who can chat with the bot", () => {
-    const bot = { name: "Payroll", visibility: { people: [BOB, CARA] }, access: { everyone: "none", people: { [BOB]: "view", [CARA]: "chat" } } };
-    expect(relayedSendRefusal(bot, BOB, false)).toMatch(/can't chat/);
-    expect(relayedSendRefusal(bot, undefined, false)).toMatch(/can't chat/);
-    expect(relayedSendRefusal(bot, CARA, false)).toBeNull();
-    expect(relayedSendRefusal(bot, "ada@acme.test", true)).toBeNull();
-    expect(relayedSendRefusal({ name: "Open", visibility: "everyone" }, undefined, false)).toBeNull();
-  });
 });
 
 describe("setting a bot's sharing", () => {

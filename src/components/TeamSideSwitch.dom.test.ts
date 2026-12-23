@@ -22,7 +22,7 @@ const { initialState } = await import("@/state/store");
 const { setTeamChats } = await import("@/state/team-chats");
 const { teamSideView } = await import("@/state/team-side");
 const { botShowsUnread } = await import("@/lib/bot-unread");
-const { forgetShownConversations, TeamAudienceLabel, TeamSideSwitch } = await import("./TeamSideSwitch");
+const { TeamSideSwitch } = await import("./TeamSideSwitch");
 const { BotConversations, forgetConversationLines } = await import("./bot-panel/Conversations");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -56,7 +56,6 @@ beforeEach(() => {
   fixture.dispatch.mockReset();
   fixture.calls.length = 0;
   fixture.answer = null;
-  forgetShownConversations();
   setTeamChats(ADA);
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -75,13 +74,6 @@ describe("the Just me / Team switch at the top of a team's sidebar", () => {
     expect(host.querySelector('[role="radio"]')).toBeNull();
     sidebar(acme());
     expect(host.querySelector("[disabled]")).toBeNull();
-  });});
-
-describe("who can see it, by the message box", () => {
-  it("shows nothing off a team", () => {
-    setTeamChats(null);
-    draw({ ...initialState, bots: [bot()] } as AppState, createElement(TeamAudienceLabel, { bot: bot() }));
-    expect(host.innerHTML).toBe("<div></div>");
   });});
 
 describe("each side's rows carry only that side's marks", () => {

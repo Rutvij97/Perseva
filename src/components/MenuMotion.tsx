@@ -1,13 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-/** Same length as `--animate-pop-in` in styles.css. */
-export const MENU_MOTION_MS = 200;
+import { reducedMotion } from "@/lib/reduced-motion";
 
-function reducedMotion(): boolean {
-  if (typeof document === "undefined") return false;
-  if (document.documentElement.dataset.reducedMotion === "true") return true;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+/** Same length as `--animate-pop-out` in styles.css. */
+export const MENU_MOTION_MS = 120;
 
 export interface MenuMotion {
   shown: boolean;

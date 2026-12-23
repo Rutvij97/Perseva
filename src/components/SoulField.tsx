@@ -75,24 +75,24 @@ export function SoulField({
             type="button"
             disabled={resolving}
             onClick={() => onPatch({ soul: bot.description, description: firstSentence(bot.description) })}
-            className="rounded-md px-1.5 py-1 text-[12px] font-medium text-accent-text hover:bg-accent/10"
+            className="ui-button ui-button-quiet ui-button-md text-accent-text"
           >
             {t("botIdentity.soul.moveToFile")}
           </button>
         )}
       </div>
       {info?.drift && (
-        <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-ink">
+        <div className="mb-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-[12px] text-ink">
           <div className="font-medium">{t("botIdentity.soul.externalEdit")}</div>
           <div className="mt-1 text-ink-secondary">
             {t("botIdentity.soul.externalEditHelp")} {t("botIdentity.soul.fileLabel")} <span className="break-all">{info.file}</span>
           </div>
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-control p-2 text-[12px]">{info.fileText}</pre>
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-sm bg-control p-2 text-[12px]">{info.fileText}</pre>
           <div className="mt-2 flex gap-2">
-            <button type="button" disabled={resolving} onClick={() => void resolve("apply-file")} className="rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white hover:brightness-110 disabled:opacity-50">
+            <button type="button" disabled={resolving} onClick={() => void resolve("apply-file")} className="ui-button ui-button-primary ui-button-md">
               {t("botIdentity.soul.useFile")}
             </button>
-            <button type="button" disabled={resolving} onClick={() => void resolve("discard-file")} className="rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover disabled:opacity-50">
+            <button type="button" disabled={resolving} onClick={() => void resolve("discard-file")} className="ui-button ui-button-md">
               {t("botIdentity.soul.keepSaved")}
             </button>
           </div>
@@ -103,7 +103,7 @@ export function SoulField({
         className={cn(
           inputCls,
           simple ? "min-h-[140px] resize-y rounded-xl text-[14px] leading-relaxed" : "min-h-[220px] resize-y font-mono leading-relaxed",
-          over && "ring-2 ring-red-500/60",
+          over && "ring-2 ring-danger/60",
         )}
         placeholder={simple ? simple.placeholder : t("bot.soul.placeholder")}
         aria-invalid={over || undefined}
@@ -111,11 +111,11 @@ export function SoulField({
         value={draft}
         onChange={(e) => change(e.target.value)}
       />
-      {(!simple || over) && <div className="mt-1.5 flex items-start justify-between gap-3 text-[11px] text-ink-secondary">
+      {(!simple || over) && <div className="mt-1.5 flex items-start justify-between gap-3 text-[12px] text-ink-secondary">
         <span>
           {!simple && <>{t("botIdentity.soul.contextHelp")}{info?.file ? <> {t("botIdentity.soul.mirroredTo")} <span className="break-all">{info.file}</span>.</> : null}</>}
         </span>
-        <span className={cn("shrink-0 tabular-nums", over && "font-medium text-red-500")}>
+        <span className={cn("shrink-0 tabular-nums", over && "font-medium text-danger")}>
           {t(over ? "botIdentity.soul.bytesOver" : "botIdentity.soul.bytes", { bytes: bytes.toLocaleString(intlLocale()), limit: limit.toLocaleString(intlLocale()) })}
         </span>
       </div>}

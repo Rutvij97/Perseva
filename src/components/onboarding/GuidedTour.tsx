@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import type { PersevaState } from "@/lib/mascot";
 import { hintSeenPatch } from "@/lib/onboarding";
 import { sendKeyLabel, useSendKey } from "@/lib/send-key";
+import { SIDEBAR_INLINE, useMediaQuery } from "@/lib/use-media-query";
 import type { LocaleKey } from "@/locales";
 import { api, useStore } from "@/state/store";
 import { Spotlight } from "./Spotlight";
@@ -41,9 +42,10 @@ function press(anchor: string): boolean {
 }
 
 export function GuidedTour() {
+  const phone = !useMediaQuery(SIDEBAR_INLINE, true);
   const { state, dispatch } = useStore();
   const record = state.config?.onboarding;
-  const step = currentStep(record, useAdvancedMode());
+  const step = currentStep(record, useAdvancedMode(), phone);
   const saving = useRef(false);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
   const latestRecord = useRef(record);
@@ -174,7 +176,7 @@ export function GuidedTour() {
   if (!active || !step) return null;
   if (window.ogb?.remoteClient?.active === true) return null;
 
-  const { current, total } = stepNumber(step);
+  const { current, total } = stepNumber(step, phone);
   const closing = step.id === "tour.done";
   const anchor = fallback === step.id && step.fallbackAnchor ? step.fallbackAnchor : step.anchor;
   return (

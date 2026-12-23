@@ -29,7 +29,7 @@ export function ThreadPresenceFaces({ threadId }: { threadId: string }) {
         <span key={person.email} className="relative inline-flex rounded-full ring-2 ring-app"><PersonFace person={person} size={FACE} /><HereDot size={FACE} edge="app" /></span>
       ))}
       {more > 0 && (
-        <span className="relative flex h-6 min-w-6 items-center justify-center rounded-full border border-app bg-raised px-1 text-[11px] font-medium tabular-nums text-ink-secondary">+{more}</span>
+        <span className="relative flex h-6 min-w-6 items-center justify-center rounded-full border border-app bg-raised px-1 text-[12px] font-medium tabular-nums text-ink-secondary">+{more}</span>
       )}
     </span>
   );

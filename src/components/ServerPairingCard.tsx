@@ -158,7 +158,7 @@ export function ServerPairingCard({ initialSession = null, initialPairingCodes =
                 </div>
               ) : null}
               <div className="min-w-[200px] flex-1">
-                <div className="font-mono text-[18px] tracking-[0.14em] text-ink">{offer.code}</div>
+                <div className="font-mono text-[17px] tracking-[0.14em] text-ink">{offer.code}</div>
                 <div className="mt-1 text-[13px] text-ink-secondary">{codeUntil(offer.expiresAt)}</div>
                 {offer.url ? (
                   <div className="mt-3 flex flex-wrap items-center gap-2">

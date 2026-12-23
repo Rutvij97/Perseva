@@ -23,27 +23,27 @@ export function SidebarAttentionPanel({ entries, onUnpin, onJump, collapsed, onT
           disabled={!onToggle}
           aria-expanded={!collapsed}
           aria-label={t(collapsed ? "sidebar.section.expand" : "sidebar.section.collapse", { name: t("attention.title") })}
-          className="flex size-5 shrink-0 items-center justify-center rounded text-ink-secondary hover:bg-raised hover:text-ink"
+          className="ui-icon-button ui-icon-button-sm shrink-0"
         >
           <Chevron size={12} aria-hidden="true" />
         </button>
         <Activity size={12} aria-hidden="true" className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">{t("attention.title")}</span>
         {entries.length > 0 && (
-          <span className="text-[11px] font-normal tabular-nums">{entries.length}</span>
+          <span className="text-[12px] font-normal tabular-nums">{entries.length}</span>
         )}
         <button
           type="button"
           onClick={onUnpin}
           aria-label={t("attention.unpin")}
           title={t("attention.unpin")}
-          className="flex size-5 shrink-0 items-center justify-center rounded text-ink-secondary hover:bg-raised hover:text-ink"
+          className="ui-icon-button ui-icon-button-sm shrink-0"
         >
           <PinOff size={12} aria-hidden="true" />
         </button>
       </div>
       {!collapsed && (entries.length === 0 ? (
-        <div className="px-2.5 pb-1.5 pt-0.5 text-[11px] text-ink-secondary">{t("attention.empty")}</div>
+        <div className="px-2.5 pb-1.5 pt-0.5 text-[12px] text-ink-secondary">{t("attention.empty")}</div>
       ) : (
         <div className="max-h-56 overflow-y-auto">
           <AttentionThreadRows entries={entries} onJump={onJump} />

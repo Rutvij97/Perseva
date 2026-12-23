@@ -21,7 +21,7 @@ export function UsageSummaryCard({ title, percent, label, note, children }: {
     <section data-usage-summary="plan" data-band={band} aria-label={label} className={cn(SIMPLE_CARD, "px-4 py-3.5")}>
       <p className="text-[13px] leading-[18px] text-ink">{title}</p>
       <p className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-[22px] font-medium leading-7 tracking-[-0.012em] text-ink tabular-nums">{percent}%</span>
+        <span className="text-[22px] font-medium leading-7 text-ink tabular-nums">{percent}%</span>
         <span className="text-[13px] text-ink-secondary">{t("settings.simple.billing.used")}</span>
       </p>
       <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mt-2 h-1 w-full overflow-hidden rounded-full bg-ink/[0.04]">

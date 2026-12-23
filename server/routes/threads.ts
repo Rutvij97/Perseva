@@ -87,8 +87,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     const cliOwnerToken = deps.cliOwnerToken();
     if (method === "GET" && path === "/api/bots") {
       try { groupUsageReader.refresh(); } catch { }
-      const limit = pageSize(url.searchParams.get("messages"));
-      if (limit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
+      const asked = pageSize(url.searchParams.get("messages"));
+      if (asked === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
+      const limit = asked ?? DEFAULT_PAGE;
       // tasks stays explicit: clients expect [] where wireBot() would omit the key.
       const shownBots = (deps.botOrderFor?.(auth, store.bots) ?? store.bots).filter((bot) => visible.bot(bot.id));
       const queued = publicBotQueuedMessages();

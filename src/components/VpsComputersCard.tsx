@@ -50,7 +50,7 @@ export function VpsComputersCard({
           onClick={onRefresh}
           disabled={loading || removingName !== null}
           aria-label={t("vm.vps.refreshAria")}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline/40 px-2.5 py-1.5 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-40"
+          className="ui-button ui-button-md shrink-0"
         >
           <RefreshCw size={12} className={cn(loading && "animate-spin")} /> {t("vm.refresh")}
         </button>
@@ -113,7 +113,7 @@ export function VpsComputersCard({
                   </span>
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px]",
+                      "rounded-full px-2 py-0.5 text-[12px]",
                       instance.inUse || kind === "running"
                         ? "bg-success/15 text-success"
                         : kind === "stopped" || kind === "paused"
@@ -124,7 +124,7 @@ export function VpsComputersCard({
                     {state}
                   </span>
                   {aliases.length > 1 && (
-                    <span className="rounded-full bg-control px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
+                    <span className="rounded-full bg-control px-2 py-0.5 font-mono text-[12px] text-ink-secondary">
                       {instance.vpsAlias}
                     </span>
                   )}
@@ -142,7 +142,7 @@ export function VpsComputersCard({
                 disabled={loading || instance.inUse || removingName !== null}
                 aria-busy={removing || undefined}
                 title={t("vm.vps.removeTitle")}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {removing ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                 {t("vm.vps.remove")}
