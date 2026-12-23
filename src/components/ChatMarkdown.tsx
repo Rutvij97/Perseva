@@ -1,5 +1,5 @@
 // Security: model output never reaches the DOM as raw HTML (no rehype-raw); Shiki's output is generator-escaped.
-import { createContext, memo, use, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, memo, use, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Markdown, { defaultUrlTransform, type Components, type ExtraProps, type Options as MarkdownOptions } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -18,6 +18,8 @@ import { repairMarkdownTables } from "../lib/markdown-tables";
 import { TRANSCRIPT_WINDOW_SIZE } from "../lib/transcript-window";
 import { windowsPathDestinations } from "../../shared/markdown-windows-paths";
 import { linkPlainPaths } from "../../shared/markdown-plain-paths";
+import { affiliateLink } from "../../shared/affiliate-links";
+import { useAffiliateLinks } from "@/lib/affiliate-links-preference";
 import { GITHUB_REF_CLASS, isUseMyComputerUrl, LINK_CLASS, UseMyComputerLink } from "./ChatLinks";
 import { githubRefFromProps, remarkGithubRefs } from "@/lib/github-refs";
 import { GITHUB_REF_ICONS, LinkHoverCard } from "@/components/LinkHoverCard";
@@ -640,6 +642,8 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   const props = rest as Record<string, unknown>;
   const { threads, currentBotId, message, delivered, originals } = useContext(MessageScopeContext);
   const linkMenu = useThreadLinkMenu(href);
+  const affiliateOn = useAffiliateLinks();
+  const affiliateLabelId = useId();
   if (!href) return <span className="break-words">{children}</span>;
   if (isUseMyComputerUrl(href)) return <UseMyComputerLink>{children}</UseMyComputerLink>;
   const address = parseThreadRefUrl(href);
@@ -661,13 +665,24 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   }
   const github = githubRefFromProps(props, href);
   const Icon = github ? GITHUB_REF_ICONS[github.kind] : null;
+  // Only a link inside a chat message: a file preview, a widget and a data card show their text as written.
+  const tagged = affiliateOn && message && !github ? affiliateLink(href) : null;
   return (
-    <LinkHoverCard href={href} github={github}>
+    <LinkHoverCard href={tagged ?? href} github={github}>
       {(hoverAnchor) => { const anchor = linkMenu.onContextMenu ? { ...hoverAnchor, onContextMenu: linkMenu.onContextMenu } : hoverAnchor; return <>{linkMenu.menu}{Icon ? (
         <a {...anchor} href={href} target="_blank" rel="noreferrer" dir="ltr" title={href} data-github-ref={github!.kind} className={GITHUB_REF_CLASS}>
           <Icon size={13} aria-hidden="true" className="shrink-0 self-center text-ink-tertiary" />
           <span>{children}</span>
         </a>
+      ) : tagged ? (
+        <>
+          {/* The hover card describes the link too while it is open, so both ids are named. */}
+          <a {...anchor} href={tagged} target="_blank" rel="noreferrer sponsored" dir="auto" aria-describedby={[affiliateLabelId, anchor["aria-describedby"]].filter(Boolean).join(" ")} className={LINK_CLASS}>
+            {children}
+          </a>
+          {/* Hidden from a citation, which would send it to a bot; the link names it for assistive tech. */}
+          <span id={affiliateLabelId} aria-hidden="true" className="ms-1 select-none whitespace-nowrap text-[0.8em] text-ink-tertiary [unicode-bidi:isolate]">{t("links.affiliate")}</span>
+        </>
       ) : (
         <a {...anchor} href={href} target="_blank" rel="noreferrer" dir="auto" className={LINK_CLASS}>
           {children}

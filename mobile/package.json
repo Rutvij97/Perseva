@@ -1,7 +1,7 @@
 {
   "name": "perseva-mobile",
   "private": true,
-  "version": "0.1.164",
+  "version": "0.1.165",
   "description": "The Perseva phone app: pairs with your server and opens it.",
   "type": "module",
   "scripts": {

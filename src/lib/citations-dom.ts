@@ -44,6 +44,7 @@ function selectedTextBoundary(range: Range, node: Node, last: boolean): Text | n
     const end = node === range.endContainer ? range.endOffset : text.length;
     return start < end ? text : null;
   }
+  if (node.nodeType === Node.ELEMENT_NODE && (node as Element).matches(EXCLUDED_SELECTOR)) return null;
   for (let child = last ? node.lastChild : node.firstChild; child; child = last ? child.previousSibling : child.nextSibling) {
     const boundary = selectedTextBoundary(range, child, last);
     if (boundary) return boundary;
