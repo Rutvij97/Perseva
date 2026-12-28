@@ -552,7 +552,7 @@ async function gatherDiagnostics() {
   });
 }
 
-let serverStartConflictOnly = false;
+let serverStartConflictOnly = false, serverStartAborted = false; // aborted: a server of ours would not stop, so no other is started beside it
 
 const noCloud = () => Object.assign(new Error(NO_HOSTED_CLOUD), { code: "NO_HOSTED_CLOUD" });
 function cloudHomeEntry() {
@@ -880,7 +880,7 @@ async function startServerPackaged() {
         SERVER_PORT = port;
         if (serverSupervisor.ready(started.proc)) return true;
       }
-      if (started.abort) return false;
+      if (started.abort) { serverStartAborted = true; return false; }
       if (started.reason !== "foreign-owner") everyPortForeignOwned = false;
     }
     await new Promise((r) => setTimeout(r, 2500));
@@ -2755,7 +2755,7 @@ app.whenReady().then(async () => {
       : Promise.resolve({ mode: "unavailable", reason: "unsupported-platform" });
   if (app.isPackaged) {
     const booted = await startServerPackaged();
-    if (!booted && !desktopShutdownStarted && bootDataDir !== desktopDataDir()) {
+    if (!booted && !desktopShutdownStarted && !serverStartAborted && bootDataDir !== desktopDataDir()) {
       slog(`boot environment ${bootDataDir} did not start; falling back to the default data dir`);
       persistEnvironments({ ...environmentsState, activeId: LOCAL_ID });
       try {

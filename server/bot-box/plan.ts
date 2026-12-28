@@ -183,10 +183,34 @@ function ownClaudeTranscripts(projects: string, ownFolders: readonly string[], c
   return mounts;
 }
 
+/** Folders beside Claude's transcripts that hold what its conversations did: copies of files before each edit, shell
+ * and environment snapshots, logs, plans, to-do lists, pasted text and copies of its settings file. */
+export const CLAUDE_OWN_FOLDERS = ["file-history", "session-env", "shell-snapshots", "debug", "plans", "sessions", "todos", "backups", "paste-cache"] as const;
+/** A bot's own Gemini chats and checkpoints, which Gemini keeps by project for every bot in one home. */
+export const geminiOwnDir = (dataDir: string, botId: string) => join(dataDir, "gemini-own", botId);
+export const GEMINI_OWN_FOLDERS = ["history", "tmp"] as const;
+
+/** An engine keeps these folders for every bot in one home. A boxed bot's are its own, kept in `own` and put where the
+ * engine looks; each is made in both places first, so what the engine writes there stays the bot's. Nothing where the
+ * engine has no home here. One that could not be made is a line bubblewrap refuses, and the turn says so: the shared
+ * folder is never shown instead. */
+function ownRecordFolders(engineHome: string, names: readonly string[], own: string): Mount[] {
+  if (!existsSync(engineHome)) return [];
+  return names.map((name): Mount => {
+    let target = join(engineHome, name);
+    try {
+      mkdirSync(join(own, name), { recursive: true, mode: 0o700 });
+      mkdirSync(target, { recursive: true, mode: 0o700 });
+      target = realpathSync(target); // a plan's home may link it to the person's own: the line goes over what the link reaches
+    } catch { /* see above */ }
+    return { kind: "bind", source: join(own, name), target };
+  });
+}
+
 /** A bot's own Codex stores, kept in the data folder where no box sees them unless they are put there. */
 export const codexOwnDir = (dataDir: string, botId: string) => join(dataDir, "codex-own", botId);
 /** Folders of a Codex home that hold what conversations said or made. */
-export const CODEX_OWN_FOLDERS = ["sessions", "archived_sessions", "log", "generated_images"] as const;
+export const CODEX_OWN_FOLDERS = ["sessions", "archived_sessions", "log", "generated_images", "shell_snapshots"] as const;
 /** Where some Codex versions keep their databases inside the home: the bot's own goes over it, as over the folders above. */
 const CODEX_SQLITE_FOLDER = "sqlite";
 /** Files of a Codex home that record conversations: its databases with their journals, and its history lists. */
@@ -209,8 +233,8 @@ function ownCodexStores(homes: readonly string[], own: string): { mounts: Mount[
   for (const codex of found) {
     let names: string[];
     try { names = readdirSync(codex); } catch { continue; }
-    // Codex makes this folder at its first turn: made here first, so that turn's transcript is the bot's own too.
-    if (!names.includes("sessions")) try { mkdirSync(join(codex, "sessions"), { mode: 0o700 }); names.push("sessions"); } catch { /* then Codex cannot make it either */ }
+    // Codex makes these folders when it first needs them: made here first, so what that turn keeps is the bot's own too.
+    for (const made of CODEX_OWN_FOLDERS) if (!names.includes(made)) try { mkdirSync(join(codex, made), { mode: 0o700 }); names.push(made); } catch { /* then Codex cannot make it either */ }
     for (const name of names) {
       const folder = (CODEX_OWN_FOLDERS as readonly string[]).includes(name) || name === CODEX_SQLITE_FOLDER;
       if (!folder && !CODEX_RECORD.test(name)) continue;
@@ -320,6 +344,7 @@ export function planBox(setup: BoxSetup, request: BoxRequest): BoxPlan {
     const projects = join(claude, "projects");
     const mine = ownClaudeTranscripts(projects, ownFolders, cwd, claudeOwnDir(dataDir, botId!));
     if (mine) mounts.push({ kind: "tmpfs", target: projects }, ...mine);
+    mounts.push(...ownRecordFolders(claude, CLAUDE_OWN_FOLDERS, claudeOwnDir(dataDir, botId!)), ...ownRecordFolders(join(home, ".gemini"), GEMINI_OWN_FOLDERS, geminiOwnDir(dataDir, botId!)));
   }
   const env: Record<string, string> = {};
   if (!ownHome && botId && ID.test(botId) && !mutate.has("bind-otherws")) {

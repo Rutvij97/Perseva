@@ -113,6 +113,25 @@ describe("event log", () => {
     expect(open().events()).toHaveLength(3);
   });
 
+  it("keeps a copy of a log damaged in the middle, and none for a last line a crash cut short", () => {
+    const { fs, open } = fresh();
+    const log = open();
+    log.claim("w");
+    log.append("w", { type: "turn.started", turnId: "t1", purpose: "person_turn" });
+    log.append("w", { type: "tool.started", turnId: "t1", callId: "c1", tool: "shell" });
+    log.append("w", { type: "tool.finished", turnId: "t1", callId: "c1", ok: true });
+    const [one, two, three] = fs.files.get(PATH)!.split("\n");
+    fs.files.set(PATH, `${one}\n${two}\n{"cut":`);
+    expect(open().events()).toHaveLength(2);
+    expect(fs.files.has(`${PATH}.unreadable`)).toBe(false);
+
+    const damaged = `${one}\n{"damaged\n${three}\n`;
+    fs.files.set(PATH, damaged);
+    expect(open().events()).toHaveLength(1);
+    expect(fs.files.get(`${PATH}.unreadable`)).toBe(damaged);
+    expect(fs.files.get(PATH)).toBe(`${one}\n`);
+  });
+
   it("stops reading at a gap in the sequence", () => {
     const { fs, open } = fresh();
     const line = (seq: number) => JSON.stringify({ type: "turn.started", turnId: `t${seq}`, purpose: "x", seq, at: 1, writer: "w" }) + "\n";

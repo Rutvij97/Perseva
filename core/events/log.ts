@@ -95,20 +95,23 @@ export interface EventLog {
   recover(writer: string): string[];
 }
 
-function parse(text: string | null): { base: ConversationState; header: string; events: StoredEvent[] } {
+function parse(text: string | null): { base: ConversationState; header: string; events: StoredEvent[]; lost: boolean } {
   let base = emptyState();
   let header = "";
   const events: StoredEvent[] = [];
-  if (!text) return { base, header, events };
+  if (!text) return { base, header, events, lost: false };
   let first = true;
-  for (const line of text.split("\n")) {
-    if (!line.trim()) continue;
+  const all = text.split("\n").filter((line) => line.trim());
+  // The log is readable up to its first line that is not the next event. Lines after that one are lost with it.
+  let read = 0;
+  for (const line of all) {
     try {
       const event = JSON.parse(line) as StoredEvent | Trimmed;
       if (first && event.type === "log.trimmed" && typeof event.seq === "number" && event.state && event.state.lastSeq === event.seq) {
         base = event.state;
         header = line + "\n";
         first = false;
+        read++;
         continue;
       }
       first = false;
@@ -118,8 +121,9 @@ function parse(text: string | null): { base: ConversationState; header: string; 
       // A line cut short by a crash ends the readable log; what was acknowledged before it stands.
       break;
     }
+    read++;
   }
-  return { base, header, events };
+  return { base, header, events, lost: all.length - read > 1 };
 }
 
 function withNewestOutcomes(state: ConversationState): ConversationState {
@@ -141,7 +145,11 @@ export function openEventLog(deps: { fs: FsPort; clock: ClockPort; path: string;
   let base = read.base;
   let stored = read.events;
   const clean = read.header + lines(stored);
-  if (raw !== null && raw !== clean) fs.writeAtomic(path, clean);
+  if (raw !== null && raw !== clean) {
+    // One unreadable last line is a write a crash cut short. More than that is damage: the file is kept as it was, beside the log.
+    if (read.lost) fs.writeAtomic(`${path}.unreadable`, raw);
+    fs.writeAtomic(path, clean);
+  }
   let current = stored.reduce(reduce, base);
   let holder: string | null = null;
 

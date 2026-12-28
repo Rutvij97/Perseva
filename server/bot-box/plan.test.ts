@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { engineInstallRoots } from "../engine-roots.ts";
-import { BOX_MUTATIONS, CPU_LIST_FILES, argvPaths, bwrapArgs, claudeOwnDir, codexOwnDir, planBox, taskWorkspaceIds, visibleInBox, type BoxMutation, type BoxSetup } from "./plan.ts";
+import { BOX_MUTATIONS, CLAUDE_OWN_FOLDERS, CPU_LIST_FILES, GEMINI_OWN_FOLDERS, argvPaths, bwrapArgs, claudeOwnDir, codexOwnDir, geminiOwnDir, planBox, taskWorkspaceIds, visibleInBox, type BoxMutation, type BoxSetup } from "./plan.ts";
 
 const home = "/data";
 const dataDir = "/data/.perseva";
@@ -341,6 +341,43 @@ describe("a boxed bot's Claude transcripts", () => {
   });
 });
 
+describe("what an engine keeps beside its transcripts", () => {
+  it("is each bot's own: edit history, snapshots, logs and chats are kept apart, and another bot's are not there to read", () => {
+    const root = mkdtempSync(join(tmpdir(), "psv-box-records-"));
+    try {
+      const data = join(root, ".perseva"), start = join(data, "task-workspaces", "bot-a", "thread-1");
+      mkdirSync(join(root, ".claude", "file-history", "theirs"), { recursive: true });
+      writeFileSync(join(root, ".claude", "file-history", "theirs", "edited@v1"), "another bot's file");
+      mkdirSync(join(root, ".gemini", "tmp", "theirs", "chats"), { recursive: true });
+      const boxed = (bot: string) => planBox({ ...setup(), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: join(data, "task-workspaces", bot, "thread-1"), env: { HOME: root } });
+      const plan = boxed("bot-a");
+      for (const name of CLAUDE_OWN_FOLDERS) {
+        expect(plan.mounts, name).toContainEqual({ kind: "bind", source: join(claudeOwnDir(data, "bot-a"), name), target: realpathSync(join(root, ".claude", name)) });
+        expect(existsSync(join(claudeOwnDir(data, "bot-a"), name)), `${name} is made, so the line has something to put there`).toBe(true);
+      }
+      for (const name of GEMINI_OWN_FOLDERS) expect(plan.mounts, name).toContainEqual({ kind: "bind", source: join(geminiOwnDir(data, "bot-a"), name), target: realpathSync(join(root, ".gemini", name)) });
+      expect(boxed("bot-b").mounts).toContainEqual({ kind: "bind", source: join(claudeOwnDir(data, "bot-b"), "file-history"), target: realpathSync(join(root, ".claude", "file-history")) });
+      // The engine's settings and sign-in stay shared, and the test knob puts everyone's records back.
+      expect(visibleInBox(plan, join(root, ".claude", "settings.json"))).toBe("rw");
+      const open = planBox({ ...setup(["bind-otherws"]), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: start, env: { HOME: root } });
+      expect(open.mounts.some((mount) => mount.kind === "bind" && mount.source.startsWith(claudeOwnDir(data, "bot-a")))).toBe(false);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("is left alone where the engine has no home, and for a process that is no bot's", () => {
+    const root = mkdtempSync(join(tmpdir(), "psv-box-records-none-"));
+    try {
+      const data = join(root, ".perseva");
+      const plan = planBox({ ...setup(), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: join(data, "task-workspaces", "bot-a", "thread-1"), env: { HOME: root } });
+      expect(plan.mounts.some((mount) => mount.kind === "bind" && (mount.source.includes("claude-own") || mount.source.includes("gemini-own")))).toBe(false);
+      expect(existsSync(join(root, ".gemini"))).toBe(false);
+      mkdirSync(join(root, ".claude"), { recursive: true });
+      const helper = planBox({ ...setup(), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: join(root, "elsewhere"), env: { HOME: root } });
+      expect(helper.mounts.some((mount) => mount.kind === "bind" && mount.source.includes("claude-own"))).toBe(false);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
 describe("a boxed bot's Codex stores", () => {
   const boxed = (root: string, botId = "bot-a", extra: Record<string, string> = {}, knobs?: BoxMutation[]) => {
     const data = join(root, ".perseva");
@@ -393,7 +430,9 @@ describe("a boxed bot's Codex stores", () => {
       symlinkSync(join(shared, "state_5.sqlite"), join(plan, "state_5.sqlite"));
       const made = boxed(root, "bot-a", { CODEX_HOME: plan });
       const over = made.mounts.filter((mount) => "source" in mount && mount.source.includes("codex-own") && mount.target !== mount.source).map((mount) => (mount as { target: string }).target);
-      expect(over.sort()).toEqual([join(realpathSync(shared), "sessions"), join(realpathSync(shared), "state_5.sqlite")].sort());
+      // What the links reach is covered once; the folders Codex has not made yet are made in each home and covered too.
+      const later = ["archived_sessions", "log", "generated_images", "shell_snapshots"];
+      expect(over.sort()).toEqual([join(realpathSync(shared), "sessions"), join(realpathSync(shared), "state_5.sqlite"), ...later.flatMap((name) => [join(realpathSync(shared), name), join(realpathSync(plan), name)])].sort());
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

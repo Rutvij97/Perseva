@@ -542,7 +542,14 @@ function createLinuxCuaRuntime({
   };
 
   const publish = (next) => {
-    connection = connectionStore.persist(next);
+    try {
+      connection = connectionStore.persist(next);
+    } catch (error) {
+      // The status in memory, and what listeners hear, is the true one whether or not its file could be written.
+      connection = next;
+      onChange(connection);
+      throw error;
+    }
     onChange(connection);
     return connection;
   };
@@ -852,24 +859,29 @@ function createLinuxCuaRuntime({
   };
 
   const stop = async ({ disable = false, quit = false } = {}) => {
+    // What is written down may fail (a full disk). The running driver is stopped all the same, and the failure is reported after.
+    let failed = null;
+    const noted = (write) => { try { write(); } catch (error) { failed ??= error; } };
     if (disable) {
       enabled = false;
-      preferenceStore.write(false);
+      noted(() => preferenceStore.write(false));
     }
     if (quit) quitting = true;
-    unavailable(
+    const generation = active ? { generation: active.generation } : {};
+    noted(() => unavailable(
       disable ? "disabled" : "stopped",
       disable ? "opt-in-required" : quit ? "app-stopped" : "runtime-stopped",
       disable ? "Local control is disabled." : "Local control is not running.",
-      active ? { generation: active.generation } : {},
-    );
+      generation,
+    ));
     const owned = active;
     if (owned) {
       owned.stopping = true;
       active = null;
       await stopOwnedChild(owned.child);
-      cleanupRuntimeFiles(owned);
+      noted(() => cleanupRuntimeFiles(owned));
     }
+    if (failed) throw failed;
     return connection;
   };
 

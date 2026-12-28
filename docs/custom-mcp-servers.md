@@ -101,9 +101,12 @@ address, on a server that stays off until its tools load with that key; a
 refused key leaves it off and says why. Like every header value it is never
 shown again. **Disconnect** on a key card deletes the server and its key.
 
-Placing a call, buying a number and every Telnyx action (Telnyx reaches its
-whole API through one tool) follow **Sending on your behalf**, the same as
-sending a message. Choose which bots get each card under **Bot access**. To
+These servers are reached by the bot's engine directly, so **Sending on your
+behalf** does not cover them yet. A bot on **Full access** sends, calls and
+buys numbers through them without asking, whatever that setting says; at
+other access levels a send, a call or a purchase asks first. Choose which
+bots get each card under **Bot access**, and keep a bot that holds one below
+Full access if every send should wait for you. To
 have a bot answer new mail, texts or calls, add a webhook for that bot in
 **Automations** and paste its address into the service.
 

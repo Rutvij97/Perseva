@@ -508,6 +508,22 @@ describe.skipIf(process.platform === "win32")("Linux CUA opt-in and lifecycle", 
     expect(firstChild.exitCode !== null || firstChild.signalCode !== null).toBe(true);
   });
 
+  it("stops the running driver on disable even when the choice cannot be saved, and reports that", async () => {
+    const context = harness({ runtimeOptions: { preferenceStore: { read: () => true, write: () => { throw new Error("ENOSPC: no space left on device"); } } } });
+    await context.runtime.initialize();
+    expect(context.runtime.getConnection().mode).toBe("linux-x11-supervised");
+    // The status file cannot be written either: what the app says is still that it is off.
+    fs.chmodSync(context.userData, 0o500);
+    try {
+      await expect(context.runtime.disable()).rejects.toThrow(/ENOSPC/);
+    } finally {
+      fs.chmodSync(context.userData, 0o700);
+    }
+    expect(context.child.stdin.end).toHaveBeenCalledOnce();
+    expect(context.runtime.getConnection()).toMatchObject({ mode: "unavailable", status: "disabled" });
+    expect(context.changes.at(-1)).toMatchObject({ mode: "unavailable", status: "disabled" });
+  });
+
   it("starts on launch only after a durable prior opt-in and supports explicit disable", async () => {
     const context = harness({ preferenceEnabled: true });
     await context.runtime.initialize();

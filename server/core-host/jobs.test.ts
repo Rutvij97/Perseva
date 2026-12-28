@@ -336,6 +336,18 @@ describe.skipIf(process.platform === "win32")("on the machine itself", () => {
     expect(existsSync(jobFiles(r.folder, job.id).pid)).toBe(false);
   });
 
+  it("a folder to start in that cannot be entered ends the job with that error, and the command runs nowhere else", async () => {
+    const r = real();
+    const offer = r.jobs.offer({ botId: "b1", conversationId: "t1", command: "touch ran-here", folder: r.folder });
+    if (!offer.ok) throw new Error(offer.message);
+    execFileSync("/bin/sh", ["-c", jobLine({ ...offer.job, cwd: join(r.folder, "gone") })], { cwd: r.folder, timeout: 10_000 });
+    await r.until(() => r.ended.length === 1);
+    expect(r.ended[0]!.job.status).toBe("finished");
+    expect(r.ended[0]!.job.exitCode).not.toBe(0);
+    expect(r.ended[0]!.report).toContain("gone");
+    expect(existsSync(join(r.folder, "ran-here"))).toBe(false);
+  });
+
   it("stopping it ends the command itself, not only the shell around it", async () => {
     const r = real();
     const job = r.run("sleep 300");

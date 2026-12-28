@@ -396,7 +396,9 @@ function prepareDataDir(dataDir, legacyDataDir) {
     if (!existsSync(dataDir) && existsSync(legacyDataDir)) {
       try {
         renameSync(legacyDataDir, dataDir);
-      } catch {
+      } catch (error) {
+        // Starting with an empty folder would hide the earlier one for good: the move is tried only while there is none.
+        if (!existsSync(dataDir)) throw leaseError("Perseva could not move its earlier data directory into place.", error);
       }
     }
   }
@@ -535,6 +537,15 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
   }
 
   if (!acquired) throw leaseError("Perseva could not acquire its data-directory lease.");
+  // Again now that the lease is held: the owner before this one may have handed a server its lease after the first look.
+  if (options.guardDelegatedChild !== false) {
+    try {
+      assertNoLiveDelegatedChild(dataDir, options.t);
+    } catch (error) {
+      unlinkExact(leasePath, "Perseva could not release its data-directory lease.");
+      throw error;
+    }
+  }
   let released = false;
   return Object.freeze({
     ownerPid: owner.pid,

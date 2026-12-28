@@ -43,7 +43,7 @@ describe("the line the bot runs", () => {
   });
 
   it("enters another folder first when asked, and quotes a path however it is spelt", () => {
-    expect(jobLine(job({ cwd: "/work/site/web app" }))).toMatch(/^cd '\/work\/site\/web app' && trap '' HUP; \( nohup npm test > /);
+    expect(jobLine(job({ cwd: "/work/site/web app" }))).toMatch(/^trap '' HUP; \( cd '\/work\/site\/web app' 2> '\/work\/site\/\.perseva-jobs\/j-1\.log' && nohup npm test > /);
     expect(jobLine(job({ cwd: "/work/site" }))).toMatch(/^trap /);
     expect(jobLine(job({ folder: "/work/it's here" }))).toContain("> '/work/it'\\''s here/.perseva-jobs/j-1.log' 2>&1");
   });

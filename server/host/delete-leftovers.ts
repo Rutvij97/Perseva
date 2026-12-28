@@ -15,7 +15,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 
 import { writeFileAtomic } from "../atomic.ts";
 import { baseBotId, isLayerId } from "../audience.ts";
-import { claudeOwnDir, codexOwnDir } from "../bot-box/plan.ts";
+import { claudeOwnDir, codexOwnDir, geminiOwnDir } from "../bot-box/plan.ts";
 import { spillDir } from "../mcp-gate-config.ts";
 
 /** A file in attachments/, by its URL or by its path (as JSON escapes it) a sent document's tag carries. */
@@ -322,7 +322,8 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
     attempt(`checkpoints of ${botId}`, () => void removeUnder(dataDir, join(dataDir, "checkpoints", botId)));
     attempt(`box uploads of ${botId}`, () => void removeUnder(dataDir, join(dataDir, "box-uploads", botId)));
     attempt(`Codex stores of ${botId}`, () => void removeUnder(dataDir, codexOwnDir(dataDir, botId)));
-    attempt(`Claude transcripts of ${botId}`, () => void removeUnder(dataDir, claudeOwnDir(dataDir, botId)));
+    attempt(`Claude records of ${botId}`, () => void removeUnder(dataDir, claudeOwnDir(dataDir, botId)));
+    attempt(`Gemini records of ${botId}`, () => void removeUnder(dataDir, geminiOwnDir(dataDir, botId)));
     const live = new Set(deps.store.bots.map((bot) => bot.id));
     for (const layer of entries(join(dataDir, "workspaces"))) {
       if (!isLayerId(layer) || baseBotId(layer) !== botId || live.has(layer)) continue;

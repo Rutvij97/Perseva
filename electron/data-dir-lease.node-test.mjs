@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir, uptime as osUptime } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -360,6 +360,22 @@ test("a foreign-host reaper fails closed and identifies its preserved recovery r
   );
   assert.deepEqual(JSON.parse(readFileSync(leasePath, "utf8")), owner);
   assert.deepEqual(JSON.parse(readFileSync(reaperPath, "utf8")), reaper);
+});
+
+test("earlier data that cannot be moved stops the start: no empty folder takes its place", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "psv-electron-legacy-stuck-"));
+  try {
+    const legacyDataDir = path.join(root, ".opengrokbot");
+    mkdirSync(legacyDataDir);
+    writeFileSync(path.join(legacyDataDir, "keep-me.txt"), "kept");
+    // The new folder's parent is not there, so the move fails.
+    const dataDir = path.join(root, "missing", ".perseva");
+    assert.throws(() => acquireDataDirLease(dataDir, { legacyDataDir }), /could not move its earlier data directory/i);
+    assert.equal(existsSync(dataDir), false);
+    assert.equal(readFileSync(path.join(legacyDataDir, "keep-me.txt"), "utf8"), "kept");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("legacy data is moved before lease creation", () => {

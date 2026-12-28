@@ -83,12 +83,13 @@ export function jobFiles(folder: string, id: string): { dir: string; log: string
  * read through (2.1: timeout, time, nice, nohup and stdbuf are taken off before a rule is matched) and so does the
  * safety floor. The hang-up signal is ignored for the whole group, so the part that writes the exit code down lives
  * as long as the command does. The group's own output goes nowhere: a shell tool waits for whatever still holds its
- * output open, and would wait for the command to end.
+ * output open, and would wait for the command to end. A folder to start in is entered inside the group: one that cannot
+ * be entered ends the job with that error in its log, and the command never runs anywhere else.
  */
 export function jobLine(job: Pick<Job, "id" | "command" | "folder" | "cwd">): string {
   const files = jobFiles(job.folder, job.id);
-  const enter = job.cwd && job.cwd !== job.folder ? `cd ${quoted(job.cwd)} && ` : "";
-  return `${enter}trap '' HUP; ( nohup ${job.command.trim()} > ${quoted(files.log)} 2>&1; echo $? > ${quoted(files.exit)} ) > /dev/null 2>&1 < /dev/null & echo $! > ${quoted(files.pid)}`;
+  const enter = job.cwd && job.cwd !== job.folder ? `cd ${quoted(job.cwd)} 2> ${quoted(files.log)} && ` : "";
+  return `trap '' HUP; ( ${enter}nohup ${job.command.trim()} > ${quoted(files.log)} 2>&1; echo $? > ${quoted(files.exit)} ) > /dev/null 2>&1 < /dev/null & echo $! > ${quoted(files.pid)}`;
 }
 
 export function ranFor(ms: number): string {

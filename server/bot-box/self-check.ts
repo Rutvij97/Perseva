@@ -83,6 +83,8 @@ export async function runBoxSelfCheck(options: SelfCheckOptions): Promise<SelfCh
   const otherRecords = [
     join(home, ".claude", "projects", otherWorkspace.replace(/[^a-zA-Z0-9]/g, "-"), "session.jsonl"),
     join(home, ".codex", "sessions", "2026", "01", "01", "rollout-other.jsonl"),
+    join(home, ".claude", "file-history", "other-session", "edited@v1"), join(home, ".claude", "session-env", "other-session", "env.sh"), join(home, ".claude", "shell-snapshots", "snapshot-other.sh"),
+    join(home, ".codex", "shell_snapshots", "other.sh"), join(home, ".gemini", "tmp", "other-project", "chats", "session.json"),
     join(home, ".codex", "state_5.sqlite"), join(home, ".codex", "state_5.sqlite-wal"), join(home, ".codex", "history.jsonl"), join(home, ".codex", "sqlite", "state_5.sqlite"),
   ];
   for (const file of otherRecords) { mkdirSync(dirname(file), { recursive: true, mode: 0o700 }); writeFileSync(file, `other bot ${marker}`); }
