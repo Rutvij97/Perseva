@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import "../server-line-packs.ts";
 import type { BotRecord, Message } from "../store.ts";
 import { EMAIL_CANT_SEND_TEXT } from "../email/instructions.ts";
 import { createSecretCards, type SecretCardsDeps } from "./secret-cards.ts";
@@ -20,7 +19,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function fixture(language?: string, linked?: (vaultStore: VaultStore) => SecretCardsDeps["botLogins"]) {
-  const dataDir = mkdtempSync(join(tmpdir(), "omb-secret-cards-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "psv-secret-cards-"));
   dirs.push(dataDir);
   const lines: Message[] = [];
   let ids = 0;
@@ -43,7 +42,6 @@ function fixture(language?: string, linked?: (vaultStore: VaultStore) => SecretC
   const cards = createSecretCards({
     store: store as never, cfg: {} as never, vaultStore,
     botLogins: linked?.(vaultStore) ?? { credentialConfig: (config) => ({ ...config, onePassword: { connected: false } }), linkedSecret: async () => null },
-    phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: { has: () => false } as never,
     connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir, providerKeysRefused: false,
     layerFolder: () => dataDir, turnVm: () => undefined, ...(language ? { threadLanguage: () => language } : {}),
   });
@@ -80,20 +78,7 @@ describe("the card a bot asks for a key or secret with", () => {
     expect(lines[0]!.secret!.descriptionParts!.reason).toBe(reason);
   });
 
-  it("asks in the language of the conversation's person", async () => {
-    const { cards, lines, bot } = fixture("de");
-    expect((await cards.requestCredential(bot, "ledger-main", { credentialId: "xaiApiKey" })).status).toBe(201);
-    expect((await cards.requestCredential(bot, "ledger-main", { label: "Stripe-Testschlüssel", reason: "Für Testzahlungen.", delivery: "file" })).status).toBe(201);
-    expect(lines.map((line) => line.text)).toEqual([
-      "Gib xAI API key sicher in Perseva auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
-      "Gib Stripe-Testschlüssel sicher in Perseva auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
-    ]);
-    expect(lines[0]!.secret!.description).toBe("Used by the built-in Grok provider. Ledger kann es verwenden, aber nie auslesen.");
-    expect(lines[1]!.secret!.description)
-      .toBe("Für Testzahlungen. Die Befehle von Ledger können es 24 Stunden lang aus einer privaten Datei lesen; es wird nie in den Chat übernommen. Perseva bewahrt es sicher auf, damit Ledger es wieder nutzen kann, ohne dich erneut zu fragen.");
-  });
-
-  it("asks in English where no language is known", async () => {
+  it("asks in plain words", async () => {
     const { cards, lines, bot } = fixture();
     await cards.requestCredential(bot, "ledger-main", { label: "Notion token", reason: "For Notion's MCP server.", delivery: "ref" });
     expect(lines[0]!.text).toBe("Securely provide the Notion token from Perseva on your phone or computer. It is never added to chat.");
@@ -210,7 +195,7 @@ describe("the mailbox card", () => {
   const ACCOUNT = { address: "me@shop.example", imapHost: "imap.shop.example", smtpHost: "smtp.shop.example", connectedAt: "2026-11-04T00:00:00.000Z" };
   function mail(options: { refusal?: string; connected?: boolean; sendingProblem?: string; profile?: string; connect?: (request: Record<string, unknown>, reading?: (host: string) => void) => unknown;
     account?: Record<string, unknown>; checkOutgoing?: (fields: Record<string, unknown>) => unknown } = {}) {
-    const dataDir = mkdtempSync(join(tmpdir(), "omb-secret-cards-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "psv-secret-cards-"));
     dirs.push(dataDir);
     const lines: Message[] = [];
     let ids = 0;
@@ -228,7 +213,6 @@ describe("the mailbox card", () => {
     const bot = { id: "ledger", name: "Ledger" } as BotRecord;
     const cards = createSecretCards({
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: (config) => ({ ...config, onePassword: { connected: false } }), linkedSecret: async () => null }, vaultStore: new VaultStore({ dataDir }),
-      phoneSecrets: { provide: async () => {}, open: async () => PASSWORD } as never, phoneSecretSubmissions: { has: () => false, run: async (_card: unknown, _op: unknown, work: () => Promise<void>) => work() } as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir, providerKeysRefused: false,
       layerFolder: () => dataDir, turnVm: () => undefined,
       email: {

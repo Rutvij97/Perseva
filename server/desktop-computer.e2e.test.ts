@@ -74,15 +74,15 @@ describe("this computer belongs to the desktop app's own server", () => {
     const proc = spawn(process.execPath, [...hooks, join(ROOT, "server/index.ts")], {
       cwd: ROOT, env: {
         PATH: dirname(process.execPath), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-        HOME: home, USERPROFILE: home, OMB_DATA_DIR: data,
+        HOME: home, USERPROFILE: home, PSV_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
-        OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: ui, OMB_TEST_VM_STATE: stateFile,
+        PSV_PORT: String(port), PSV_WEBHOOK_PORT: String(port + 1), PSV_STATIC_DIR: ui, PSV_TEST_VM_STATE: stateFile,
         // This server starts no Chrome that happens to be installed here: these tests are of the desktop's computer.
-        OMB_BROWSER_LEGACY_SHELL: "1",
+        PSV_BROWSER_LEGACY_SHELL: "1",
         // The app's record, where the app keeps it and where this server is pointed: neither lets it in.
-        OMB_USER_DATA: join(home, "user-data"),
-        ...(desktop ? { OMB_TEST_DESKTOP_CUA_CONNECTION: join(home, "user-data", "cua-connection.json") } : {}),
+        PSV_USER_DATA: join(home, "user-data"),
+        ...(desktop ? { PSV_TEST_DESKTOP_CUA_CONNECTION: join(home, "user-data", "cua-connection.json") } : {}),
         ...env,
       }, stdio: ["ignore", "pipe", "pipe"],
     });
@@ -104,7 +104,7 @@ describe("this computer belongs to the desktop app's own server", () => {
   const itHost = process.platform === "linux" ? it.skip : it;
 
   beforeAll(() => {
-    home = mkdtempSync(join(tmpdir(), "omb-desktop-computer-"));
+    home = mkdtempSync(join(tmpdir(), "psv-desktop-computer-"));
     data = join(home, "data");
     ui = join(home, "static");
     stateFile = join(home, "vm.json");
@@ -164,7 +164,7 @@ describe("this computer belongs to the desktop app's own server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on this computer.", threadId: task.threadId });
     const sent = await dump();
-    expect(sent.mcpConfig.mcpServers.computer.env.OMB_CUA_COMMAND).toBe("/fixture/cua-driver");
+    expect(sent.mcpConfig.mcpServers.computer.env.PSV_CUA_COMMAND).toBe("/fixture/cua-driver");
     writeFileSync(finishFile, "finish");
     await idle(bot.id, task.threadId);
   });

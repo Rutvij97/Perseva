@@ -59,9 +59,11 @@ export interface AppTriggerManagerOptions {
   service: () => { available: true } | { available: false; reason: "self-hosted" | "unavailable" | "off" };
   connectedApps: () => Promise<ConnectedApps>;
   botState: (botId: string) => "ready" | "busy" | "missing";
+  /** Whether the bot may still use this app. Asked at every event: access taken away after a watch was made ends its deliveries. */
+  mayWatch?: (botId: string, app: string) => boolean;
   runs: {
-    enqueue(input: { webhookId: string; webhookName: string; prompt: string; botId: string; runOn: RoutineRunOn; deliveryId: string; receivedAt: number; eventSource: "app" }): { id: string };
-    merge(triggerId: string, eventId: string, merge: (prompt: string) => string | null): { id: string } | null;
+    enqueue(input: { webhookId: string; webhookName: string; prompt: string; botId: string; runOn: RoutineRunOn; deliveryId: string; receivedAt: number; eventSource: "app"; confined?: boolean }): { id: string };
+    merge(triggerId: string, eventId: string, merge: (prompt: string) => string | null, confined: boolean): { id: string } | null;
     receipt(triggerId: string, eventId: string): { id: string } | null;
     pending(triggerId: string): number;
     cancelQueued(triggerId: string, message: string): void;
@@ -70,6 +72,8 @@ export interface AppTriggerManagerOptions {
   log?: (line: string) => void;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
+
+const NO_ACCESS = (app: string) => `This bot no longer has access to ${appLabel(app)}. Allow it in the bot's Access settings to receive these events again.`;
 
 const filterSchema = z.object({
   from: z.string().trim().max(APP_FILTER_MAX).optional(),
@@ -86,6 +90,8 @@ const storedSchema = z.object({
   botId: z.string().min(1),
   runOn: z.enum(["perseva", "cloud"]),
   enabled: z.boolean(),
+  /** As a webhook's (server/webhooks.ts): its runs work confined; one saved before the setting existed has none. */
+  confined: z.boolean().optional(),
   app: z.string().min(1),
   appName: z.string(),
   event: z.string().min(1),
@@ -142,6 +148,8 @@ export interface AppTriggerInput {
   config?: Record<string, unknown>;
   runOn?: RoutineRunOn;
   enabled?: boolean;
+  /** Left out, a new one is confined. */
+  confined?: boolean;
   sourceThreadId?: string;
   /** Another server's automation, made here under its own id. */
   id?: string;
@@ -156,6 +164,7 @@ export interface AppTriggerPatch {
   filter?: AppTriggerFilter | null;
   config?: Record<string, unknown>;
   enabled?: boolean;
+  confined?: boolean;
   /** Undo: the config exactly as it was saved, filter already folded in. */
   restoreConfig?: Record<string, unknown>;
 }
@@ -237,6 +246,13 @@ export class AppTriggerManager {
     return this.triggers.map(publicTrigger);
   }
 
+  /** Why an app event's waiting run must not start now: its bot lost the app while the run waited, or its automation
+   * is not on record any more, so nothing says the bot still has it. */
+  startRefusal(id: string): string | undefined {
+    const stored = this.triggers.find((trigger) => trigger.id === id);
+    return stored ? this.noAccess(stored) ?? undefined : "Its automation is no longer on record, so this event's waiting run was not started";
+  }
+
   get(id: string): AppTrigger | null {
     const stored = this.triggers.find((trigger) => trigger.id === id);
     return stored ? publicTrigger(stored) : null;
@@ -281,7 +297,7 @@ export class AppTriggerManager {
     refuseDuplicate();
     const now = this.now();
     const trigger: StoredTrigger = {
-      id: input.id ?? randomUUID(), name, prompt, botId: input.botId, runOn: input.runOn ?? "perseva", enabled: input.enabled ?? true,
+      id: input.id ?? randomUUID(), name, prompt, botId: input.botId, runOn: input.runOn ?? "perseva", enabled: input.enabled ?? true, confined: input.confined ?? true,
       app, appName: appLabel(app), event: type.slug, eventName: type.name || type.slug, delivery: type.type === "poll" ? "poll" : "instant",
       accountId: account.id, ...(account.alias ? { accountLabel: account.alias } : {}), config, ...(filter ? { filter } : {}),
       remote: { state: "pending" }, ...(input.sourceThreadId ? { sourceThreadId: input.sourceThreadId } : {}),
@@ -344,6 +360,7 @@ export class AppTriggerManager {
         prompt: patch.prompt === undefined ? trigger.prompt : patch.prompt.trim(),
         runOn: patch.runOn ?? trigger.runOn,
         enabled: patch.enabled ?? trigger.enabled,
+        ...(patch.confined === undefined ? {} : { confined: patch.confined }),
         config,
         updatedAt: this.now(),
       });
@@ -412,7 +429,8 @@ export class AppTriggerManager {
   async runNow(id: string): Promise<{ via: "service" | "here"; runId?: string } | null> {
     const trigger = this.triggers.find((candidate) => candidate.id === id);
     if (!trigger) return null;
-    const data = { omb_test: true, note: "A test run started from Perseva." };
+    if (this.noAccess(trigger)) throw new AppTriggerError(this.noAccess(trigger)!, 403);
+    const data = { psv_test: true, note: "A test run started from Perseva." };
     if (trigger.remote.triggerId && trigger.remote.state === "active" && this.options.service().available) {
       try {
         await this.options.broker.testEvent(trigger.remote.triggerId, data);
@@ -424,7 +442,7 @@ export class AppTriggerManager {
     }
     const eventId = `test_${randomUUID()}`;
     const run = this.options.runs.enqueue({
-      webhookId: trigger.id, webhookName: trigger.name, botId: trigger.botId, runOn: trigger.runOn, deliveryId: eventId, receivedAt: this.now(),
+      webhookId: trigger.id, webhookName: trigger.name, botId: trigger.botId, runOn: trigger.runOn, deliveryId: eventId, receivedAt: this.now(), confined: trigger.confined === true,
       eventSource: "app", prompt: eventPrompt(trigger.prompt, eventBlock(trigger, { id: eventId, receivedAt: this.now(), test: true, data })),
     });
     return { via: "here", runId: run.id };
@@ -504,6 +522,13 @@ export class AppTriggerManager {
         this.record(trigger, event, "rejected", { reason: "its bot was deleted" });
         continue;
       }
+      const noAccess = this.noAccess(trigger);
+      if (noAccess) {
+        if (trigger.problem?.kind !== "reconnect") trigger.problem = { kind: "error", text: noAccess, at: this.now() };
+        this.record(trigger, event, "skipped", { reason: "its bot no longer has access to this app" });
+        continue;
+      }
+      if (trigger.problem?.kind === "error" && trigger.problem.text === NO_ACCESS(trigger.app)) delete trigger.problem;
       if (!matchesFilter(trigger.app, trigger.filter, data)) {
         trigger.filtered += 1;
         this.record(trigger, event, "filtered", { reason: "did not match the filter" });
@@ -515,7 +540,7 @@ export class AppTriggerManager {
         continue;
       }
       const block = eventBlock(trigger, { id: event.id, receivedAt: event.receivedAt, test: event.kind === "test", data });
-      const joined = this.options.runs.merge(trigger.id, event.id, (prompt) => mergeEventBlock(prompt, block));
+      const joined = this.options.runs.merge(trigger.id, event.id, (prompt) => mergeEventBlock(prompt, block), trigger.confined === true);
       let runId = joined?.id;
       if (!runId) {
         if (this.options.runs.pending(trigger.id) >= DEFAULT_MAX_PENDING_RUNS) {
@@ -525,7 +550,7 @@ export class AppTriggerManager {
         }
         runId = this.options.runs.enqueue({
           webhookId: trigger.id, webhookName: trigger.name, prompt: eventPrompt(trigger.prompt, block), botId: trigger.botId,
-          runOn: trigger.runOn, deliveryId: event.id, receivedAt: event.receivedAt, eventSource: "app",
+          runOn: trigger.runOn, deliveryId: event.id, receivedAt: event.receivedAt, eventSource: "app", confined: trigger.confined === true,
         }).id;
       }
       trigger.received += 1;
@@ -721,6 +746,10 @@ export class AppTriggerManager {
       trigger.remote = { ...trigger.remote, state: "pending", error: message };
       this.nextReconcileAt = Math.min(this.nextReconcileAt || Infinity, this.now() + 60_000);
     }
+  }
+
+  private noAccess(trigger: StoredTrigger): string | null {
+    return this.options.mayWatch && !this.options.mayWatch(trigger.botId, trigger.app) ? NO_ACCESS(trigger.app) : null;
   }
 
   private setProblem(trigger: StoredTrigger, problem: NonNullable<StoredTrigger["problem"]>): void {

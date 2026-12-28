@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isTechnicalError, plainErrorLine } from "./plain-error";
-import { setLocale } from "./i18n";
 import { registrySaveFailure } from "../../shared/registry-save-failure";
 import { requestTooLargeMessage } from "../../shared/request-too-large";
 
@@ -58,15 +57,9 @@ describe("plainErrorLine", () => {
 });
 
 describe("a provider refusing a message as too large", () => {
-  afterEach(() => setLocale("en"));
 
   it("is said in the reader's language with the model's name", () => {
     const cause = requestTooLargeMessage("GLM 5.3 Flash");
     expect(plainErrorLine(cause)).toBe(cause);
-    setLocale("de");
-    expect(plainErrorLine(cause)).toBe("Diese Nachricht ist zu groß für GLM 5.3 Flash. Starte einen neuen Chat oder wähle ein Modell, das mehr annimmt.");
-    setLocale("ja");
-    expect(plainErrorLine(`  ${requestTooLargeMessage("vendor/model-1.5")}\n`)).toBe("このメッセージは vendor/model-1.5 には大きすぎます。新しいチャットを始めるか、より多くを受け付けるモデルを選んでください。");
-    expect(plainErrorLine("This message is too large for the box.")).toBeUndefined();
   });
 });

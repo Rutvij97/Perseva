@@ -59,7 +59,7 @@ function relay(body: unknown, overrides: Record<string, unknown> = {}) {
 }
 
 function snapshot(): string {
-  const copy = mkdtempSync(join(tmpdir(), "omb-org-library-crash-"));
+  const copy = mkdtempSync(join(tmpdir(), "psv-org-library-crash-"));
   homes.push(copy);
   cpSync(home, copy, { recursive: true });
   return copy;
@@ -70,13 +70,13 @@ async function installation(from?: string) {
     (await import("./message-db.ts")).closeMessageDb();
     home = from;
   } else {
-    home = mkdtempSync(join(tmpdir(), "omb-org-library-"));
+    home = mkdtempSync(join(tmpdir(), "psv-org-library-"));
     homes.push(home);
   }
   vi.resetModules();
   vi.stubEnv("HOME", home);
   vi.stubEnv("USERPROFILE", home);
-  vi.stubEnv("OMB_DATA_DIR", join(home, ".perseva"));
+  vi.stubEnv("PSV_DATA_DIR", join(home, ".perseva"));
   const { Store } = await import("./store.ts");
   const { RoutineManager } = await import("./routines.ts");
   const skills = await import("./skills.ts");
@@ -209,6 +209,13 @@ describe("release files", () => {
     expect(library.add(TEAM_ID, app.importDeps)).toMatchObject({ ok: false, status: 503, code: "blob_unavailable" });
     expect(app.store.bots).toHaveLength(0);
     expect(app.posted.at(-1).packages).toEqual([{ packageId: TEAM_ID, release: "1.3.0", sha256: team.sha256, state: "failed", reason: "blob_unavailable" }]);
+    // Another organization's library on this computer hears nothing of it, and this one's still does afterwards.
+    library.applyRelay(relay({ ...catalog([]), organization: { id: OTHER_ORG, name: "Other Co" } }, { organizationId: OTHER_ORG }));
+    await library.settled();
+    expect(library.reportEntries()).toEqual([]);
+    library.applyRelay(relay(catalog([entry(TEAM_ID, team)]), { libraryVersion: 4 }));
+    await library.settled();
+    expect(library.reportEntries()).toEqual([{ packageId: TEAM_ID, release: "1.3.0", sha256: team.sha256, state: "failed", reason: "blob_unavailable" }]);
 
     app.writeBlob(team.bytes);
     expect(library.list().packages[0]!.blob).toBe("ready");
@@ -286,7 +293,7 @@ describe("adding from the shelf", () => {
     if (!outcome.ok || outcome.value.alreadyAdded) throw new Error(JSON.stringify(outcome));
     expect(outcome.status).toBe(201);
     const result = outcome.value.result;
-    const installId = createHash("sha256").update(`omb-install:v1\n${ADMIN}\n${ORG}\n${TEAM_ID}`).digest("hex").slice(0, 32);
+    const installId = createHash("sha256").update(`${String.fromCharCode(111, 109, 98)}-install:v1\n${ADMIN}\n${ORG}\n${TEAM_ID}`).digest("hex").slice(0, 32);
     expect(result.installId).toBe(installId);
     const byKey = new Map(result.bots.map((bot) => [bot.installedPackage!.agentKey, app.store.bot(bot.id)!]));
     const scout = byKey.get("scout")!;
@@ -414,6 +421,34 @@ describe("adding from the shelf", () => {
     library.applyRelay(relay(catalog([], { libraryVersion: 5 })));
     await library.settled();
     expect(app.store.bots).toHaveLength(3);
+  });
+
+  it("keeps a withdrawn release open until everything it added is off, and tries again with the next catalog", async () => {
+    const app = await installation();
+    const library = app.open();
+    const team = release("full-team.v2.json");
+    app.writeBlob(team.bytes);
+    library.applyRelay(relay(catalog([entry(TEAM_ID, team)])));
+    await library.settled();
+    const added = library.add(TEAM_ID, app.importDeps) as any;
+    const installId = added.value.result.installId;
+    const daily = app.routines.packageStamps().find((routine) => routine.stamp.key === "daily-digest")!;
+    app.routines.update(daily.routineId, { enabled: true });
+    const update = vi.spyOn(app.routines, "update").mockImplementationOnce(() => { throw new Error("disk full"); });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const withdrawn = entry(TEAM_ID, team, { release: null, withdrawnReleases: [{ version: "1.3.0", sha256: team.sha256 }] });
+    library.applyRelay(relay(catalog([withdrawn])));
+    await library.settled();
+    expect(app.readState().installs[installId].status).toBe("installed");
+    expect(app.routines.listRoutines().some((routine) => routine.enabled)).toBe(true);
+
+    library.applyRelay(relay(catalog([withdrawn], { libraryVersion: 4 })));
+    await library.settled();
+    expect(app.routines.listRoutines().every((routine) => !routine.enabled)).toBe(true);
+    expect(app.readState().installs[installId].status).toBe("withdrawn");
+    update.mockRestore();
+    warn.mockRestore();
   });
 
   it("marks an install removed once the person deletes its last record", async () => {

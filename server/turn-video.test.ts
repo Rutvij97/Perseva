@@ -24,7 +24,7 @@ describe.skipIf(!hasFfmpeg())("video frame sampling", () => {
   const temporary: string[] = [];
 
   const store = () => {
-    const root = mkdtempSync(join(tmpdir(), "omb-turn-video-"));
+    const root = mkdtempSync(join(tmpdir(), "psv-turn-video-"));
     temporary.push(root);
     return root;
   };

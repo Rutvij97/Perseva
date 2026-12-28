@@ -66,7 +66,7 @@ at the official HTTP endpoint are recognized rather than replaced.
 Whop currently requests admin access across businesses your Whop account can
 manage, and its own consequential-action confirmations still apply. See the
 [official Whop MCP documentation](https://github.com/whopio/whop-mcp-server).
-This is an optional connected tool, not a change to OMB's subscription billing.
+This is an optional connected tool, not a change to PSV's subscription billing.
 
 ### Agentcard
 
@@ -154,7 +154,7 @@ computer, where Perseva is not, so sign-in comes back another way:
   address you are using Perseva at, at `/mcp-oauth/callback`, and the tab
   says **Signed in. You can close this tab and return to Perseva.** Nothing
   to copy. Whop works this way. The address is the server's public address
-  (a Cloud or hosted workspace's own, a connected domain, or `OMB_PUBLIC_URL`)
+  (a Cloud or hosted workspace's own, a connected domain, or `PSV_PUBLIC_URL`)
   when you are on it, or the https address your browser is on when none is
   set. If you reach the server at an https address it does not list, sign-in
   returns to its listed public address instead.
@@ -173,7 +173,7 @@ in from another computer?** for an SSH tunnel or a browser elsewhere. **Open
 sign-in page** reopens the approval page if your browser blocked the first
 attempt.
 
-Keep the redirect URL private. Complete the flow in the same OMB browser/session
+Keep the redirect URL private. Complete the flow in the same PSV browser/session
 that started it, within five minutes. Cancellation or logging out ends the
 pending flow; a URL cannot be reused, and a return to the https address works
 once, for that sign-in only.
@@ -419,7 +419,7 @@ the original.
 
 The switch drops the CLI flag `--strict-mcp-config` (Claude Code 1.0.60+)
 while keeping `--setting-sources project` (1.0.122+). The environment variable
-`OMB_CLAUDE_INHERIT_USER_CONFIG=1` on the Perseva process remains the full
+`PSV_CLAUDE_INHERIT_USER_CONFIG=1` on the Perseva process remains the full
 escape hatch back to the old launch: it restores everything, for every Claude
 bot, until you remove it. The harness also picks the session's compaction
 window with `--autocompact` (2.1.122+). Perseva reads `claude --version`
@@ -495,10 +495,10 @@ engine can mount custom MCP servers gets the enabled tools on its next task.
   relay the agent's own permission asks. Built-ins stay pre-quieted — only
   *your* servers ask.
 - **Reserved names are refused** (`computer`, `agents`, `composio`,
-  `browser`, `phone`, `dweb`, `ogb`, …) so a custom entry can never shadow
+  `browser`, `phone`, `dweb`, `psv`, …) so a custom entry can never shadow
   a built-in tool surface. Names are lowercase letters/digits/`_`/`-`, max
   32 chars, starting with a letter.
-- **Environment names are checked.** `OMB_*` and `OGB_*` are refused: Codex
+- **Environment names are checked.** `PSV_*` and `PSV_*` are refused: Codex
   hands MCP children their variables from one shared environment, and those
   names carry Perseva's own routing and bearers. `ELECTRON_RUN_AS_NODE`
   is accepted as `1` only — the value Perseva's own proxies use — so a
@@ -542,7 +542,7 @@ engine can mount custom MCP servers gets the enabled tools on its next task.
   `https://` address with no credentials in it; header names must be valid
   HTTP field names and values a single line.
 - **The result gate covers commands.** An oversized tool result from a stdio
-  server never reaches the model whole (`OMB_MCP_RESULT_BUDGET`, 8,000
+  server never reaches the model whole (`PSV_MCP_RESULT_BUDGET`, 8,000
   characters by default). A JSON result is *shaped*: the gate keeps the whole
   payload on its side, shows the model its shape (keys, array sizes, item
   keys) and the first records, and lists one read-only tool beside the

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn() }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: f.api }));
 
-import { setLocale } from "@/lib/i18n";
 import { GROK_EXPORT_FORMAT, GROK_EXPORT_PROMPT } from "../../shared/grok-import";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { GrokMoveDialog } from "./GrokMoveDialog";
@@ -57,8 +56,7 @@ const plain = () => {
 };
 
 beforeEach(() => {
-  setLocale("en");
-  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("psv", undefined);
   f.api.mockReset();
   f.dispatch.mockReset();
   f.state = { config: {}, bots: [] };
@@ -161,7 +159,7 @@ describe("Move from Grok Bot", () => {
   });
 
   it("on the desktop app looks once it is open, and offers what it found in one tap", async () => {
-    vi.stubGlobal("ogb", { remoteClient: { active: false } });
+    vi.stubGlobal("psv", { app: { version: "1.0.0", ownPage: true } });
     f.api.mockImplementation(async (path: string) => (path === "/api/setup-import/grok"
       ? { files: [{ name: "grok-bot-export-drew.json", modifiedAt: 1, text: EXPORT }], bots: ["Job Search", "Scout"] }
       : path === "/api/mcp/servers" ? { servers: [] } : {}));

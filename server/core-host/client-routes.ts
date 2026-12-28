@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { provesSameOrigin, requestSource, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Answer, Clients } from "./clients.ts";
-import { portalLanguage, portalPage, portalPageHeaders } from "./portal-page.ts";
+import { portalPage, portalPageHeaders } from "./portal-page.ts";
 
 /** The header a client's browser sends its session in. It is not the app's own session header, so the app's sign-in never
  * mistakes a client for one of its people, and a client's session opens nothing but the portal. */
@@ -140,7 +140,7 @@ export function createPortal(deps: { clients: Pick<Clients, "portal">; now?: () 
     if (method === "GET" && (rest === "" || rest === "/")) {
       const nonce = randomBytes(18).toString("base64");
       res.writeHead(200, portalPageHeaders(nonce));
-      res.end(portalPage(portalLanguage(header(req, "accept-language")), nonce));
+      res.end(portalPage(nonce));
       return true;
     }
     const named = header(req, PORTAL_SESSION_HEADER);

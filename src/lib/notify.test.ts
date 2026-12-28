@@ -6,7 +6,6 @@ vi.mock("./notification-preferences", () => ({
   finishedNotificationsEnabled: () => sounds.finished,
 }));
 
-import { setLocale } from "./i18n";
 import {
   buildNotificationOptions,
   requestNotificationPermission,
@@ -171,7 +170,7 @@ describe("on the desktop app, where main shows the banner so its click outlives 
   function installBridge(answer: () => Promise<boolean>) {
     const installed = installNotification("granted");
     const show = vi.fn(answer);
-    vi.stubGlobal("window", { focus: vi.fn(), ogb: { desktopNotifications: { show } } });
+    vi.stubGlobal("window", { focus: vi.fn(), psv: { desktopNotifications: { show } } });
     return { ...installed, show };
   }
 
@@ -244,18 +243,5 @@ describe("buildNotificationOptions", () => {
       tag: "perseva:bot-9",
       icon: undefined,
     });
-  });
-});
-
-describe("notification titles", () => {
-  afterEach(() => setLocale("en"));
-
-  it.each(["en", "pt-br"] as const)("displays the server's title unchanged with client language %s", (language) => {
-    const { notices } = installNotification("granted");
-    setLocale(language);
-    for (const title of ["Perseva em Launch tem uma pergunta", "Perseva in Launch has a question", "Perseva in Launch hat eine Frage"]) {
-      showNotification({ ...frame, kind: "question", groupId: "g1", title }, vi.fn());
-      expect(notices.at(-1)?.title).toBe(title);
-    }
   });
 });

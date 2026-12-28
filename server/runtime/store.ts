@@ -49,6 +49,7 @@ const assignmentSchema = z.object({
   brief: z.string(),
   doneWhen: z.string().optional(),
   goalRunId: z.string().optional(),
+  hostStep: z.literal(true).optional(),
   status: z.enum(["queued", "running", "needs_input", "waiting", "resume", "completed", "failed", "cancelled"]),
   outcome: z.enum(["done", "needs_input", "cap_continued", "stalled", "interrupted", "budget", "provider_error", "denied",
     "expired", "stopped", "refused", "duplicate"]).optional(),
@@ -103,6 +104,8 @@ export interface RuntimeStore {
   inbox(owner: Owner, undeliveredOnly?: boolean): InboxItem[];
   markDelivered(ids: string[], at: number): void;
   prune(before: number): number;
+  /** Removes every finished tree a conversation took part in, with what was asked and answered in it. Returns rows removed. */
+  forgetThread(threadId: string): number;
   close(): void;
 }
 
@@ -232,10 +235,26 @@ export function openRuntimeStore(path: string): RuntimeStore {
     prunable: db.prepare(`SELECT id FROM assignments r WHERE r.parent_id IS NULL AND r.status IN (${terminalList})
       AND r.finished_at IS NOT NULL AND r.finished_at < ?
       AND NOT EXISTS (SELECT 1 FROM assignments c WHERE c.root_id = r.id AND c.status NOT IN (${terminalList}))`),
+    finishedWith: db.prepare(`SELECT id FROM assignments r WHERE r.parent_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM assignments c WHERE c.root_id = r.id AND c.status NOT IN (${terminalList}))
+      AND (r.requester_thread_id = ?1 OR (
+        EXISTS (SELECT 1 FROM assignments t WHERE t.root_id = r.id AND (t.assignee_thread_id = ?1 OR t.requester_thread_id = ?1))
+        AND NOT EXISTS (SELECT 1 FROM assignments o WHERE o.root_id = r.id
+          AND (coalesce(o.assignee_thread_id, ?1) <> ?1 OR coalesce(o.requester_thread_id, ?1) <> ?1))))`),
     pruneEvents: db.prepare("DELETE FROM assignment_events WHERE assignment_id IN (SELECT id FROM assignments WHERE root_id = ?)"),
     pruneInbox: db.prepare("DELETE FROM inbox WHERE assignment_id IN (SELECT id FROM assignments WHERE root_id = ?)"),
     pruneRows: db.prepare("DELETE FROM assignments WHERE root_id = ?"),
   };
+
+  const removeTrees = (roots: Row[]): number => transaction(() => {
+    let removed = 0;
+    for (const rootId of roots.map(row => String(row.id))) {
+      statements.pruneEvents.run(rootId);
+      statements.pruneInbox.run(rootId);
+      removed += Number(statements.pruneRows.run(rootId).changes);
+    }
+    return removed;
+  });
 
   let depth = 0;
   function transaction<T>(fn: () => T): T {
@@ -344,18 +363,8 @@ export function openRuntimeStore(path: string): RuntimeStore {
         for (const id of ids) statements.deliver.run(at, id);
       });
     },
-    prune(before) {
-      return transaction(() => {
-        const roots = (statements.prunable.all(before) as Row[]).map(row => String(row.id));
-        let removed = 0;
-        for (const rootId of roots) {
-          statements.pruneEvents.run(rootId);
-          statements.pruneInbox.run(rootId);
-          removed += Number(statements.pruneRows.run(rootId).changes);
-        }
-        return removed;
-      });
-    },
+    prune: (before) => removeTrees(statements.prunable.all(before) as Row[]),
+    forgetThread: (threadId) => removeTrees(statements.finishedWith.all(threadId) as Row[]),
     close() {
       db.close();
     },

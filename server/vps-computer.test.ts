@@ -593,6 +593,19 @@ describe("VPS computer", () => {
     }
   });
 
+  it("asks a ready desktop one question before a turn, where the settings page checks it whole", async () => {
+    const config = { vps: { sshAlias: "probe-depth-vps" } };
+    const before = fixture();
+    expect((await inspectVpsForAuto(config, BOT_ID, before.runner)).ready).toBe(true);
+    const execs = (fake: ReturnType<typeof fixture>) => fake.calls.filter(({ args }) => args[2] === "exec").map(({ args }) => args.join(" "));
+    expect(before.calls).toHaveLength(3);
+    expect(execs(before)).toEqual([expect.stringContaining("status --socket")]);
+    const whole = fixture();
+    expect((await vpsComputerStatus({ vps: { sshAlias: "probe-depth-vps-whole" } }, BOT_ID, whole.runner)).ready).toBe(true);
+    expect(execs(whole).some((line) => line.includes("health_report"))).toBe(true);
+    expect(execs(whole).length).toBeGreaterThan(execs(before).length);
+  });
+
   it("shares one Auto inspection among turns that ask while it runs, never jumping a stop queued behind it", async () => {
     const config: AppConfig = { vps: { sshAlias: "burst-vps" } };
     const fake = fixture();
@@ -687,7 +700,7 @@ describe("VPS computer", () => {
     const transfer = fake.calls.find(({ args }) => args.includes("perseva-preview"))!.args;
     // The exact in-container script with only the local Pillow interpreter and a disposable image swapped in; no Docker or SSH.
     const script = transfer[transfer.indexOf("-c") + 1].replace("/opt/venv/bin/python", "python3");
-    const scratch = mkdtempSync(join(tmpdir(), "omb-vps-preview-image-"));
+    const scratch = mkdtempSync(join(tmpdir(), "psv-vps-preview-image-"));
     try {
       for (const [width, height, expected] of [[2560, 1600, [1280, 800]], [1600, 2560, [800, 1280]], [320, 200, [320, 200]]] as const) {
         const original = execFileSync("python3", ["-I", "-c", `from PIL import Image; import sys; Image.effect_noise((${width}, ${height}), 64).convert("RGBA").save(sys.stdout.buffer, format="PNG")`], { maxBuffer: 32 * 1024 * 1024 });
@@ -720,7 +733,7 @@ describe("VPS computer", () => {
     await vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner);
     const transfer = fake.calls.find(({ args }) => args.includes("perseva-preview"))!.args;
     const originalScript = transfer[transfer.indexOf("-c") + 1];
-    const scratch = mkdtempSync(join(tmpdir(), "omb-vps-preview-fallback-"));
+    const scratch = mkdtempSync(join(tmpdir(), "psv-vps-preview-fallback-"));
     try {
       const path = join(scratch, "preview.png");
       writeFileSync(path, screenshot);

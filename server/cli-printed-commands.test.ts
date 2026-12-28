@@ -8,7 +8,7 @@ import { HEADLESS_VERB_NAMES, usage } from "./cli-usage.ts";
 
 const PLACEHOLDERS: Record<string, string> = {
   "https://…": "https://perseva.example.com", "<id>": "a1", ID: "a1", NAME: "kitchen", FILE: "team.yaml", EMAIL: "you@example.com",
-  HOST: "perseva.example.com", DIR: "/tmp/omb", N: "8800", CODE: "ABCD-EFGH-JKLM", BOT: "Chief", URL: "https://perseva.example.com", "…": "",
+  HOST: "perseva.example.com", DIR: "/tmp/psv", N: "8800", CODE: "ABCD-EFGH-JKLM", BOT: "Chief", URL: "https://perseva.example.com", "…": "",
 };
 
 /** Each `perseva …` a line prints, up to the end of the command (two spaces, a quote, a comma or the line's end). */
@@ -67,6 +67,6 @@ describe("printed commands", () => {
 
   it("writes commands the way the CLI was started", () => {
     expect(usage("npx perseva")).toContain("  npx perseva pair  [--label NAME]");
-    expect(noRouteLines(8799, "docker compose exec omb perseva").join("\n")).toContain("docker compose exec omb perseva serve --lan");
+    expect(noRouteLines(8799, "docker compose exec psv perseva").join("\n")).toContain("docker compose exec psv perseva serve --lan");
   });
 });

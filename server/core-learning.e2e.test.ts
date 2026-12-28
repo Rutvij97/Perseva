@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb, verificationServerEnvironment } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv, verificationServerEnvironment } from "../scripts/control-psv.ts";
 import type { WireBot, WireMessage } from "../shared/wire.ts";
 import { SKILL_REVIEW_MARKER } from "./skill-review.ts";
 import { waitForExit } from "./testing/cleanup.ts";
@@ -40,8 +40,8 @@ it("a bot learns one lesson from its own work on the person's own words, asks fi
     return { status: response.status, body: await response.json() as any };
   };
   const turn = async (bot: WireBot, text: string) => {
-    await runControlOmb(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
-    expect(await runControlOmb(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
+    await runControlPsv(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
+    expect(await runControlPsv(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
   };
   const messages = async (bot: WireBot): Promise<WireMessage[]> =>
     ((await api("GET", "/api/bots")).body.bots as Array<WireBot & { messages: WireMessage[] }>).find((candidate) => candidate.id === bot.id)?.messages ?? [];
@@ -137,8 +137,8 @@ it("a client's room is never read for learning, however many steps the bot takes
       await expect.poll(async () => (await read()).working, { timeout: hostTimeout(30_000), interval: 250 }).toBe(false);
     }
     // The owner's own conversation with the same bot is still counted, which shows the counting was live throughout.
-    await runControlOmb(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Read the notes.", "--url", url]);
-    expect(await runControlOmb(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
+    await runControlPsv(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Read the notes.", "--url", url]);
+    expect(await runControlPsv(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
     const counters = JSON.parse(readFileSync(join(fixture.info.dataDir, "skill-review.json"), "utf8")).counters as Array<{ threadId: string; steps: number }>;
     expect(counters.map((counter) => counter.threadId)).toEqual([bot.threadId]);
     expect(existsSync(asked), "no review was asked for").toBe(false);
@@ -170,8 +170,8 @@ it("a learned skill nobody used for thirty days is put away where the person see
     return { status: response.status, body: await response.json() as any };
   };
   const turn = async (bot: WireBot, text: string) => {
-    await runControlOmb(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
-    expect(await runControlOmb(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
+    await runControlPsv(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
+    expect(await runControlPsv(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
   };
   const cards = async (bot: WireBot) =>
     (((await api("GET", "/api/bots")).body.bots as Array<WireBot & { messages: WireMessage[] }>).find((candidate) => candidate.id === bot.id)?.messages ?? []).flatMap((message) => (message.card?.skillRequest ? [message.card] : []));

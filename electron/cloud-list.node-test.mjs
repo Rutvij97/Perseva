@@ -4,14 +4,14 @@ import test from "node:test";
 import { homeLook } from "./cloud-list.mjs";
 import environments from "./environments.cjs";
 
-const HOME = "https://omb-u-1a2b3c4d5e6f.fly.dev", CLIENT_A = "https://omb-c-a.fly.dev", CLIENT_B = "https://omb-c-b.fly.dev", TEAM = "https://omb-t-acme.fly.dev";
+const HOME = "https://psv-u-1a2b3c4d5e6f.fly.dev", CLIENT_A = "https://psv-c-a.fly.dev", CLIENT_B = "https://psv-c-b.fly.dev", TEAM = "https://psv-t-acme.fly.dev";
 const cloud = (over = {}) => ({ id: "c-a", name: "Client A", color: "green", role: "owner", tier: "pro", runsOn: "cloud", status: "ready", origin: CLIENT_A,
   teamId: null, seats: null, renewsAt: null, cancelAtPeriodEnd: false, primary: false, ...over });
 
 test("each other own Cloud is one saved place, named and coloured by the Admin; one hand-saved at its address becomes it; My Cloud's and a team's never do", () => {
   const home = { id: "home", kind: "remote", name: "Studio", origin: HOME, home: true, color: "purple" };
   const team = { id: "team", kind: "remote", name: "Acme", origin: TEAM, team: { id: "team-acme", role: "member" } };
-  const typed = { id: "typed", kind: "remote", name: "omb-c-b.fly.dev", origin: CLIENT_B, microphone: true };
+  const typed = { id: "typed", kind: "remote", name: "psv-c-b.fly.dev", origin: CLIENT_B, microphone: true };
   let ids = 0;
   const state = { environments: [home, team, typed], activeId: "home" };
   const next = environments.reconcileOwnClouds(state, [
@@ -44,11 +44,11 @@ test("the switcher lists another own Cloud like a team's: no Forget, the window 
   assert.deepEqual(menu.map(item => item.id), ["workspace-home", "workspace-a"]);
   const before = environments.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {} });
   assert.equal(before.some(item => item.id === "workspace-forget"), false);
-  assert.equal(environments.workspaceWindowTitle(state, null, HOME), "Perseva — Client A");
+  assert.equal(environments.workspaceWindowTitle(state, HOME), "Perseva — Client A");
 });
 
 test("the saved place of My Cloud takes the name and colour the Admin lists it under", () => {
-  const now = "https://omb-u-new.fly.dev";
+  const now = "https://psv-u-new.fly.dev";
   const at = (clouds) => ({ status: "connected", machine: { status: "ready", origin: now }, clouds });
   assert.deepEqual(homeLook(at([cloud({ id: "c-new", name: "Anagama", color: "rose", origin: now, primary: true })])), { name: "Anagama", color: "red" });
   assert.equal(homeLook(at([cloud({ id: "c-new", name: "Anagama", origin: now, primary: true, role: "member" })])), null, "only the person's own");

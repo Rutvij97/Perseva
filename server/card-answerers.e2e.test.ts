@@ -28,12 +28,14 @@ let log = "";
 const tokens: Record<string, string> = {};
 const sessionIds: Record<string, string> = {};
 
+const RELAY = "relay_fixture_0123456789abcdef0123456789";
+/** `as`: a person's name for their session, or RELAY for the session-less local service that holds the relay's token. */
 const api = async (method: string, path: string, body?: unknown, as?: string): Promise<{ status: number; body: any }> => {
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers: {
       ...(body ? { "content-type": "application/json" } : {}),
-      ...(as ? { authorization: `Bearer ${tokens[as]}` } : {}),
+      ...(as === RELAY ? { "x-perseva-relay": RELAY } : as ? { authorization: `Bearer ${tokens[as]}` } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -46,8 +48,8 @@ async function start(env: NodeJS.ProcessEnv = {}) {
     env: {
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_PORT: String(PORT), OMB_WEBHOOK_PORT: String(PORT + 1),
-      OMB_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, ...env,
+      HOME: home, USERPROFILE: home, PSV_PORT: String(PORT), PSV_WEBHOOK_PORT: String(PORT + 1),
+      PSV_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -109,7 +111,7 @@ const refusal = /Only the person who started this conversation or sent this requ
 posixOnly("who may answer a card on a shared workspace", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "omb-card-answerers-"));
+    home = mkdtempSync(join(tmpdir(), "psv-card-answerers-"));
     const data = join(home, ".perseva");
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, "config.json"), JSON.stringify({
@@ -283,19 +285,24 @@ posixOnly("who may answer a card on a shared workspace", () => {
   it("lets a session-less local service decline but never approve under service trust", async () => {
     const bot = await makeBot("Serviced");
     await waitForExit(child, { signal: "SIGTERM" });
-    await start({ OMB_LOOPBACK_TRUST: "service" });
-    expect(log).toContain("local requests: service trust (OMB_LOOPBACK_TRUST)");
+    await start({ PSV_LOOPBACK_TRUST: "service", PSV_SERVICE_RELAY_TOKEN: RELAY });
+    expect(log).toContain("local requests: service trust (PSV_LOOPBACK_TRUST)");
     const requestId = await cardFrom(bot, bot.threadId, ADA);
 
-    const approve = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" });
+    // Without the relay's token a local caller is any bot's shell: it reaches none of the relay's routes.
+    const shell = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "deny" });
+    expect(shell.status).toBe(403);
+    expect(shell.body.error).toMatch(/may only use the service routes/);
+
+    const approve = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" }, RELAY);
     expect(approve.status).toBe(403);
     expect(approve.body.error).toMatch(/can only decline/);
-    expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId, behavior: "allow" })).status).toBe(403);
-    expect((await api("POST", `/api/bots/${bot.id}/always-allow`, { allowKey: "shell:echo" })).status).toBe(403);
-    expect((await api("POST", `/api/threads/${bot.threadId}/undo`, { requestId })).status).toBe(403);
+    expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId, behavior: "allow" }, RELAY)).status).toBe(403);
+    expect((await api("POST", `/api/bots/${bot.id}/always-allow`, { allowKey: "shell:echo" }, RELAY)).status).toBe(403);
+    expect((await api("POST", `/api/threads/${bot.threadId}/undo`, { requestId }, RELAY)).status).toBe(403);
     expect((await openCard(bot.threadId))?.card.requestId).toBe(requestId);
 
-    const decline = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "deny" });
+    const decline = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "deny" }, RELAY);
     expect(decline.status, JSON.stringify(decline.body)).toBe(200);
     expect((await decision(requestId, "user-denied"))?.actor).toEqual({ kind: "worker" });
     expect((await settledCard(bot.threadId, requestId))?.card.answeredBy).toEqual({ kind: "worker" });
@@ -303,13 +310,13 @@ posixOnly("who may answer a card on a shared workspace", () => {
     // A Slack-shaped request: the worker opens the thread and sends through
     // the guarded route, so no person can be named. Any member may approve it
     // in Perseva, as before; nothing waits on an admin.
-    const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Slack · C1 · 1.0" });
+    const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Slack · C1 · 1.0" }, RELAY);
     expect(task.status, JSON.stringify(task.body)).toBe(201);
     const threadId = task.body.task.threadId as string;
-    const page = await api("GET", `/api/threads/${threadId}/messages?limit=0`);
+    const page = await api("GET", `/api/threads/${threadId}/messages?limit=0`, undefined, RELAY);
     const guarded = await api("POST", `/api/bots/${bot.id}/messages/guarded`, {
       threadId, text: "run it", sendId: "slackjob_card_answerers_1", expectedActiveLeafId: page.body.activeLeafId ?? null,
-    });
+    }, RELAY);
     expect(guarded.status, JSON.stringify(guarded.body)).toBe(202);
     const slackCard = await openCard(threadId);
     expect(slackCard).not.toBeNull();

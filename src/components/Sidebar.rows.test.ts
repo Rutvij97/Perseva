@@ -34,7 +34,7 @@ vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => true }));
 
 const { Sidebar } = await import("./Sidebar");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
-const { setLocale, t } = await import("@/lib/i18n");
+const { t } = await import("@/lib/i18n");
 
 const HOUR = 3_600_000;
 const NOW = new Date(2026, 9, 4, 12, 0).getTime();
@@ -102,7 +102,6 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(NOW);
   vi.stubGlobal("fetch", () => new Promise(() => {}));
-  setLocale("en");
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -115,7 +114,6 @@ afterAll(() => {
   root.unmount();
   vi.unstubAllGlobals();
   vi.useRealTimers();
-  setLocale("en");
 });
 
 describe("sidebar rows", () => {
@@ -158,18 +156,5 @@ describe("sidebar rows", () => {
     expect(changed.bots).toEqual({ Atlas: 1, Scout: 1 });
     expect(document.querySelector('[data-sidebar-bot-row="scout"]')?.getAttribute("aria-current")).toBe("page");
     expect(document.querySelector('[data-sidebar-thread-row="atlas-now"]')?.getAttribute("aria-current")).toBeNull();
-  });
-
-  it("re-renders every row when the app language changes", async () => {
-    try {
-      setLocale("de");
-      const changed = await rowRendersAfter(draw);
-      expect(changed.bots).toEqual({ Atlas: 1, Scout: 1, Pepper: 1 });
-      expect(Object.keys(changed.threads)).toHaveLength(3);
-      expect(document.querySelector('[data-sidebar-thread-row="atlas-earlier"]')?.parentElement?.textContent).toContain("vor 2 Std.");
-    } finally {
-      setLocale("en");
-      await draw();
-    }
   });
 });

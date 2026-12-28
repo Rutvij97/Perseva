@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, type InstanceInfo, type useStore } from "@/state/store";
 import { EngineSetup } from "./EngineSetup";
 
@@ -19,7 +18,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  setLocale("en");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -34,8 +32,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function startSignIn(cloudHome: boolean, ogb: object): Promise<HTMLDetailsElement> {
-  vi.stubGlobal("ogb", { platform: "linux", openExternal: vi.fn(async () => {}), ...ogb });
+async function startSignIn(cloudHome: boolean, psv: object): Promise<HTMLDetailsElement> {
+  vi.stubGlobal("psv", { platform: "linux", openExternal: vi.fn(async () => {}), ...psv });
   const store = { state: { config: cloudHome ? { cloudHome: true } : {} }, dispatch: vi.fn(), refreshInstances: vi.fn(async () => {}), refreshModels: vi.fn(async () => {}) } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: antigravity }) })));
   const button = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Sign in with Google"))!;
@@ -43,10 +41,7 @@ async function startSignIn(cloudHome: boolean, ogb: object): Promise<HTMLDetails
   await vi.waitFor(() => expect(host.querySelector("details")).not.toBeNull());
   return host.querySelector("details")!;
 }
-it("opens it on a desktop paired to another computer's server", async () => {
-  expect((await startSignIn(false, { remoteClient: { active: true } })).open).toBe(true);
-});
 
 it("keeps it folded on the person's own computer, where the redirect lands by itself", async () => {
-  expect((await startSignIn(false, { remoteClient: { active: false } })).open).toBe(false);
+  expect((await startSignIn(false, {})).open).toBe(false);
 });

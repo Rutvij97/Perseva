@@ -24,7 +24,7 @@ beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   install.mockClear();
   check.mockClear();
-  (window as unknown as { ogb: unknown }).ogb = {
+  (window as unknown as { psv: unknown }).psv = {
     updater: {
       onState: (callback: (state: UpdaterState) => void) => {
         push = callback;
@@ -45,7 +45,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  delete (window as unknown as { ogb?: unknown }).ogb;
+  delete (window as unknown as { psv?: unknown }).psv;
 });
 
 describe("the update button", () => {

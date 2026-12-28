@@ -17,12 +17,12 @@ import { PASS, type RouteHandler } from "../routes/table.ts";
 /** Where this edition's reports go: the maintainer's own receiver. */
 export const ERROR_REPORT_URL: string = "https://perseva-error-reports.rutvij.workers.dev/reports";
 
-/** The receiver this server sends to, or "" for none. OMB_ERROR_REPORTS=off stops sending whatever else is set;
- *  OMB_ERROR_REPORT_URL names another receiver (or, empty, none); otherwise a built server uses this edition's and a
+/** The receiver this server sends to, or "" for none. PSV_ERROR_REPORTS=off stops sending whatever else is set;
+ *  PSV_ERROR_REPORT_URL names another receiver (or, empty, none); otherwise a built server uses this edition's and a
  *  server run from source, as in development and every test, has none. */
 export function errorReportReceiver(environment: NodeJS.ProcessEnv = process.env, built = !import.meta.url.endsWith(".ts")): string {
-  if (/^(off|0|false|no)$/i.test(environment.OMB_ERROR_REPORTS?.trim() ?? "")) return "";
-  const named = environment.OMB_ERROR_REPORT_URL;
+  if (/^(off|0|false|no)$/i.test(environment.PSV_ERROR_REPORTS?.trim() ?? "")) return "";
+  const named = environment.PSV_ERROR_REPORT_URL;
   return named !== undefined ? named.trim() : built ? ERROR_REPORT_URL : "";
 }
 export const ERROR_REPORTS_KEPT = 100;
@@ -49,7 +49,8 @@ export interface ErrorReport {
 }
 
 /** `send` is the owner's own choice once `chose` is set; until then it is on. */
-interface Kept { send: boolean; chose?: true; reports: ErrorReport[]; sentOn?: { day: number; count: number } }
+/** `since`: when this install could first have sent, kept until the owner chooses. */
+interface Kept { send: boolean; chose?: true; since?: number; reports: ErrorReport[]; sentOn?: { day: number; count: number } }
 
 export interface ErrorReportsOptions {
   file: string;
@@ -97,6 +98,15 @@ export function errorShape(message: string): string {
     .replace(/\s+/g, " ").trim().slice(0, SHAPE_CHARS);
 }
 
+const NODE_CODE = /\bE(?:ACCES|NOENT|EXIST|PERM|BUSY|PIPE|INVAL|ISDIR|NOTDIR|NOTEMPTY|MFILE|NOSPC|TIMEDOUT|ABORTED|ADDRINUSE|AI_AGAIN|NOTFOUND|CONN[A-Z]{3,10}|HOSTUNREACH|NETUNREACH)\b/;
+const HTTP_STATUS = /\b(?:HTTP|status(?: code)?)[ :]{1,2}([1-5]\d\d)\b/i;
+
+/** The system error code or HTTP status in a message, and nothing else of it. */
+export function failureCode(message: string): string {
+  const status = HTTP_STATUS.exec(message)?.[1];
+  return NODE_CODE.exec(message)?.[0] ?? (status ? `HTTP ${status}` : "no code");
+}
+
 /** A stack line as it is sent: where in this app's own code, or that it was outside it; never a folder of the person's. */
 export function sentFrame(line: string): string {
   const inApp = frameKey(line);
@@ -132,7 +142,7 @@ const OWN_TOOL = /^(?:mcp__agents__|agents__|agents_)([a-z0-9_]{1,60})$/;
 /** A call to one of the app's own tools that was refused or failed, as the conversation records it; null for any other
  * line. A bot's own command that exits non-zero (in its shell, or on its desktop through vm_exec), a page that will not
  * load and a tool of a server the person added are the bot's work going wrong, not the app's. The tool's name tells the
- * failures apart; what it answered goes out only as its shape, like every report. */
+ * failures apart; of what it answered only an error code goes out. */
 export function ownToolFailure(line: { kind?: string; tool?: { name?: unknown; ok?: unknown; output?: unknown } }): { name: string; message: string } | null {
   const tool = line.kind === "activity" ? line.tool : undefined;
   const own = tool && tool.ok === false && typeof tool.name === "string" ? OWN_TOOL.exec(tool.name) : null;
@@ -176,7 +186,8 @@ export function createErrorReports(options: ErrorReportsOptions): ErrorReports {
       // The file is the person's own and may have been edited: a report that is not one is dropped, not trusted.
       const reports = Array.isArray(raw.reports) ? raw.reports.filter((one) => one && typeof one.id === "string" && typeof one.name === "string" && typeof one.message === "string"
         && Array.isArray(one.stack) && one.stack.every((line) => typeof line === "string") && whole(one.count) && whole(one.sent) && whole(one.firstAt) && whole(one.lastAt)) : [];
-      return { ...(raw.chose === true ? { send: raw.send === true, chose: true as const } : { send: true }), reports, ...(raw.sentOn && whole(raw.sentOn.day) && whole(raw.sentOn.count) ? { sentOn: { day: raw.sentOn.day, count: raw.sentOn.count } } : {}) };
+      return { ...(raw.chose === true ? { send: raw.send === true, chose: true as const } : { send: true }), reports, ...(raw.sentOn && whole(raw.sentOn.day) && whole(raw.sentOn.count) ? { sentOn: { day: raw.sentOn.day, count: raw.sentOn.count } } : {}),
+        ...(raw.chose !== true && whole(raw.since) ? { since: raw.since } : {}) };
     } catch {
       // A list that cannot be read cannot say what the owner chose: nothing is sent until they choose again.
       return { send: false, chose: true, reports: [] };
@@ -188,6 +199,9 @@ export function createErrorReports(options: ErrorReportsOptions): ErrorReports {
     try { mkdirSync(dirname(options.file), { recursive: true, mode: 0o700 }); writeFileAtomic(options.file, JSON.stringify(kept), { mode: 0o600 }); }
     catch (error) { options.log?.(`[error-reports] could not save: ${error instanceof Error ? error.message : String(error)}`); }
   };
+  // Nothing leaves before the owner has read the notice and chosen, or a day has passed with nobody there to read it.
+  if (!kept.chose && kept.since === undefined) { kept.since = now(); save(); }
+  const unread = () => !kept.chose && now() - (kept.since ?? now()) < DAY_MS;
 
   return {
     note(error, place) {
@@ -214,12 +228,12 @@ export function createErrorReports(options: ErrorReportsOptions): ErrorReports {
     recent: () => kept.reports.map((one) => ({ ...one, stack: [...one.stack] })),
     sending: () => kept.send,
     chose: () => kept.chose === true,
-    setSending(on) { kept.send = on; kept.chose = true; save(); },
+    setSending(on) { kept.send = on; kept.chose = true; delete kept.since; save(); },
     hasReceiver: () => usable(receiver()),
     async flush() {
       const url = receiver();
       // One send at a time: the timer and a fresh failure both call this, and two at once would send a failure twice.
-      if (!kept.send || !usable(url) || flushing) return 0;
+      if (!kept.send || !usable(url) || flushing || unread()) return 0;
       flushing = true;
       try {
       const day = Math.floor(now() / DAY_MS);
@@ -232,7 +246,10 @@ export function createErrorReports(options: ErrorReportsOptions): ErrorReports {
           // The list on the person's disk keeps the message for them to read; what is sent is its shape and where in the app.
           const { sent: _sent, ...rest } = report;
           const counted = report.count; // a failure that happens again while this is being sent is told next time
-          const body = { ...rest, message: errorShape(report.message) || report.name, stack: report.stack.map(sentFrame) };
+          // What one of the app's own tools answered a bot is in the app's words about the person's work ("No bot named …"),
+          // and taking out patterns leaves plain names in: only its code goes, and the tool's name is already the report's.
+          const code = report.place === "bot" ? failureCode(report.message) : null;
+          const body = { ...rest, ...(code === null ? {} : { id: errorId("bot", report.name, code, []) }), message: code ?? (errorShape(report.message) || report.name), stack: report.stack.map(sentFrame) };
           const response = await (options.fetch ?? fetch)(url, {
             method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000),
             headers: { "content-type": "application/json", accept: "application/json" },
@@ -257,9 +274,10 @@ export function createErrorReports(options: ErrorReportsOptions): ErrorReports {
 
 export const errorReportsFile = (dataDir: string): string => join(dataDir, "core", "error-reports.json");
 
-/** A name for this install that says nothing about it: the receiver can count installs, not find one. */
-export function installIdOf(dataDir: string): string {
-  try { return createHash("sha256").update(`perseva-errors\n${readFileSync(join(dataDir, "environment-id"), "utf8").trim()}`).digest("hex").slice(0, 16); }
+/** A name for this install that says nothing about it: the receiver can count installs, not find one. A bug report can
+ * carry its writer's email address, so it has a name of its own (`purpose`) that cannot be matched to the error reports'. */
+export function installIdOf(dataDir: string, purpose: "perseva-errors" | "perseva-bug-reports" = "perseva-errors"): string {
+  try { return createHash("sha256").update(`${purpose}\n${readFileSync(join(dataDir, "environment-id"), "utf8").trim()}`).digest("hex").slice(0, 16); }
   catch { return "unknown"; }
 }
 

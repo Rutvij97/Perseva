@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
@@ -20,7 +20,7 @@ async function world(teammateSays: unknown[]) {
     const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json() as any };
   };
-  const newBot = async (name: string) => ((await runControlOmb(["new-bot", "--name", name, "--url", url])) as { bot: { id: string; activeTaskId: string } }).bot;
+  const newBot = async (name: string) => ((await runControlPsv(["new-bot", "--name", name, "--url", url])) as { bot: { id: string; activeTaskId: string } }).bot;
   const lead = await newBot("Lead");
   const checker = await newBot("Checker");
   writeFileSync(join(dir, "1.json"), JSON.stringify([agents("coordinate_bots", { bot_ids: [checker.id], message: "Check the March figures against the ledger." })]));
@@ -75,11 +75,11 @@ it("the two tools are refused in a turn nobody handed over", async () => {
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TOOL_CALLS_DIR: dir });
   try {
     const { url } = fixture.info;
-    const bot = ((await runControlOmb(["new-bot", "--name", "Solo", "--url", url])) as { bot: { id: string; activeTaskId: string } }).bot;
+    const bot = ((await runControlPsv(["new-bot", "--name", "Solo", "--url", url])) as { bot: { id: string; activeTaskId: string } }).bot;
     const api = async (method: string, path: string, body?: unknown) => (await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })).json() as Promise<any>;
     writeFileSync(join(dir, "1.json"), JSON.stringify([agents("report_result", { status: "done", summary: "x" })]));
-    await runControlOmb(["send", "--bot", bot.id, "--text", "Hello", "--url", url]);
-    expect(await runControlOmb(["wait", "--bot", bot.id, "--timeout", "60", "--url", url])).toMatchObject({ status: "settled" });
+    await runControlPsv(["send", "--bot", bot.id, "--text", "Hello", "--url", url]);
+    expect(await runControlPsv(["wait", "--bot", bot.id, "--timeout", "60", "--url", url])).toMatchObject({ status: "settled" });
     const rows = (await api("GET", `/api/threads/${bot.activeTaskId}/messages?limit=100`)).messages as any[];
     const call = rows.find((row) => row.kind === "activity" && JSON.stringify(row.tool ?? {}).includes("report_result"));
     expect(call?.tool?.ok, "the call is refused").toBe(false);
@@ -87,3 +87,71 @@ it("the two tools are refused in a turn nobody handed over", async () => {
     await fixture.close();
   }
 }, hostTimeout(180_000));
+
+it("a goal hands work to a teammate from its second step too, waits for the report, and then goes on to the end", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "perseva-core-delegation-goal-"));
+  const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TOOL_CALLS_DIR: dir });
+  try {
+    const { url, dataDir } = fixture.info;
+    const newBot = async (name: string) => ((await runControlPsv(["new-bot", "--name", name, "--url", url])) as { bot: { id: string; activeTaskId: string } }).bot;
+    const lead = await newBot("Lead"), checker = await newBot("Checker");
+    const turns = [
+      [agents("goal_open", { objective: "Close the March books", done_when: "figures checked and summary written", items: ["have the figures checked", "write the summary"] })],
+      // The step the host starts by itself: before, it had no record to hand work on from and the call was refused.
+      [agents("coordinate_bots", { bot_ids: [checker.id], message: "Check the March figures against the ledger." })],
+      [agents("report_result", { status: "done", summary: "The March figures match the ledger. MARK-4402" })],
+      [agents("goal_items", { update: [{ id: "1", status: "done", note: "MARK-4402" }] })],
+      [agents("goal_items", { update: [{ id: "2", status: "done" }] })],
+      [agents("goal_finish", { outcome: "completed", delivered: true, checked: "whole", evidence: "Checker's report MARK-4402 and the summary" })],
+    ];
+    turns.forEach((calls, index) => writeFileSync(join(dir, `${index + 1}.json`), JSON.stringify(calls)));
+    const goals = (): any[] => { try { return JSON.parse(readFileSync(join(dataDir, "core", "goals.json"), "utf8")).goals; } catch { return []; } };
+    await runControlPsv(["send", "--bot", lead.id, "--text", "Close the March books.", "--url", url]);
+    await expect.poll(() => readHandoffs(dataDir).filter((node) => node.botId === checker.id).map((node) => node.status), { timeout: hostTimeout(90_000), interval: 250 }).toEqual(["completed"]);
+    await expect.poll(() => goals()[0]?.status, { timeout: hostTimeout(90_000), interval: 250 }).toBe("completed");
+    // One turn each: no step ran twice, and none was started beside the teammate's work.
+    expect(Number(readFileSync(join(dir, "turn"), "utf8"))).toBe(turns.length);
+  } finally {
+    await fixture.close();
+  }
+}, hostTimeout(240_000));
+
+it("a card a goal's second step raises holds that step and the goal, and answering it carries the goal on to the end", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "perseva-core-delegation-card-"));
+  const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TOOL_CALLS_DIR: dir });
+  try {
+    const { url, dataDir } = fixture.info;
+    const api = async (method: string, path: string, body?: unknown) => {
+      const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      return { status: response.status, body: await response.json() as any };
+    };
+    const goals = (): any[] => { try { return JSON.parse(readFileSync(join(dataDir, "core", "goals.json"), "utf8")).goals; } catch { return []; } };
+    const bot = ((await runControlPsv(["new-bot", "--name", "Postie", "--url", url])) as { bot: { id: string; activeTaskId: string } }).bot;
+    const turns = [
+      [agents("goal_open", { objective: "Read today's mail", done_when: "mail read", items: ["get the password", "read the mail"] })],
+      [agents("request_credential", { label: "Mailbox password", reason: "To read the mail.", delivery: "ref" })],
+      [agents("goal_items", { update: [{ id: "1", status: "done" }] })],
+      [agents("goal_items", { update: [{ id: "2", status: "done" }] })],
+      [agents("goal_finish", { outcome: "completed", delivered: true, checked: "whole", evidence: "The mailbox opened and today's mail was read" })],
+    ];
+    turns.forEach((calls, index) => writeFileSync(join(dir, `${index + 1}.json`), JSON.stringify(calls)));
+    await runControlPsv(["send", "--bot", bot.id, "--text", "Read today's mail.", "--url", url]);
+    // The step the host started has a record of its own, that record is held on the card, and the goal waits with it.
+    const held = () => readHandoffs(dataDir).find((node) => node.threadId === bot.activeTaskId && node.hostStep && node.status === "waiting" && node.cards?.length === 1);
+    await expect.poll(() => Boolean(held()), { timeout: hostTimeout(90_000), interval: 250 }).toBe(true);
+    const parked = held()!;
+    await expect.poll(() => goals()[0]?.waitingOn?.kind, { timeout: hostTimeout(20_000), interval: 250 }).toBe("sign-in");
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    expect(Number(readFileSync(join(dir, "turn"), "utf8")), "no step is started beside the open card").toBe(2);
+    const card = ((await api("GET", `/api/threads/${bot.activeTaskId}/messages?limit=200`)).body.messages as any[]).find((message) => message.id === parked.cards![0]);
+    expect(card).toMatchObject({ kind: "secret" });
+    expect((await api("POST", `/api/bots/${bot.id}/secret-cards/${card.id}/save`, { threadId: bot.activeTaskId, value: "not-a-real-password" })).status).toBeLessThan(300);
+    // Answered, the same record runs the bot again with the answer, and the goal goes on from there.
+    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === parked.id)?.status, { timeout: hostTimeout(90_000), interval: 250 }).toBe("completed");
+    expect(readHandoffs(dataDir).find((node) => node.id === parked.id)!.executions).toBe(2);
+    await expect.poll(() => goals()[0]?.status, { timeout: hostTimeout(90_000), interval: 250 }).toBe("completed");
+    expect(Number(readFileSync(join(dir, "turn"), "utf8"))).toBe(turns.length);
+  } finally {
+    await fixture.close();
+  }
+}, hostTimeout(300_000));

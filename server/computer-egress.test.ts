@@ -27,11 +27,11 @@ function runtime(responses: Record<string, string | Error>, onBuild?: (context: 
 describe("keeping a bot's desktop off private addresses", () => {
   it("is on for a Linux server, off in the desktop app and off Linux, and can be forced either way", () => {
     expect(guardsPrivateNetwork({}, "linux")).toBe(true);
-    expect(guardsPrivateNetwork({ OMB_DESKTOP_PARENT: "1" }, "linux")).toBe(false);
+    expect(guardsPrivateNetwork({ PSV_DESKTOP_PARENT: "1" }, "linux")).toBe(false);
     expect(guardsPrivateNetwork({}, "darwin")).toBe(false);
     expect(guardsPrivateNetwork({}, "win32")).toBe(false);
-    expect(guardsPrivateNetwork({ OMB_LOCAL_VM_PRIVATE_NETWORK: "block" }, "darwin")).toBe(true);
-    expect(guardsPrivateNetwork({ OMB_LOCAL_VM_PRIVATE_NETWORK: "allow" }, "linux")).toBe(false);
+    expect(guardsPrivateNetwork({ PSV_LOCAL_VM_PRIVATE_NETWORK: "block" }, "darwin")).toBe(true);
+    expect(guardsPrivateNetwork({ PSV_LOCAL_VM_PRIVATE_NETWORK: "allow" }, "linux")).toBe(false);
   });
 
   it("refuses every private range and the metadata range, and leaves loopback, replies and name lookups open", () => {

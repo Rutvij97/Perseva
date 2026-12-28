@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/app-links", async (original) => ({ ...await original<typeof import("@/lib/app-links")>(), IOS_APP_STORE_URL: "https://apps.example.test/ios", ANDROID_APK_URL: "https://apps.example.test/perseva.apk" }));
-import { setLocale } from "@/lib/i18n";
 import { GlassBar } from "./GlassScrollFrame";
 import { PhoneAppDialog, type PhoneAppConnect } from "./PhoneAppDialog";
 
@@ -13,7 +12,6 @@ let root: Root;
 const close = vi.fn();
 
 beforeEach(() => {
-  setLocale("en");
   close.mockReset();
   host = document.createElement("div");
   document.body.append(host);

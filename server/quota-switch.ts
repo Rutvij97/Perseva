@@ -52,6 +52,9 @@ export interface QuotaSwitchDeps {
   request: (threadId: string) => QuotaRequest | undefined;
   /** A line spoken on a Live call is resent as spoken, so its words stay out of the log. */
   resend: (botId: string, threadId: string, message: Message, replyTo: Message | undefined, spoken: { via?: "call"; callId?: string }) => Promise<unknown>;
+  /** Goes on with the conversation's goal when the turn that failed paused it, and says whether it did: its next step
+   * then runs on the AI just chosen, and the message that began it is not sent again to be started over. */
+  resumeGoal?: (threadId: string, turnId: string) => boolean;
   enabled?: () => boolean;
   after?: (ms: number, run: () => void) => { cancel(): void };
 }
@@ -71,10 +74,10 @@ export const NOT_NOW = "Not now";
 
 const ENDED: ReadonlySet<string> = new Set(["completed", "failed", "cancelled"]);
 
-/** On unless OMB_QUOTA_SWITCH=0: a limited AI's work carries on with another AI by itself. Off, only the backups
+/** On unless PSV_QUOTA_SWITCH=0: a limited AI's work carries on with another AI by itself. Off, only the backups
  * Automatic recovery names take over, as before. */
 export function quotaSwitchEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.OMB_QUOTA_SWITCH?.trim() !== "0";
+  return env.PSV_QUOTA_SWITCH?.trim() !== "0";
 }
 
 const nameOf = (engine: QuotaSwitchEngine): string => engine.displayName || engine.driverKind;
@@ -152,7 +155,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
    * there; false when that AI cannot take it now. No await from the readiness check to the resend: the gate, the switch
    * and the resend see one state. */
   const continueOn = async (botId: string, threadId: string, selection: ModelSelection, request: QuotaRequest, build: { stale: boolean }, resetsAt?: number,
-    scope: TakeoverScope = "engine"): Promise<boolean> => {
+    scope: TakeoverScope = "engine", failedTurnId?: string | null): Promise<boolean> => {
     const engines = deps.registry.instances();
     const engine = engines.find((candidate) => candidate.instanceId === selection.instanceId);
     const before = store.projectBotForTask(botId, threadId);
@@ -172,12 +175,15 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const name = engine.instanceId === current.instanceId ? `${nameOf(engine)} ${checked.selection.model}` : nameOf(engine);
     const why = scope === "signed-out" ? `while ${nameOf(current)} is signed out` : "after hitting the usage limit";
     const held = heldBy(botId, threadId, rootOf(threadId, request));
-    const original = held ? undefined : resendable(store, threadId, request.messageId);
+    const goalOn = !held && Boolean(failedTurnId) && deps.resumeGoal?.(threadId, failedTurnId!) === true;
+    const original = held || goalOn ? undefined : resendable(store, threadId, request.messageId);
     if (held === "card") notice(threadId, `switched to ${name}. Your request waits on a card above and continues on ${name} once you act on it.`, true, false, { key: "chat.notice.backupCardWaiting", params: { name } });
     else if (held === "runtime") notice(threadId, `switched to ${name}. Your request is still under way here and continues on ${name}.`, true, false, { key: "chat.notice.backupRequestUnderWay", params: { name } });
     else if (held === "busy") notice(threadId, `switched to ${name}. This conversation is working, so your message was not sent again.`, true, false, { key: "chat.notice.backupConversationBusy", params: { name } });
     else if (held === "question") {
       notice(threadId, `switched to ${name}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again. Answer it, then send your message again.`, false, false, { key: "chat.notice.backupQuestionWaiting", params: { name } });
+    } else if (goalOn) {
+      notice(threadId, `continuing on ${name} ${why}`, true, false, { key: scope === "signed-out" ? "chat.notice.backupContinuingSignedOut" : "chat.notice.backupContinuingLimit", params: { name, engine: nameOf(current) } });
     } else if (!original) {
       notice(threadId, `switched to ${name}, but your message could not be found to send again. Send it again.`, false, false, { key: "chat.notice.backupMessageMissing", params: { name } });
     } else {
@@ -209,7 +215,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       const thread = store.projectBotForTask(bot.id, threadId) ?? bot;
       const from = thread.modelSelection;
       if (scope === "engine") limited.add(from.instanceId);
-      // OMB_QUOTA_SWITCH=0: nothing carries on by itself; the person still hears once that the bot waits.
+      // PSV_QUOTA_SWITCH=0: nothing carries on by itself; the person still hears once that the bot waits.
       const backups = enabled() ? deps.takeover?.backups(bot.id, from, scope, approvalModeFor(thread)) ?? [] : [];
       const resetsAt = scope === "signed-out" ? undefined : flags?.limitResetsAt;
       // A sign-out is told once, first and without a backup's name: what the person must do is sign in again.
@@ -230,7 +236,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       building.add(build);
       try {
         for (const selection of backups) {
-          if (await continueOn(bot.id, threadId, selection, request, build, resetsAt, scope)) {
+          if (await continueOn(bot.id, threadId, selection, request, build, resetsAt, scope, event.turnId)) {
             tell(selection);
             return null;
           }

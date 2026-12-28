@@ -270,6 +270,8 @@ export interface CaptureBatch {
   botId: string;
   threadId: string;
   turns: CaptureTurn[];
+  /** How many capture calls for these turns ran out of time. */
+  lateCalls?: number;
 }
 
 interface BufferOptions {
@@ -279,6 +281,9 @@ interface BufferOptions {
   gatherMs?: number;
   onFlush: (batch: CaptureBatch) => void;
 }
+
+/** The longest a running turn keeps earlier turns of its chat from being read. */
+export const CAPTURE_HOLD_MAX_MS = 30 * 60_000;
 
 export class CaptureBuffer {
   private readonly pending = new Map<string, { botId: string; threadId: string; turns: CaptureTurn[]; timer: ReturnType<typeof setTimeout> | null; due: number }>();
@@ -298,10 +303,20 @@ export class CaptureBuffer {
       this.flushKey(key);
       return;
     }
-    const quiet = this.opts.quietMs();
-    entry.due = Date.now() + quiet;
-    entry.timer = setTimeout(() => this.flushKey(key), quiet);
+    this.arm(key, entry, this.opts.quietMs());
+  }
+
+  private arm(key: string, entry: { timer: ReturnType<typeof setTimeout> | null; due: number }, ms: number): void {
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.due = Date.now() + ms;
+    entry.timer = setTimeout(() => this.flushKey(key), ms);
     entry.timer.unref?.();
+  }
+
+  /** A turn is running in the chat, or has just ended: while the bot works the chat is not quiet, so what waits there
+   * waits on (for half an hour at most), and the quiet time starts again when the turn ends, however it ended. */
+  working(threadId: string, running: boolean): void {
+    for (const [key, entry] of this.pending) if (entry.threadId === threadId) this.arm(key, entry, running ? CAPTURE_HOLD_MAX_MS : this.opts.quietMs());
   }
 
   private flushKey(key: string): void {

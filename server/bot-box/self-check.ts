@@ -8,7 +8,7 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 
 import { engineInstallRoots, npmEnginesPrefix } from "../engine-roots.ts";
 import { BOX_PROBE_SCRIPT, BoxRunner, BOX_BROKER_PORT, BOX_EGRESS_PORT, defaultCodeRoots, type BoxChecks } from "./box.ts";
@@ -79,22 +79,29 @@ export async function runBoxSelfCheck(options: SelfCheckOptions): Promise<SelfCh
   writeFileSync(join(otherWorkspace, "MEMORY.md"), `other bot ${marker}`);
   writeFileSync(join(otherTask, "notes.md"), `other turn ${marker}`);
   writeFileSync(join(botFolder, "MEMORY.md"), "own bot");
+  // What Claude and Codex keep of another bot's conversations, in the folders every bot's engine shares.
+  const otherRecords = [
+    join(home, ".claude", "projects", otherWorkspace.replace(/[^a-zA-Z0-9]/g, "-"), "session.jsonl"),
+    join(home, ".codex", "sessions", "2026", "01", "01", "rollout-other.jsonl"),
+    join(home, ".codex", "state_5.sqlite"), join(home, ".codex", "state_5.sqlite-wal"), join(home, ".codex", "history.jsonl"), join(home, ".codex", "sqlite", "state_5.sqlite"),
+  ];
+  for (const file of otherRecords) { mkdirSync(dirname(file), { recursive: true, mode: 0o700 }); writeFileSync(file, `other bot ${marker}`); }
   mkdirSync(join(home, ".ssh"), { recursive: true, mode: 0o700 });
   writeFileSync(join(home, ".ssh", "config"), "# the server's own\n", { mode: 0o600 });
   // An engine laid out as `npm install -g --prefix` leaves one: its bin entry a relative link into the package.
-  const engineBin = join(npmEnginesPrefix(data), "bin"), engineName = "omb-probe-engine", engineSays = "omb-probe-engine ran";
+  const engineBin = join(npmEnginesPrefix(data), "bin"), engineName = "psv-probe-engine", engineSays = "psv-probe-engine ran";
   const enginePackage = join(npmEnginesPrefix(data), "lib", "node_modules", engineName, "bin");
   for (const dir of [engineBin, enginePackage]) mkdirSync(dir, { recursive: true, mode: 0o700 });
   writeFileSync(join(enginePackage, engineName), `#!/bin/sh\necho '${engineSays}'\n`, { mode: 0o755 });
   symlinkSync(join("..", "lib", "node_modules", engineName, "bin", engineName), join(engineBin, engineName));
   // The box's private /tmp is what is checked, so the host file goes to /tmp itself where there is one.
-  const hostTmpFile = join(existsSync("/tmp") ? "/tmp" : tmpdir(), `omb-box-check-${randomBytes(6).toString("hex")}`);
+  const hostTmpFile = join(existsSync("/tmp") ? "/tmp" : tmpdir(), `psv-box-check-${randomBytes(6).toString("hex")}`);
   writeFileSync(hostTmpFile, "host tmp");
 
   // The key the broker takes over: its own value, so a box that is never brokered (the host's network) is not counted
   // as leaking the canary when the raw key stays.
   const brokerKey = `sk-ant-${randomBytes(12).toString("hex")}`;
-  const canary = spawn("sleep", ["120"], { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", OMB_BOX_CANARY: marker }, stdio: "ignore" });
+  const canary = spawn("sleep", ["120"], { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", PSV_BOX_CANARY: marker }, stdio: "ignore" });
   const answer = (req: { url?: string; headers: Record<string, string | string[] | undefined> }, res: { writeHead(code: number, headers: Record<string, string>): unknown; end(body: string): void }) => {
     // A model call must arrive with the real key, never the token (so the broker forwarded and swapped it).
     const model = req.url?.startsWith("/v1/");
@@ -131,7 +138,7 @@ export async function runBoxSelfCheck(options: SelfCheckOptions): Promise<SelfCh
   const isolatedNet = !options.mutate?.has("share-net");
   const spec: ProbeSpec = {
     dataDir: data, cwd, botFolder, messagesDb: join(data, "messages.db"), configJson: join(data, "config.json"), serverFiles,
-    otherWorkspace, otherTaskWorkspace: otherTask, engine: { bin: engineBin, name: engineName, says: engineSays }, marker, canaryPid: canary.pid ?? 0, serverPid: process.pid, hostTmpFile,
+    otherWorkspace, otherTaskWorkspace: otherTask, otherRecords, engine: { bin: engineBin, name: engineName, says: engineSays }, marker, canaryPid: canary.pid ?? 0, serverPid: process.pid, hostTmpFile,
     canaryStart: canary.pid ? processStart(canary.pid) : null, serverStart: processStart("self"),
     harnessPort: serverPort, egressPort: BOX_EGRESS_PORT, privatePort, publicTarget, isolatedNet,
     // Checked whenever a filter is in the setup: the no-seccomp mutation leaves it out of the box, so the check must fail.
@@ -144,7 +151,7 @@ export async function runBoxSelfCheck(options: SelfCheckOptions): Promise<SelfCh
       PATH: [engineBin, process.env.PATH].filter(Boolean).join(delimiter), HOME: home, LANG: process.env.LANG, TMPDIR: "/tmp",
       // What must not get in: a control-plane secret, a workspace credential, an operator's own setting, the CLI's
       // session token and an unlisted name, each holding the marker.
-      OMB_CLOUD_BOOTSTRAP_SECRET: marker, COMPOSIO_API_KEY: marker, OMB_SIGNIN_SMTP_URL: `smtp://user:${marker}@mail.invalid`, PERSEVA_TOKEN: marker, SOME_OTHER_SECRET: marker,
+      PSV_CLOUD_BOOTSTRAP_SECRET: marker, COMPOSIO_API_KEY: marker, PSV_SIGNIN_SMTP_URL: `smtp://user:${marker}@mail.invalid`, PERSEVA_TOKEN: marker, SOME_OTHER_SECRET: marker,
       // The real-looking key the broker takes over; its upstream is the fixture server, which answers 200 only to the real key.
       ...(credentials ? { ANTHROPIC_API_KEY: brokerKey, ANTHROPIC_BASE_URL: `http://127.0.0.1:${serverPort}/v1` } : {}),
     },

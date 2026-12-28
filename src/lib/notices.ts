@@ -6,14 +6,11 @@ export const SIMPLE_MODE_NOTICE = "simple-mode-prompt";
 export const TWO_PLACES_NOTICE = "two-places";
 /** The Move from Grok Bot popup: each person sees it once, first of all, after their welcome. */
 export const GROK_MOVE_NOTICE = "grok-move-2026-11";
-/** Update Perseva on your phone: once per phone with an older app after this computer's secure link ended. */
-export const PHONE_UPDATE_NOTICE = "phone-app-update";
 
 /** Every notice, in the order a launch asks them: one launch shows one notice, the first one due. The rest wait for later
  * launches, in this order. */
 export const NOTICES = [
   GROK_MOVE_NOTICE,
-  PHONE_UPDATE_NOTICE,
   SIMPLE_MODE_NOTICE,
   TWO_PLACES_NOTICE,
 ] as const;
@@ -34,7 +31,7 @@ export function nextNotice(facts: NoticeFacts, seen: (id: NoticeId) => boolean, 
   return null;
 }
 
-const LAUNCH_KEY = "omb.launch.notice";
+const LAUNCH_KEY = "psv.launch.notice";
 // Where browser storage is blocked, this page's memory stands in for it, so a claim still holds for the page.
 let launchMemory: NoticeId | null = null;
 const isNotice = (id: unknown): id is NoticeId => (NOTICES as readonly unknown[]).includes(id);
@@ -68,16 +65,6 @@ export function noticeSeen(record: OnboardingStatus | undefined, id: string): bo
 export function dismissNotice(record: OnboardingStatus | undefined, id: string): { onboarding: { hintsSeen: string[] } } | null {
   store(id, "1");
   return hintSeenPatch(record, id);
-}
-
-/** Per phone, so one paired later with an older app brings the card back once; config keeps hints of at most 60 characters. */
-export const phoneUpdateHint = (deviceId: string) => `${PHONE_UPDATE_NOTICE}:${deviceId.slice(0, 8)}`;
-
-export function dismissNotices(record: OnboardingStatus | undefined, ids: readonly string[]): { onboarding: { hintsSeen: string[] } } | null {
-  const before = record?.hintsSeen ?? [];
-  for (const id of ids) store(id, "1");
-  const added = [...new Set(ids)].filter(id => !before.includes(id));
-  return added.length ? { onboarding: { hintsSeen: [...before, ...added] } } : null;
 }
 
 export function localDay(now: number): string {

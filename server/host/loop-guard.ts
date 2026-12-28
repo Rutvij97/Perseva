@@ -19,13 +19,13 @@ const MAX_CORRECTIVE_ROUNDS = 5;
 
 /** The `loopGuard` section of config.json. */
 export const loopGuardConfigSchema = z.object({
-  /** On unless false. OMB_LOOP_GUARD=0 switches it off and =1 on, whatever this says. */
+  /** On unless false. PSV_LOOP_GUARD=0 switches it off and =1 on, whatever this says. */
   enabled: z.boolean().optional(),
   /** Identical failures of one shell command in a row before the note; 5 when unset. */
   steerAt: count.optional(),
   /** Identical failures of one tool before the note; 3 when unset. */
   toolSteerAt: count.optional(),
-  /** Identical failures in a row before the turn is stopped; unset never stops. OMB_LOOP_GUARD_STOP_AT wins; null clears. */
+  /** Identical failures in a row before the turn is stopped; unset never stops. PSV_LOOP_GUARD_STOP_AT wins; null clears. */
   stopAt: count.nullable().optional(),
   /** For bots on API models: times a turn that answers after a failed tool call is sent back to re-run it; 0 when unset. */
   correctiveRounds: z.number().int().min(0).max(MAX_CORRECTIVE_ROUNDS).optional(),
@@ -46,11 +46,11 @@ export const DEFAULT_TOOL_STEER_AT = 3;
 
 /** The note is on by default; the stop never is. */
 export function loopGuardSettings(cfg: { loopGuard?: LoopGuardConfig }, env: NodeJS.ProcessEnv = process.env): LoopGuardSettings {
-  const fromEnv = env.OMB_LOOP_GUARD_STOP_AT?.trim();
+  const fromEnv = env.PSV_LOOP_GUARD_STOP_AT?.trim();
   const parsed = fromEnv ? Number(fromEnv) : NaN;
   const stopAt = Number.isInteger(parsed) && parsed >= COUNT_MIN && parsed <= COUNT_MAX ? parsed : cfg.loopGuard?.stopAt ?? undefined;
   return {
-    enabled: env.OMB_LOOP_GUARD === "1" || (env.OMB_LOOP_GUARD !== "0" && cfg.loopGuard?.enabled !== false),
+    enabled: env.PSV_LOOP_GUARD === "1" || (env.PSV_LOOP_GUARD !== "0" && cfg.loopGuard?.enabled !== false),
     steerAt: cfg.loopGuard?.steerAt ?? DEFAULT_STEER_AT,
     toolSteerAt: cfg.loopGuard?.toolSteerAt ?? DEFAULT_TOOL_STEER_AT,
     ...(stopAt === undefined ? {} : { stopAt }),

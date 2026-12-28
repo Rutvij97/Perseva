@@ -2,10 +2,9 @@
 // from a plain helper.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { setLocale, t } from "@/lib/i18n";
-import { locales } from "@/locales";
+import { t } from "@/lib/i18n";
 import { screenPreviewFailure } from "@/lib/screen-preview";
 
 const capabilities: DesktopCapabilities = {
@@ -21,51 +20,18 @@ vi.mock("./DesktopCapabilities", () => ({
 }));
 
 const { LocalScreenPreview } = await import("./LocalScreenPreview");
-const { CloudScreenPreview } = await import("./CloudScreenPreview");
-
-afterEach(() => {
-  setLocale("en");
-});
+await import("./CloudScreenPreview");
 
 describe("computer panel translation", () => {
   it("resolves the local preview's phase copy at render, not at import", () => {
     expect(renderToStaticMarkup(createElement(LocalScreenPreview))).toContain(
       t("computer.screen.idle"),
     );
-
-    setLocale("pt-br");
-    const html = renderToStaticMarkup(createElement(LocalScreenPreview));
-    expect(html).toContain(locales["pt-br"]!["computer.screen.idle"]);
-    expect(html).toContain(locales["pt-br"]!["computer.screen.title"]);
-    expect(html).not.toContain(locales.en["computer.screen.idle"]);
   });
 
   it("hands the caller a key for a failed screen request, not a sentence", () => {
     const failure = screenPreviewFailure(new DOMException("cancelled", "AbortError"));
     expect(failure).toMatchObject({ ok: false, phase: "cancelled" });
-
-    setLocale("ja");
-    expect(t(failure.messageKey)).toBe(locales.ja!["computer.screen.cancelled"]);
-  });
-
-  it("translates the cloud preview in every pack", () => {
-    for (const [code, pack] of Object.entries(locales)) {
-      setLocale(code);
-      const html = renderToStaticMarkup(createElement(CloudScreenPreview, {
-        src: null,
-        name: "Atlas",
-        error: null,
-        starting: true,
-        opening: false,
-        disabled: false,
-        onOpen: () => {},
-        onRetry: () => {},
-      }));
-      expect(html, code).toContain(escapeHtml(pack["computer.phase.starting"]!));
-    }
   });
 });
 
-function escapeHtml(value: string): string {
-  return value.replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
-}

@@ -21,6 +21,8 @@ export function memoryFs(): MemoryFs {
     readText: (path) => files.get(path) ?? null,
     writeAtomic: (path, content) => { guard(); files.set(path, content); },
     appendText: (path, content) => { guard(); files.set(path, (files.get(path) ?? "") + content); },
+    names: (dir) => [...new Set([...files.keys()].filter((path) => path.startsWith(`${dir}/`)).map((path) => path.slice(dir.length + 1).split("/")[0]!))],
+    removeFolder: (path) => { for (const file of files.keys()) if (file.startsWith(`${path}/`)) files.delete(file); },
   };
 }
 

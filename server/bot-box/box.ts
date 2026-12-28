@@ -108,6 +108,7 @@ export class BoxRunner {
     const env = mutate?.has("env-all")
       ? Object.fromEntries(Object.entries(request.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
       : boxEnvironment(request.env, this.options.denyEnv, new Set(request.allowEnv ?? []));
+    Object.assign(env, plan.env);
     // The server's own PATH leaves out the programs in HOME (program-trust.ts); inside the box they are the bot's own.
     const homePrograms = homeProgramDirs(resolve(request.home ?? this.options.setup.home)).filter((dir) => !(env.PATH ?? "").split(":").includes(dir));
     if (homePrograms.length) env.PATH = [...(env.PATH ? [env.PATH] : []), ...homePrograms].join(":");
@@ -205,8 +206,8 @@ export function defaultCodeRoots(): string[] {
 
 /** What a turn is told where the box was asked for and is not there. */
 export const BOX_REQUIRED = {
-  "no-bwrap": "This server is set to keep bots in a sandbox (OMB_BOT_BOX), and bubblewrap is not installed, so nothing was run. Install it (apt install bubblewrap) and restart Perseva.",
-  "userns-refused": "This server is set to keep bots in a sandbox (OMB_BOT_BOX), and this machine refused to start one, so nothing was run. Allow unprivileged user namespaces, or run the setup script again, then restart Perseva.",
+  "no-bwrap": "This server is set to keep bots in a sandbox (PSV_BOT_BOX), and bubblewrap is not installed, so nothing was run. Install it (apt install bubblewrap) and restart Perseva.",
+  "userns-refused": "This server is set to keep bots in a sandbox (PSV_BOT_BOX), and this machine refused to start one, so nothing was run. Allow unprivileged user namespaces, or run the setup script again, then restart Perseva.",
 } as const;
 /** The two ways a box that was asked for is missing; every other reason is a box nobody asked for here. */
 const boxRequiredButMissing = (detection: BoxDetection): boolean => detection.box !== "bwrap" && (detection.reason === "no-bwrap" || detection.reason === "userns-refused");
@@ -231,7 +232,7 @@ export class BotBox {
     this.detection = (options.detect ?? ((e) => detectBox({ env: e })))(env);
     const log = options.log ?? ((line: string) => console.log(line));
     if (this.detection.box !== "bwrap" || !this.detection.tools) {
-      log(boxRequiredButMissing(this.detection) ? `bot box: asked for and cannot start (${this.detection.reason}): no bot will run until it can, or until OMB_BOT_BOX=0` : `bot box: off (${this.detection.reason})`);
+      log(boxRequiredButMissing(this.detection) ? `bot box: asked for and cannot start (${this.detection.reason}): no bot will run until it can, or until PSV_BOT_BOX=0` : `bot box: off (${this.detection.reason})`);
       return this.detection;
     }
     const dir = join(options.dataDir, "box");

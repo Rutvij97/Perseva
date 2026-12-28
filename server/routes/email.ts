@@ -14,6 +14,10 @@ const outgoing = z.object({
   smtpPassword: z.string().max(4_096).optional(),
 }).strict();
 
+const users = z.object({
+  only: z.object({ bots: z.array(z.string().regex(/^[\w-]{1,128}$/u)).max(500), teams: z.array(z.string().trim().min(1).max(60)).max(200) }).strict().nullable(),
+}).strict();
+
 const body = outgoing.extend({
   address: z.string().trim().min(3).max(320),
   password: z.string().min(1).max(4_096),
@@ -22,7 +26,7 @@ const body = outgoing.extend({
   username: z.string().trim().max(320).optional(),
 }).strict();
 
-const ACCOUNT = /^\/api\/email\/accounts\/([^/]{3,960})(?:\/(outgoing|test))?$/u;
+const ACCOUNT = /^\/api\/email\/accounts\/([^/]{3,960})(?:\/(outgoing|test|users))?$/u;
 
 export function createEmailRoutes(deps: { service: EmailService }): RouteHandler {
   const { service } = deps;
@@ -48,6 +52,11 @@ export function createEmailRoutes(deps: { service: EmailService }): RouteHandler
     // JSON only, so a form posted from another page can't send a message or change where mail goes.
     if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return json(res, 415, { error: "content-type must be application/json" });
     if (one[2] === "test") return json(res, 200, await service.sendTest(address));
+    if (one[2] === "users") {
+      const chosen = users.safeParse(await readBody(req, 65_536));
+      if (!chosen.success) return json(res, 400, { error: "Say which bots and teams may use this mailbox, or null for every bot." });
+      return json(res, 200, service.setUsers(address, chosen.data.only));
+    }
     const fields = outgoing.safeParse(await readBody(req, 20_480));
     if (!fields.success) return json(res, 400, userError("serverError.mailbox.outgoingFields"));
     return json(res, 200, await service.checkOutgoing(address, fields.data));

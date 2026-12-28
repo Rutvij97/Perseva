@@ -48,7 +48,7 @@ posixOnly("bulk delete tasks e2e", () => {
 
   beforeAll(async () => {
     chmodSync(FAKE_CLAUDE, 0o755);
-    home = mkdtempSync(join(tmpdir(), "omb-bulk-delete-"));
+    home = mkdtempSync(join(tmpdir(), "psv-bulk-delete-"));
     mkdirSync(join(home, ".perseva"), { recursive: true });
     finishGate = join(home, "finish-turn.gate");
     writeFileSync(
@@ -65,7 +65,7 @@ posixOnly("bulk delete tasks e2e", () => {
     );
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, ".."),
-      env: { ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, OMB_PORT: String(PORT) },
+      env: { ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, PSV_PORT: String(PORT) },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stderr!.on("data", (c) => (stderr += c));

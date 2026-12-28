@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
-import { setLocale, t } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({ advanced: true, android: false, browser: false, page: undefined as unknown }));
 
@@ -82,7 +81,6 @@ const tab = (label: string) => tabs().find((candidate) => candidate.textContent?
 const tabLabels = () => tabs().map((candidate) => candidate.textContent?.trim());
 const selected = () => tabs().find((candidate) => candidate.getAttribute("aria-selected") === "true")?.textContent?.trim();
 const tabStops = () => tabs().filter((candidate) => candidate.getAttribute("tabindex") === "0").map((candidate) => candidate.textContent?.trim());
-const tabListName = () => document.querySelector('[data-testid="computer-tabs"]')?.getAttribute("aria-label");
 const press = (label: string, key: string) => {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
   flushSync(() => tab(label).dispatchEvent(event));
@@ -90,7 +88,7 @@ const press = (label: string, key: string) => {
 };
 
 beforeAll(() => {
-  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("psv", undefined);
 });
 beforeEach(() => {
   // The panel remembers each conversation's tab, so one test's click must not choose the next test's tab.
@@ -109,17 +107,9 @@ afterEach(() => {
   root?.unmount();
   root = null;
   document.body.innerHTML = "";
-  setLocale("en");
 });
 
 describe("Computer panel tab", () => {
-  it("names the tablist from the active catalog", async () => {
-    setLocale("de");
-    await open(makeBot());
-    expect(document.querySelector('[data-testid="computer-tabs"]')?.getAttribute("role")).toBe("tablist");
-    expect(tabListName()).toBe(t("computer.tabsAria"));
-    expect(tabListName()).not.toBe("Bot panel view");
-  });
 
   it("stays on Data through a model change and follows a conversation change", async () => {
     await open(makeBot());

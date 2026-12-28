@@ -82,6 +82,8 @@ function PreviewLine({ line, botName }: { line: ClientLine; botName: string }) {
 function ShareRow({ share, act }: { share: ClientShare; act: (run: () => Promise<unknown>) => Promise<boolean> }) {
   const [notes, setNotes] = useState<{ id: string; at: number; text: string }[] | null>(null);
   const [preview, setPreview] = useState<ClientLine[] | null>(null);
+  // Each room switch sends the whole list as this row last showed it: a second one waits for the first to save and reload.
+  const [savingTools, setSavingTools] = useState(false);
   const loadNotes = () => void clientsApi.notes(share.id).then(setNotes).catch(() => setNotes([]));
   const loadPreview = () => void clientsApi.preview(share.id).then(setPreview).catch(() => setPreview([]));
   const canView = share.choice !== "comment";
@@ -109,7 +111,7 @@ function ShareRow({ share, act }: { share: ClientShare; act: (run: () => Promise
         const label = t(tool === "web" ? "clients.share.web" : "clients.share.files");
         return (
           <label key={tool} data-clients-room-tool={tool} className="flex items-center gap-2 text-[12px] text-ink-secondary">
-            <Switch checked={allowed} disabled={never} aria-label={label} onClick={() => void act(() => clientsApi.changeShare(share.id, { off: allowed ? [...off, tool] : off.filter((one) => one !== tool) }))} />
+            <Switch checked={allowed} disabled={never || savingTools} aria-label={label} onClick={() => { setSavingTools(true); void act(() => clientsApi.changeShare(share.id, { off: allowed ? [...off, tool] : off.filter((one) => one !== tool) })).finally(() => setSavingTools(false)); }} />
             {never ? t(tool === "web" ? "clients.share.noWeb" : "clients.share.noFiles") : label}
           </label>
         );

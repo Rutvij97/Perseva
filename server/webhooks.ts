@@ -69,13 +69,13 @@ export interface WebhookManagerOptions {
     runOn: RoutineRunOn;
     deliveryId: string;
     receivedAt: number;
+    confined?: boolean;
   }) => { id: string };
   cancelQueued?: (webhookId: string, message: string) => void;
   pendingRuns?: (webhookId: string) => number;
   /** delivery:"post" sink: lands in the trigger's own stable thread, never a caller-supplied one. */
   post?: (botId: string, threadId: string, text: string) => void;
-  /** Absent, every post delivery fails with 503 rather than falling back to an ambient thread
-   *  (https://github.com/milind-soni/OpenMausBot/issues/2071). */
+  /** Absent, every post delivery fails with 503 rather than falling back to an ambient thread. */
   resolvePostThread?: (trigger: WebhookTrigger, forceNew: boolean) => string | undefined;
   /** delivery:"post" with a groupId: the room sink. Absent, a room delivery fails with 503
    *  rather than downgrading to a thread post. */
@@ -117,6 +117,7 @@ const triggerInputSchema = z.object({
   verificationPending: z.boolean().optional(),
   eventTypes: eventTypesSchema,
   maxPendingRuns: maxPendingRunsSchema.nullable().optional(),
+  confined: z.boolean().optional(),
 });
 const triggerPatchSchema = triggerInputSchema.partial();
 const verificationSampleSchema = z.object({
@@ -135,6 +136,9 @@ const storedWebhookSchema = z.object({
   delivery: deliverySchema.optional(),
   groupId: z.string().min(1).optional(),
   enabled: z.boolean(),
+  /** Its runs work confined: in Ask, with no shell, and what they would keep waits on a card. One saved before this
+   * setting existed has none and runs at its bot's own level, as it always did. */
+  confined: z.boolean().optional(),
   createdAt: z.number().finite().nonnegative(),
   updatedAt: z.number().finite().nonnegative(),
   lastReceivedAt: z.number().finite().nonnegative().optional(),
@@ -237,6 +241,7 @@ function cleanInput(input: WebhookTriggerInput): CleanWebhookInput {
   };
   if (eventTypes.length) clean.eventTypes = eventTypes;
   if (input.delivery) clean.delivery = input.delivery;
+  if (input.confined !== undefined) clean.confined = input.confined;
   const groupId = typeof input.groupId === "string" ? input.groupId.trim() : "";
   if (groupId && clean.delivery !== "post") fail(400, "a webhook room is only for delivery \"post\" webhooks");
   if (groupId) clean.groupId = groupId;
@@ -413,7 +418,9 @@ export class WebhookManager {
 
   create(input: JsonValue): CreatedWebhook {
     this.assertWritable();
-    const clean = cleanInput(parseTriggerInput(input));
+    const parsed = parseTriggerInput(input);
+    // What a stranger's payload starts is confined unless the person who made the webhook chose otherwise.
+    const clean = cleanInput({ ...parsed, confined: parsed.confined ?? true });
     if (this.options.botState(clean.botId) === "missing") fail(400, "That PERSEVA no longer exists");
     if (clean.groupId) this.assertRoomMember(clean.botId, clean.groupId);
     const now = this.now();
@@ -440,13 +447,14 @@ export class WebhookManager {
     this.assertWritable();
     const held = this.webhooks.find((candidate) => candidate.id === record.id);
     const clean = cleanInput({ name: record.name, prompt: record.prompt, botId: record.botId, runOn: record.runOn, delivery: record.delivery,
-      groupId: record.groupId ?? null, enabled: held?.enabled ?? false, eventTypes: record.eventTypes, maxPendingRuns: record.maxPendingRuns ?? null });
+      groupId: record.groupId ?? null, enabled: held?.enabled ?? false, eventTypes: record.eventTypes, maxPendingRuns: record.maxPendingRuns ?? null,
+      confined: held ? held.confined : true });
     if (this.options.botState(clean.botId) === "missing") fail(409, "Its bot is not on this server yet");
     if (clean.groupId) this.assertRoomMember(clean.botId, clean.groupId);
     const definition = { ...clean, ...(record.resultsThreadId ? { resultsThreadId: record.resultsThreadId } : {}) };
     let trigger: StoredWebhookTrigger;
     if (held) {
-      for (const key of ["delivery", "groupId", "eventTypes", "maxPendingRuns", "resultsThreadId"] as const) delete held[key];
+      for (const key of ["delivery", "groupId", "eventTypes", "maxPendingRuns", "resultsThreadId", "confined"] as const) delete held[key];
       trigger = Object.assign(held, definition, { verificationPending: held.verificationPending, updatedAt: this.now() });
     } else {
       const secret = newSecret();
@@ -476,6 +484,7 @@ export class WebhookManager {
       verificationPending: patch.verificationPending ?? trigger.verificationPending,
       eventTypes: patch.eventTypes ?? trigger.eventTypes,
       maxPendingRuns: patch.maxPendingRuns === undefined ? trigger.maxPendingRuns : patch.maxPendingRuns,
+      confined: patch.confined ?? trigger.confined,
     });
     if (this.options.botState(clean.botId) === "missing") fail(400, "That PERSEVA no longer exists");
     if (clean.groupId) this.assertRoomMember(clean.botId, clean.groupId);
@@ -774,6 +783,7 @@ export class WebhookManager {
       runOn: trigger.runOn,
       deliveryId,
       receivedAt: now,
+      confined: trigger.confined === true,
     });
     this.deliveries.push({ key: `${trigger.endpointId}:${deliveryId}`, runId: run.id, at: now });
     if (this.deliveries.length > MAX_DELIVERIES) {

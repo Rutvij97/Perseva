@@ -5,12 +5,13 @@ import { appSwitchPatch, botAppScope } from "@/lib/bot-app-access";
 import type { ConnectorStatus } from "@/lib/connector-status";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { useStore, type Action, type Bot, type InstanceInfo } from "@/state/store";
+import { api, useStore, type Action, type Bot, type InstanceInfo } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { EMAIL_SLUG } from "../../shared/email";
 import { BotAvatar } from "./Avatar";
 import { UndoToast } from "./bot-access/ShareBotButton";
 import { BotSwitch } from "./bot-panel/rows";
+import { Switch } from "./SettingsPrimitives";
 import { DialogScrim } from "@/components/DialogScrim";
 
 let connectingFromBot: string | null = null;
@@ -91,6 +92,7 @@ export function useAppGrants({ status, emailConnected, inventoryReady }: { statu
   const bots = botsForApps(state.bots, state.instances);
   const canChange = admin === true && inventoryReady && bots.length > 0;
   const allowed = state.config?.managedPolicy?.apps;
+  const departments = [...new Set([...(state.sections ?? []), ...bots.flatMap((bot) => (bot.section ? [bot.section] : []))])];
 
   useEffect(() => {
     if (!requested) return;
@@ -122,27 +124,67 @@ export function useAppGrants({ status, emailConnected, inventoryReady }: { statu
   }, []);
   const dismiss = useCallback(() => setChanging(null), []);
 
-  const done = (on: ReadonlySet<string>) => {
+  /** `teams`: the departments the app is kept for, with the bots switched on; null: it is every bot's, new ones too.
+   * `was`: whom it was kept for when the dialog opened; the server saves nothing over a list changed since.
+   * `opened`: the bots shown as on when the dialog opened. A bot left as it was shown is not written: someone else may
+   * have changed it since, and that change stands. */
+  const done = (on: ReadonlySet<string>, teams: readonly string[] | null, was: KeptFor | null = null, opened?: ReadonlySet<string>) => {
     if (changing) {
-      for (const bot of bots) if (on.has(bot.id) !== (botAppScope(bot, changing) !== null)) write(bot, changing, on.has(bot.id));
+      const slug = changing;
+      const uses = (bot: Bot) => on.has(bot.id) || Boolean(teams && bot.section && teams.includes(bot.section));
+      // Written from how the bots stand once the list is saved, not as they stood when Done was pressed.
+      const switches = () => { for (const bot of latest.current.bots) if (uses(bot) !== (botAppScope(bot, slug) !== null) && uses(bot) !== opened?.has(bot.id)) latest.current.write(bot, slug, uses(bot)); };
+      const only = teams && { bots: [...on], teams: [...teams] };
+      // The list first: when the server refuses it as changed elsewhere, no bot's own switch is written either.
+      if (slug !== EMAIL_SLUG && (only || was)) {
+        void api("/api/connectors/users", { method: "POST", body: JSON.stringify({ slug, only, was }) })
+          .then(switches, (cause: unknown) => showAppGrantNotice({ slug, text: cause instanceof Error ? cause.message : String(cause) }));
+      } else switches();
     }
     setChanging(null);
   };
 
-  return { canChange, appConnected, change: setChanging, dismiss, done, changing: canChange ? changing : null, bots };
+  return { canChange, appConnected, change: setChanging, dismiss, done, changing: canChange ? changing : null, bots, departments };
 }
 
-export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
+/** The only bots (by id) and departments (by name) an app is kept for. */
+export type KeptFor = { bots: string[]; teams: string[] };
+
+export function AppGrantPrompt({ app, slug, bots, departments = [], onDone, onDismiss }: {
   app: string;
   slug: string;
   bots: Bot[];
-  onDone: (on: ReadonlySet<string>) => void;
+  departments?: readonly string[];
+  onDone: (on: ReadonlySet<string>, teams: readonly string[] | null, was: KeptFor | null, opened: ReadonlySet<string>) => void;
   onDismiss: () => void;
 }) {
+  // Whom the app is kept for (server/kept-apps.ts), read when this opens; null: every bot's, new ones too.
+  const [kept, setKept] = useState<KeptFor | null | undefined>(slug === EMAIL_SLUG ? null : undefined);
+  const [shared, setShared] = useState(true);
+  const [teams, setTeams] = useState<readonly string[]>([]);
   const cardRef = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(
     bots.filter((bot) => botAppScope(bot, slug) !== null).map((bot) => bot.id),
   ));
+  const opened = useRef(on);
+  useEffect(() => {
+    if (slug === EMAIL_SLUG) return;
+    let live = true;
+    void (api("/api/connectors/users") as Promise<{ apps?: Record<string, KeptFor> }>).then((answer) => {
+      if (!live) return;
+      const mine = answer.apps?.[slug] ?? null;
+      setKept(mine);
+      if (!mine) return;
+      setShared(false);
+      setTeams(mine.teams);
+      // A bot the app is not kept for is off here whatever its own switch says: the server refuses it either way.
+      opened.current = new Set(bots.filter((bot) => botAppScope(bot, slug) !== null && (mine.bots.includes(bot.id) || Boolean(bot.section && mine.teams.includes(bot.section)))).map((bot) => bot.id));
+      setOn(opened.current);
+    }, () => { if (live) setKept(null); });
+    return () => { live = false; };
+    // Read once for the app this was opened for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -174,6 +216,16 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
     };
   }, [onDismiss]);
 
+  const toggleTeam = (team: string) => {
+    const off = teams.includes(team);
+    setTeams(off ? teams.filter((one) => one !== team) : [...teams, team]);
+    // A bot that had the app through its department loses it with the department; one kept by name stays on.
+    if (off) setOn((current) => new Set([...current].filter((id) => kept?.bots.includes(id) || bots.find((bot) => bot.id === id)?.section !== team)));
+  };
+  // Left exactly as it opened, nothing is saved: a list someone changed elsewhere meanwhile is not written over with this one.
+  const same = (a: Iterable<string>, b: Iterable<string>) => [...a].sort().join("\n") === [...b].sort().join("\n");
+  const untouched = same(on, opened.current) && shared === !kept && (shared || same(teams, kept?.teams ?? []));
+
   const toggle = (botId: string) => setOn((current) => {
     const next = new Set(current);
     if (!next.delete(botId)) next.add(botId);
@@ -201,6 +253,18 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
           </button>
         </div>
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          {kept !== undefined && slug !== EMAIL_SLUG && (
+            <div data-app-shared={shared} className="flex min-h-11 items-center gap-2.5">
+              <span className="min-w-0 flex-1 text-[14px] text-ink">{t("apps.newBotsToo")}</span>
+              <Switch checked={shared} aria-label={t("apps.newBotsToo")} onClick={() => setShared(!shared)} />
+            </div>
+          )}
+          {!shared && departments.map((team) => (
+            <div key={`team:${team}`} data-app-department={team} className="flex min-h-11 items-center gap-2.5">
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{t("connection.wholeDepartment", { name: team })}</span>
+              <Switch checked={teams.includes(team)} aria-label={t("connection.wholeDepartment", { name: team })} onClick={() => toggleTeam(team)} />
+            </div>
+          ))}
           {bots.map((bot) => (
             <div key={bot.id} className="flex min-h-11 items-center gap-2.5">
               <BotAvatar bot={bot} size={24} animated={false} />
@@ -210,7 +274,7 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
           ))}
         </div>
         <div className="mt-4 flex justify-end">
-          <button type="button" onClick={() => onDone(on)} className="ui-button ui-button-primary">
+          <button type="button" disabled={kept === undefined} onClick={() => (untouched ? onDismiss() : onDone(on, shared ? null : teams, kept ?? null, opened.current))} className="ui-button ui-button-primary">
             {t("common.done")}
           </button>
         </div>

@@ -55,8 +55,8 @@ interface DirectoryCandidate {
 const DIRECTORY_COLORS = ["cyan", "red", "purple", "green", "orange"] as const;
 
 async function openExternal(url: string): Promise<void> {
-  if (window.ogb?.openExternal) {
-    await window.ogb.openExternal(url);
+  if (window.psv?.openExternal) {
+    await window.psv.openExternal(url);
     return;
   }
   const opened = window.open(url, "_blank", "noopener,noreferrer");
@@ -375,7 +375,7 @@ export function TeamLibraryPanel({
   };
 
   const pickScoutFolder = async () => {
-    const chosen = await window.ogb?.pickFolder?.(scoutTarget || undefined);
+    const chosen = await window.psv?.pickFolder?.(scoutTarget || undefined);
     if (!chosen) return;
     setScoutFolder(chosen);
     await runScout(chosen);
@@ -805,7 +805,7 @@ export function TeamLibraryPanel({
                       aria-label={t("templates.projectFolder")}
                       className="ui-field min-w-0 flex-1"
                     />
-                    {Boolean(window.ogb?.pickFolder) && (
+                    {Boolean(window.psv?.pickFolder) && (
                       <button
                         onClick={() => void pickScoutFolder()}
                         disabled={scouting}

@@ -82,4 +82,10 @@ describe("the patch one app switch saves", () => {
       connectorScopes: { apps: { youtube: "write" } },
     });
   });
+
+  it("brings back none of an earlier list when the apps were off: only the one switched on, at the level it had", () => {
+    const off = { composio: false, connectorScopes: { apps: { gmail: "write" as const, slack: "read" as const } } };
+    expect(appSwitchPatch(off, connected, "youtube", true)).toEqual({ composio: true, connectorScopes: { apps: { youtube: "write" } } });
+    expect(appSwitchPatch(off, connected, "slack", true)).toEqual({ composio: true, connectorScopes: { apps: { slack: "read" } } });
+  });
 });

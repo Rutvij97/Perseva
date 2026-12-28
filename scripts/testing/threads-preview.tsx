@@ -8,10 +8,10 @@ import "../../src/styles.css";
 import { setEmailGateDone } from "../../src/lib/email-gate";
 
 // This entry point is served only by the disposable verification launcher.
-// The voice-latency harness opts in with ?ombVoiceProbe=1; the recorder in
+// The voice-latency harness opts in with ?psvVoiceProbe=1; the recorder in
 // src/lib/voice-latency-probe stays inert without this sink.
-if (new URLSearchParams(location.search).has("ombVoiceProbe")) {
-  (window as typeof window & { __ombVoiceProbe?: unknown[] }).__ombVoiceProbe = [];
+if (new URLSearchParams(location.search).has("psvVoiceProbe")) {
+  (window as typeof window & { __psvVoiceProbe?: unknown[] }).__psvVoiceProbe = [];
 }
 // Every launch is a new browser, so it opens in Simple mode as a new install does, unless a test chose a mode first.
 // ?onboarding=1 plays a brand-new install.

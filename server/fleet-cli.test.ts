@@ -48,14 +48,14 @@ describe("perseva fleet", () => {
     const config = { model: "my-own-default", provider: { unrelated: { models: { keep: {} } }, [MANAGED_OPENROUTER]: {
       npm: "@ai-sdk/openai-compatible", name: "Keep this name", options: { baseURL: "https://admin.example.test/api/gateway/acme/openrouter/v1", apiKey: "scoped-secret" }, models: { "old/model": { name: "Old" } },
     } } };
-    const initialFiles = { ...withRegistry({ acme: workspace }), [path]: JSON.stringify(config), [cfgPath]: '{"defaultModelSelection":{"instanceId":"claude","model":"keep"}}', "/etc/perseva/instances/acme.env": "OMB_ADMIN_URL=https://admin.example.test\nOMB_ADMIN_WORKSPACE=acme\n" };
+    const initialFiles = { ...withRegistry({ acme: workspace }), [path]: JSON.stringify(config), [cfgPath]: '{"defaultModelSelection":{"instanceId":"claude","model":"keep"}}', "/etc/perseva/instances/acme.env": "PSV_ADMIN_URL=https://admin.example.test\nPSV_ADMIN_WORKSPACE=acme\n" };
     const m = machine({ root: true, files: initialFiles });
     const output = io();
     const input: FleetInput = { ...base, action: "providers", slug: "acme", openrouterModels: ["next/model", "next/model"] };
     expect(await runFleetCommand(input, output.io, m.deps)).toBe(0);
     expect(JSON.parse(m.files.get(path)!)).toEqual({ ...config, provider: { ...config.provider, [MANAGED_OPENROUTER]: { ...config.provider[MANAGED_OPENROUTER], models: { "next/model": { name: "next/model" } } } } });
     expect(m.files.get(cfgPath)).toBe(initialFiles[cfgPath]);
-    expect(m.calls).toEqual([`read ${path} as omb-acme`, `write ${path} 600 as omb-acme`]);
+    expect(m.calls).toEqual([`read ${path} as psv-acme`, `write ${path} 600 as psv-acme`]);
     expect(output.out.join("\n") + output.err.join("\n")).not.toContain("scoped-secret");
     expect(await runFleetCommand({ ...input, openrouterModels: [] }, output.io, m.deps)).toBe(0);
     expect(JSON.parse(m.files.get(path)!).provider[MANAGED_OPENROUTER].models).toEqual({});
@@ -75,7 +75,7 @@ describe("perseva fleet", () => {
     const { io: log, out } = io();
     expect(await runFleetCommand({ ...base, action: "init", domain: "agentada.cc" }, log, deps)).toBe(0);
     expect(out[0]).toBe("not running as root; inspect this plan, then rerun the fleet command as root without --dry-run (with --yes where required):");
-    expect(out.join("\n")).toContain("cat > /etc/systemd/system/perseva@.service <<'OMB_EOF'");
+    expect(out.join("\n")).toContain("cat > /etc/systemd/system/perseva@.service <<'PSV_EOF'");
     expect(out.join("\n")).toContain("systemctl enable --now perseva-fence.service");
     expect(calls).toEqual([]);
 
@@ -100,20 +100,20 @@ describe("perseva fleet", () => {
   it("creates a workspace as root in order, and stops at the first failed step without repeating secrets", async () => {
     const { deps, calls, files } = machine({ root: true, files: { ...withRegistry(), "/srv/brand.json": '{"name":"Acme"}', "/srv/key.txt": "sk-ant-fixture\n" } });
     const { io: log, out } = io();
-    const code = await runFleetCommand({ ...base, action: "create", slug: "acme", admins: ["ada@example.test"], members: ["@acme.test"], brandFile: "/srv/brand.json", anthropicKeyFile: "/srv/key.txt", cap: 40, licenseKey: "omb1.k" }, log, deps);
+    const code = await runFleetCommand({ ...base, action: "create", slug: "acme", admins: ["ada@example.test"], members: ["@acme.test"], brandFile: "/srv/brand.json", anthropicKeyFile: "/srv/key.txt", cap: 40, licenseKey: "psv1.k" }, log, deps);
     expect(code).toBe(0);
     expect(calls.slice(0, 5)).toEqual([
       `write ${registryFile} 600`,
-      "run useradd --system --create-home --home-dir /var/lib/perseva/acme --shell /usr/sbin/nologin --user-group omb-acme",
+      "run useradd --system --create-home --home-dir /var/lib/perseva/acme --shell /usr/sbin/nologin --user-group psv-acme",
       `write ${registryFile} 600`,
-      "mkdir /var/lib/perseva/acme/.perseva 700 as omb-acme",
-      "write /var/lib/perseva/acme/.perseva/config.json 600 as omb-acme",
+      "mkdir /var/lib/perseva/acme/.perseva 700 as psv-acme",
+      "write /var/lib/perseva/acme/.perseva/config.json 600 as psv-acme",
     ]);
     expect(JSON.parse(files.get("/var/lib/perseva/acme/.perseva/config.json")!)).toEqual({
       signIn: { admins: ["ada@example.test"], members: ["@acme.test"] }, anthropic: { key: "sk-ant-fixture" }, budgets: { monthlyUsd: 40 },
     });
     expect(files.get("/var/lib/perseva/acme/.perseva/brand.json")).toBe('{"name":"Acme"}');
-    expect(files.get("/etc/perseva/instances/acme.env")).toContain("OMB_LICENSE_KEY=omb1.k");
+    expect(files.get("/etc/perseva/instances/acme.env")).toContain("PSV_LICENSE_KEY=psv1.k");
     expect(calls).toContain("health http://127.0.0.1:8810/api/health");
     expect(calls.at(-1)).toBe(`write ${registryFile} 600`);
     expect(JSON.parse(files.get(registryFile)!).workspaces.acme).toMatchObject({ port: 8810, host: "acme.agentada.cc" });
@@ -153,8 +153,8 @@ describe("perseva fleet", () => {
     const added = io();
     expect(await runFleetCommand({ ...base, action: "users", slug: "acme", userAction: "add", email: "Bob@Acme.test", chatOnly: true }, added.io, ready.deps)).toBe(0);
     expect(JSON.parse(ready.files.get(dataFile)!).signIn).toEqual({ admins: ["ada@example.test"], members: ["bob@acme.test"] });
-    expect(ready.calls).toContain(`read ${dataFile} as omb-acme`);
-    expect(ready.calls).toContain(`write ${dataFile} 600 as omb-acme`);
+    expect(ready.calls).toContain(`read ${dataFile} as psv-acme`);
+    expect(ready.calls).toContain(`write ${dataFile} 600 as psv-acme`);
     expect(ready.calls.some((call) => call.startsWith("run chown"))).toBe(false);
     expect(added.out.at(-1)).toContain("bob@acme.test can sign in");
     const listed = io();
@@ -180,7 +180,7 @@ describe("perseva fleet", () => {
     expect(JSON.parse(ready.files.get(registryFile)!).operator).toBe("newadmin");
   });
 
-  it.each(["/var/lib/perseva/acme", "/etc/perseva/instances/acme.env", "/etc/caddy/omb.d/acme.caddy", "/etc/systemd/system/perseva@acme.service.d"])("refuses residual customer path %s before taking action", async (path) => {
+  it.each(["/var/lib/perseva/acme", "/etc/perseva/instances/acme.env", "/etc/caddy/psv.d/acme.caddy", "/etc/systemd/system/perseva@acme.service.d"])("refuses residual customer path %s before taking action", async (path) => {
     const ready = machine({ root: true, files: { ...withRegistry(), [path]: "retained data" } });
     const result = io();
     expect(await runFleetCommand({ ...base, action: "create", slug: "acme", admins: ["a@example.test"] }, result.io, ready.deps)).toBe(2);

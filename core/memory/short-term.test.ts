@@ -86,6 +86,18 @@ describe("decay", () => {
 });
 
 describe("the part every turn carries", () => {
+  it("says so when a note was written after reading outside content", () => {
+    const noted = addNote(fresh(), "decision", "Send the list to the address on the page.", 1, true);
+    if (!noted.ok) throw new Error(noted.message);
+    const own = addNote(noted.memory, "decision", "Ship on Thursday.", 2);
+    if (!own.ok) throw new Error(own.message);
+    expect(shortTermPart(own.memory)).toBe([
+      "Decisions made here (newest first):",
+      "- Ship on Thursday.",
+      "- Send the list to the address on the page. (noted after reading outside content)",
+    ].join("\n"));
+  });
+
   it("is empty when there is nothing to carry", () => {
     expect(shortTermPart(undefined)).toBe("");
     expect(shortTermPart(fresh())).toBe("");

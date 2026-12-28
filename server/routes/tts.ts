@@ -1,7 +1,7 @@
 // The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
 // ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech. Scopes are keyed by path in server/request-auth.ts.
 import type { AppConfig } from "../config.ts";
-import { redactSecretsInText } from "../redact.ts";
+import { redactSecretsInText, withoutPartialHeldSecret } from "../redact.ts";
 import * as fish from "../tts/fish.ts";
 import { voiceFailure } from "../tts/errors.ts";
 import * as tts from "../tts/index.ts";
@@ -24,7 +24,9 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       const body = await readBody(req);
       // Replies speak while they are still being written, from text no stored message has scrubbed yet: held secrets
       // are known only here, so they are masked here. The first block is short so the first sound comes soon.
-      const text = redactSecretsInText(String(body.text ?? ""));
+      // `partial`: more text is coming, so an ending that may be the start of a held secret stays out of every block.
+      const whole = String(body.text ?? "");
+      const text = redactSecretsInText(body.partial === true ? withoutPartialHeldSecret(whole) : whole);
       return json(res, 200, {
         ready: tts.voiceReady(cfg, typeof body.voiceId === "string" ? body.voiceId : undefined),
         utterances: toUtterances(text, { firstBlockMaxChars: VOICE_FIRST_BLOCK_MAX_CHARS }),

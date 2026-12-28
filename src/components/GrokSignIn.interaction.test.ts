@@ -1,6 +1,5 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({
   values: [] as unknown[], index: 0, effects: [] as (() => (() => void) | undefined)[],
@@ -45,8 +44,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2030-01-01T00:00:00.000Z"));
   vi.clearAllMocks();
   fixture.values = [];
-  setLocale("en");
-  vi.stubGlobal("window", { setTimeout, clearTimeout, ogb: { openExternal: fixture.openExternal } });
+  vi.stubGlobal("window", { setTimeout, clearTimeout, psv: { openExternal: fixture.openExternal } });
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 

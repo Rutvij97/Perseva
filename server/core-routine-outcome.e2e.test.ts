@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer } from "../scripts/control-omb.ts";
+import { launchVerificationServer } from "../scripts/control-psv.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 const agents = (name: string, input: Record<string, unknown>) => ({ name, server: "agents", input });

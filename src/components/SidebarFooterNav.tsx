@@ -58,10 +58,9 @@ function NavRow({
 export function useAutomationsNeedYou(): boolean {
   const { state } = useStore();
   const appTriggers = useAppTriggers();
-  const routinesOnly = typeof window !== "undefined" && window.ogb?.remoteClient?.active === true;
   const unseenProblem = useMemo(() => hasUnseenProblemRun(automationsFrom({
-    routines: state.routines, webhooks: routinesOnly ? [] : state.webhooks, appTriggers: appTriggers.triggers, runs: state.routineRuns, bots: state.bots,
-  })), [state.routines, state.webhooks, appTriggers.triggers, state.routineRuns, state.bots, routinesOnly]);
+    routines: state.routines, webhooks: state.webhooks, appTriggers: appTriggers.triggers, runs: state.routineRuns, bots: state.bots,
+  })), [state.routines, state.webhooks, appTriggers.triggers, state.routineRuns, state.bots]);
   return unseenProblem || appTriggers.triggers.some((trigger) => trigger.enabled && trigger.problem);
 }
 

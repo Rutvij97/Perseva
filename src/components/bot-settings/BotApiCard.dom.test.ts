@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 
 const URL_ = "https://scout.example.test/hooks/api/bots/b1/messages";
@@ -37,7 +36,6 @@ const find = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id
 const click = async (id: string) => { flushSync(() => find(id)!.click()); await settle(); };
 
 beforeEach(() => {
-  setLocale("en");
   Object.assign(fixture, { view: { enabled: false, url: URL_, canManage: true, callCount: 0, calls: [] }, sent: [], read: [], dispatched: [], copied: [], minted: 0 });
   host = document.createElement("div");
   document.body.append(host);

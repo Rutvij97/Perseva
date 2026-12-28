@@ -63,6 +63,10 @@ describe("a message that was being sent when the page went away", () => {
     expect(after({ messages: [{ id: "m1", sendId: "s1" }] })).toEqual([]);
     expect(after({ messages: [] }, 1_000 + 25 * 60 * 60_000)).toEqual([]);
     expect(after({ messages: [{ id: "m7", at: 5_000 }], hasMore: true })).toEqual([]);
+    // From before what is loaded, it is kept: once the older messages are there and do not show it, it is offered back.
+    forgetSendsStartedHere();
+    expect(cut(store, { messages: [{ id: "m0", at: 500 }, { id: "m7", at: 5_000 }], hasMore: true }).map((one) => one.sendId)).toEqual(["s1"]);
+    settleSendInFlight("s1", store);
     expect(after({ messages: [] }, 2_000, "bot:b:t")).toEqual([]);
     noteSendInFlight(send({ sendId: "s2" }), store);
     settleSendInFlight("s2", store);
@@ -77,14 +81,14 @@ describe("a message that was being sent when the page went away", () => {
       noteSendInFlight(send({ sendId: `ok${i}` }), store);
       settleArrivedSends([{ id: `m${i}`, sendId: `ok${i}` }, {}], store);
     }
-    expect(JSON.parse(store.getItem("omb-sends-in-flight")!)).toHaveLength(1);
+    expect(JSON.parse(store.getItem("psv-sends-in-flight")!)).toHaveLength(1);
     forgetSendsStartedHere();
     expect(cut(store).map((one) => one.sendId)).toEqual(["stuck"]);
   });
 
   it("survives storage that holds something else, or none at all", () => {
     const store = memory();
-    store.setItem("omb-sends-in-flight", "{ not a list");
+    store.setItem("psv-sends-in-flight", "{ not a list");
     expect(cut(store)).toEqual([]);
     noteSendInFlight(send(), undefined);
     expect(interruptedSends("bot:a:t", { messages: [] }, undefined, 2_000, undefined)).toEqual([]);

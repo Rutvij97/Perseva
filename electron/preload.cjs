@@ -1,8 +1,7 @@
-// contextIsolation stays on: the renderer sees only window.ogb, never Node or ipcRenderer.
+// contextIsolation stays on: the renderer sees only window.psv, never Node or ipcRenderer.
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
 // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
-const desktopRemoteClient = process.argv.includes("--perseva-remote-client");
 
 let pendingPackageInstallUrl = null;
 const packageInstallListeners = new Set();
@@ -46,7 +45,7 @@ ipcRenderer.on("app:open-settings", (_event, section) => {
 });
 
 // The full bridge goes only to the local server's UI; a remote page gets the safe subset, and main enforces the same rule.
-const localOrigin = process.argv.find((arg) => arg.startsWith("--omb-local-origin="))?.slice("--omb-local-origin=".length) ?? null;
+const localOrigin = process.argv.find((arg) => arg.startsWith("--psv-local-origin="))?.slice("--psv-local-origin=".length) ?? null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
 
 // The window's own rail of places stands at its left edge (electron/chrome-rail.mjs): main says how wide, and every page
@@ -74,7 +73,7 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, () => { leaveRailRoom(); railKeepsItsSize(); });
 }
-const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "softwareRendering", "appUpdate"]);
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "windowControls", "onOpenAppSettings", "windowFrame", "softwareRendering", "appUpdate"]);
 /** My Cloud's own page once it is the person's home (main checks the sender again): it is this app's page then. */
 const HOME_PAGE = ["home", "onChatLink", "onPackageInstall", "exportDiagnostics", "openLogsFolder", "openAtLogin", "callActive"];
 function updaterOffered() {
@@ -86,28 +85,17 @@ function homePage() {
 function reloadedForUpdate() {
   try { return ipcRenderer.sendSync("home:updating") === true; } catch { return false; }
 }
-function savedLanguageChoice() {
-  try { const saved = ipcRenderer.sendSync("desktop-language:read"); return typeof saved === "string" ? saved : null; } catch { return null; }
-}
-let languageChoice;
-const languageListeners = new Set();
-ipcRenderer.on("desktop-language:changed", (_event, language) => {
-  if (typeof language !== "string") return;
-  languageChoice = language;
-  for (const listener of languageListeners) listener(language);
-});
 const onHomePage = !isLocalPage && homePage();
 const remoteKeys = isLocalPage ? REMOTE_SAFE : new Set([...REMOTE_SAFE, ...(updaterOffered() ? ["updater"] : []), ...(onHomePage ? HOME_PAGE : [])]);
 
 // Keep in parity with shared/workspace-backup-client.ts (a sandboxed preload cannot import it).
 const COMPANY_BACKUP_CLIENT_KEYS = [
-  "omb-drafts", "omb-draft-attachments", "omb-draft-send-ids", "omb-draft-channel-modes",
-  "omb-skin", "omb-show-threads", "omb-show-run-card", "omb-send-key", "omb-color-user-bubbles", "omb-chat-width", "perseva.sidebarDensity",
+  "psv-drafts", "psv-draft-attachments", "psv-draft-send-ids", "psv-draft-channel-modes",
+  "psv-skin", "psv-show-threads", "psv-show-run-card", "psv-send-key", "psv-color-user-bubbles", "psv-chat-width", "perseva.sidebarDensity",
   "perseva.sidebarToolsLayout",
   "perseva.sidebarCollapsedSections.v1", "perseva.sidebarSectionOrder.v1",
-  "perseva.remote-voice.v1",
 ];
-if (isLocalPage && !desktopRemoteClient && process.argv.includes("--omb-company-desktop=1")) {
+if (isLocalPage && process.argv.includes("--psv-company-desktop=1")) {
   ipcRenderer.on("company-backups:collect-client-state", (_event, request) => {
     if (!request || typeof request.requestId !== "string" || !/^[a-f0-9-]{36}$/.test(request.requestId)) return;
     try {
@@ -127,7 +115,7 @@ if (isLocalPage && !desktopRemoteClient && process.argv.includes("--omb-company-
 }
 
 // main passes app.getVersion(): a server's page carries that server's version, so About asks this for the app's own.
-const appVersion = (process.argv.find((arg) => arg.startsWith("--omb-app-version="))?.slice("--omb-app-version=".length) ?? "").slice(0, 64);
+const appVersion = (process.argv.find((arg) => arg.startsWith("--psv-app-version="))?.slice("--psv-app-version=".length) ?? "").slice(0, 64);
 
 /** ipcRenderer wraps a main-process throw in "Error invoking remote method"; the page shows the text verbatim. */
 function invokeWithPlainError(channel, ...args) {
@@ -140,7 +128,7 @@ function invokeWithPlainError(channel, ...args) {
 const bridge = {
   platform: process.platform,
   /** Linux without a GPU (electron/linux-gpu.mjs): the page drops its backdrop blurs. */
-  softwareRendering: process.argv.includes("--omb-software-rendering=1"),
+  softwareRendering: process.argv.includes("--psv-software-rendering=1"),
   /** This app's version, and whether this page is this app's own (served by this computer, not a server from the Server menu). */
   app: { version: appVersion, ownPage: isLocalPage },
   // Safe on a cloud page: the person chooses in a native menu, or a circle of the rail main listed (only for this app's
@@ -233,41 +221,16 @@ const bridge = {
     return () => ipcRenderer.removeListener("desktop:capabilities-changed", handler);
   },
   /** The bearer stays in the main process and is never returned over this bridge. */
-  remoteClient: {
-    active: desktopRemoteClient,
-    state: () => ipcRenderer.invoke("desktop-remote:state"),
-    pair: (endpoint, code) => ipcRenderer.invoke("desktop-remote:pair", endpoint, code),
-    disconnect: () => ipcRenderer.invoke("desktop-remote:disconnect"),
-  },
-  companion: {
-    state: () => ipcRenderer.invoke("companion:state"),
-    start: (routes) => ipcRenderer.invoke("companion:start", Array.isArray(routes) ? routes.filter((route) => typeof route === "string") : undefined),
-    stop: () => ipcRenderer.invoke("companion:stop"),
-    keepAwake: (enabled) => ipcRenderer.invoke("companion:keep-awake", enabled),
-    refreshTailscale: () => ipcRenderer.invoke("companion:refresh-tailscale"),
-    setTailscale: (on) => ipcRenderer.invoke("companion:tailscale", on === true),
-    setTailscaleComputers: (on) => ipcRenderer.invoke("companion:tailscale-computers", on === true),
-    setRoute: (route, on) => ipcRenderer.invoke("companion:route", String(route), on === true),
-    dismissNotice: (route) => ipcRenderer.invoke("companion:notice-dismiss", String(route)),
-    pairing: (open, expectedToken) => ipcRenderer.invoke("companion:pairing", open, expectedToken),
-    cloudDesktop: (deviceId, allowed) => ipcRenderer.invoke("companion:cloud-desktop", deviceId, allowed),
-    browserControl: (deviceId, allowed) => ipcRenderer.invoke("companion:browser-control", deviceId, allowed),
-    revoke: (deviceId) => ipcRenderer.invoke("companion:revoke", deviceId),
-    renewPairing: () => ipcRenderer.invoke("companion:pairing-renew"),
-    routes: (deviceId, routes) => ipcRenderer.invoke("companion:routes", deviceId, routes),
+  /** The ways into this computer's own server: the same Wi-Fi and Tailscale. Only on the desktop app's own page. */
+  reach: {
+    state: () => ipcRenderer.invoke("reach:state"),
+    setWifi: (on) => ipcRenderer.invoke("reach:wifi", on === true),
+    setTailscale: (on) => ipcRenderer.invoke("reach:tailscale", on === true),
+    refreshTailscale: () => ipcRenderer.invoke("reach:refresh-tailscale"),
   },
   routines: {
     wakeState: () => ipcRenderer.invoke("routines:wake-state"),
     keepAwake: (enabled) => ipcRenderer.invoke("routines:keep-awake", enabled),
-  },
-  /** Secrets stay in the main process; the renderer sees only status and narrow actions. */
-  companionAccount: {
-    state: () => ipcRenderer.invoke("companion-account:state"),
-    requestCode: (email) => ipcRenderer.invoke("companion-account:request-code", email),
-    verifyCode: (email, code) => ipcRenderer.invoke("companion-account:verify-code", email, code),
-    retry: () => ipcRenderer.invoke("companion-account:retry"),
-    prepare: () => ipcRenderer.invoke("companion-account:prepare"),
-    signOut: () => ipcRenderer.invoke("companion-account:sign-out"),
   },
   /** Full/Custom never go through the loopback API, only the embedded server's private utilityProcess port. */
   approvals: {
@@ -459,7 +422,7 @@ const bridge = {
       return () => ipcRenderer.removeListener("two-places:changed", handler);
     },
   },
-  organization: process.argv.includes("--omb-company-desktop=1") ? {
+  organization: process.argv.includes("--psv-company-desktop=1") ? {
     settingsOpened: () => ipcRenderer.invoke("organization:settings-opened"),
     state: () => ipcRenderer.invoke("organization:state"),
     begin: input => ipcRenderer.invoke("organization:begin", input),
@@ -473,7 +436,7 @@ const bridge = {
       return () => ipcRenderer.removeListener("organization:state-changed", handler);
     },
   } : undefined,
-  companyBackups: process.argv.includes("--omb-company-desktop=1") ? {
+  companyBackups: process.argv.includes("--psv-company-desktop=1") ? {
     state: () => ipcRenderer.invoke("company-backups:state"),
     list: () => ipcRenderer.invoke("company-backups:list"),
     create: input => ipcRenderer.invoke("company-backups:create", input),
@@ -539,24 +502,9 @@ const bridge = {
       return () => notificationOpenListeners.delete(cb);
     },
   },
-  desktopLanguage: {
-    choice: () => {
-      if (languageChoice === undefined) languageChoice = savedLanguageChoice();
-      return languageChoice;
-    },
-    set: language => {
-      languageChoice = String(language);
-      return ipcRenderer.invoke("desktop-language:set", languageChoice);
-    },
-    onChange: listener => {
-      languageListeners.add(listener);
-      return () => { languageListeners.delete(listener); };
-    },
-    shown: language => { ipcRenderer.send("desktop-language:shown", String(language)); },
-  },
 };
 
 contextBridge.exposeInMainWorld(
-  "ogb",
+  "psv",
   Object.fromEntries(Object.entries(bridge).filter(([key]) => isLocalPage || remoteKeys.has(key))),
 );

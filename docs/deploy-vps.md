@@ -55,7 +55,7 @@ perseva service install --domain perseva.example.com   # keep it running across 
 ```sh
 cp .env.example .env && nano .env             # DOMAIN=perseva.example.com ; ENGINES=@anthropic-ai/claude-code
 docker compose up -d --build                  # builds the server from this source, starts it and Caddy
-docker compose exec omb perseva pair          # Link https://<DOMAIN>/pair#code=…
+docker compose exec psv perseva pair          # Link https://<DOMAIN>/pair#code=…
 ```
 
 Whichever you pick, `perseva pair` on the server prints one link; paste it into the desktop app under **＋ → Connect to a server**, or open it in a browser.
@@ -68,31 +68,11 @@ Three ways to make the server reachable are covered. Pick one; the rest of the g
 
 | | You need | Who can reach it | Best for |
 |---|---|---|---|
-| **A. Public address, no domain** (`serve --tunnel`) | an account service of your own (`OMB_CONTROL_PLANE_URL`); this edition runs none | anyone with a pairing code, over HTTPS | the fastest path; a phone on cellular |
-| **B. Your own domain** (Docker + Caddy) | a domain name, ports 80/443 | anyone with a pairing code, over HTTPS | a permanent address you own |
+| **A. Your own domain** (`serve --domain`) | a domain name, ports 80/443 | anyone with a pairing code, over HTTPS | the fastest path to a permanent address; a phone on cellular |
+| **B. Your own domain, in Docker** (Docker + Caddy) | a domain name, ports 80/443, Docker | anyone with a pairing code, over HTTPS | keeping everything in containers |
 | **C. Your Tailscale network** (`serve --tailscale`) | Tailscale on the server and your devices | only your tailnet | the most private; nothing public at all |
 
-Only need the phone app? Add `--relay` to path B or C on a machine signed in with `perseva login --relay` (never on a machine with a path A address), or use it on its own: the app pairs by QR through Perseva Relay, end-to-end encrypted, with no domain, open port or VPN. See [Phones through Perseva Relay](phone-relay-server.md).
-
-Whichever you pick, the login is the same: you **pair** each device once with a short code and it stays signed in. A session lasts 30 days; using it with half that or less left renews it to a full 30, up to 180 days from pairing (`OMB_SESSION_TTL_DAYS` and `OMB_SESSION_MAX_DAYS` change both numbers). There is no password.
-
-## Hetzner launch check (2026-09-07)
-
-Path A was exercised on a blank Hetzner CX43 (x86-64, Ubuntu 24.04), using
-Node 24.20.0 and Codex 0.153.4. The published 0.1.60 baseline was followed by
-local candidate fixes from this change; these results do not certify the
-unmodified published 0.1.60 package.
-
-The paired web UI completed a real GPT-6-Astra chat, two automatically
-scheduled routine runs, and a browser title/screenshot test. The browser
-needed the Ubuntu sandbox setup below. A full reboot restored the service
-and managed tunnel automatically; the existing paired device, bots, chats,
-and paused schedule remained available. A new real chat turn also succeeded.
-
-A stopped application-data backup restored with matching file hashes and
-SQLite integrity. The restored copy was not started; provider reauthentication
-and browser-login migration were not tested. Docker, Tailscale, ARM64, other
-providers, and capacity limits were outside this run.
+Whichever you pick, the login is the same: you **pair** each device once with a short code and it stays signed in. A session lasts 30 days; using it with half that or less left renews it to a full 30, up to 180 days from pairing (`PSV_SESSION_TTL_DAYS` and `PSV_SESSION_MAX_DAYS` change both numbers). There is no password.
 
 ## What runs on a server, and what does not
 
@@ -132,29 +112,27 @@ Run the `perseva` commands and engine sign-ins below in this account. Keep a sep
 administrator shell for system packages and systemd. If you already signed in as
 root, sign in again as `perseva`; those accounts have different homes and credentials.
 
-## Path A: a public address with one command
+## Path A: your own domain with one command
 
-This path needs an account service that hands out the address and its tunnel. This edition runs none and names none: set `OMB_CONTROL_PLANE_URL` to one you run, or use path B or C.
-
-No domain, no proxy, no open port. The server gets an address like `https://c-7f3a9c.your-service.example` through a Cloudflare tunnel; only traffic through the tunnel reaches it, and that traffic still has to pair.
+Point the domain's A record at the server and open ports 80 and 443.
 
 ```sh
-perseva setup          # once: choose AI access, connect, and choose a model
-perseva login          # once: an emailed code signs this machine in and reserves its address
-perseva serve --tunnel # runs the server there and prints the pairing link with a QR code
+perseva setup                                # once: choose AI access, connect, and choose a model
+perseva serve --domain perseva.example.com   # runs the server there and prints the pairing link with a QR code
 ```
 
-`setup` connects an AI provider; it is separate from the Perseva account.
-Use Codex's device-code option over SSH, or enter a hidden API key for a
-chat-only connection. More engines can be added later. See [CLI setup](cli-onboarding.md).
+`setup` connects an AI provider. Use Codex's device-code option over SSH, or
+enter a hidden API key for a chat-only connection. More engines can be added
+later. See [CLI setup](cli-onboarding.md).
 
-`login` asks for your email, sends an 8-digit code, and prints the address it reserved for this machine. `serve --tunnel` downloads `cloudflared` on the first run (a pinned version with a verified digest, into `~/.perseva`), starts the server, connects the tunnel, and after a few seconds prints `tunnel: live at https://…`. Leave it running; see "Keep it running" for a service.
-
-The account credentials live in `~/.perseva/tunnel-account.json`, readable only by your user. `perseva logout` releases the address.
+`serve --domain` downloads a pinned Caddy once into `~/.perseva`, runs it
+beside the server, and Caddy gets and renews the certificate. Binding ports 80
+and 443 as a normal user needs one privilege grant on Linux: when Caddy reports
+the refusal, `serve` prints the exact `setcap` command to run once.
 
 Skip to "Install and sign the engines in".
 
-## Path B: your own domain, with Docker
+## Path B: your own domain, in Docker
 
 One container for the server plus Caddy for HTTPS at `https://perseva.example.com`.
 
@@ -180,7 +158,7 @@ One container for the server plus Caddy for HTTPS at `https://perseva.example.co
 
    ```sh
    docker compose up -d --build   # the first build takes several minutes and about 6 GB of memory
-   docker compose ps              # omb "healthy", caddy "running"
+   docker compose ps              # psv "healthy", caddy "running"
    ```
 
    Caddy requests the certificate on its own; give it a minute. Then `https://perseva.example.com` shows a page asking for a pairing code. That is correct: nothing works until you pair.
@@ -188,7 +166,7 @@ One container for the server plus Caddy for HTTPS at `https://perseva.example.co
 In this path, every `perseva …` command below is run inside the container instead:
 
 ```sh
-docker compose exec omb perseva pair --label "My MacBook"
+docker compose exec psv perseva pair --label "My MacBook"
 ```
 
 ## Path C: only your Tailscale network
@@ -241,7 +219,7 @@ claude
 For Codex, use `@openai/codex` as the npm package and run `codex login --device-auth`
 to sign in from a headless server. Complete the CLI's account flow in your browser. Repeat only for the
 engines you use. For path B, run the installed CLI inside the container, for
-example `docker compose exec omb claude`.
+example `docker compose exec psv claude`.
 
 Engine logins belong to the service user's home (for example `~/.codex` and
 `~/.claude`), separately from Perseva's `~/.perseva`. Keep that home when
@@ -281,7 +259,7 @@ perseva status                # the address others use, and whether it answers a
 
 ## Keep it running
 
-`perseva serve` is a plain foreground process. `perseva service install --tunnel` (or `--tailscale`) writes a unit like the one below for you, with a copy of the release it runs beside your data. To write it by hand for systemd (paths A and C),
+`perseva serve` is a plain foreground process. `perseva service install --domain perseva.example.com` (or `--tailscale`) writes a unit like the one below for you, with a copy of the release it runs beside your data. To write it by hand for systemd (paths A and C),
 install a chosen release first, from the `perseva` shell. Replace `X.Y.Z` with the
 version you downloaded from the releases page:
 
@@ -303,7 +281,7 @@ User=perseva
 WorkingDirectory=/home/perseva
 Environment=HOME=/home/perseva
 Environment=PATH=/home/perseva/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/perseva/.local/bin/perseva serve --tunnel
+ExecStart=/home/perseva/.local/bin/perseva serve --domain perseva.example.com
 Restart=always
 RestartSec=5
 
@@ -313,10 +291,10 @@ WantedBy=multi-user.target
 
 ```sh
 sudo systemctl daemon-reload && sudo systemctl enable --now perseva
-journalctl -u perseva -f            # the server's log, including "tunnel: live at …"
+journalctl -u perseva -f            # the server's log
 ```
 
-Use `--tailscale` instead of `--tunnel` for path C. A service is not a terminal, so `serve` writes no pairing code into the journal; mint one with `perseva pair` when you need it. Docker (path B) restarts on its own (`restart: unless-stopped`).
+Use `--tailscale` instead of `--domain …` for path C; a hand-written unit for path A also needs `AmbientCapabilities=CAP_NET_BIND_SERVICE` so Caddy can bind ports 80 and 443, which `service install` adds for you. A service is not a terminal, so `serve` writes no pairing code into the journal; mint one with `perseva pair` when you need it. Docker (path B) restarts on its own (`restart: unless-stopped`).
 
 Adjust the account, home, and PATH if yours differ; Node 24 must be available on
 that PATH. The service runs the installed CLI directly, so a restart uses the
@@ -339,7 +317,7 @@ process, or `sudo systemctl stop perseva` from the administrator shell for
 the service above. Stop any engine processes and managed desktops still writing
 files you intend to back up.
 
-For paths A and C, this backs up application state (bots, chats, routines, tunnel
+For paths A and C, this backs up application state (bots, chats, routines,
 credentials, and paired sessions). Run it from the service account's shell:
 
 ```sh
@@ -408,28 +386,24 @@ cannot overwrite an older archive with more permissive access. Keep the
 archive inside that folder privately on another machine. Restore paths A and C
 with the server stopped, using the same paths and original ownership. After
 backup or restore, start the service with `sudo systemctl start perseva`.
-Stop and start the Docker project as a whole, as above, rather than `omb` on
+Stop and start the Docker project as a whole, as above, rather than `psv` on
 its own.
 
 ## The rules the setup relies on
 
 Read this before putting anything else in front of the server.
 
-- The server only ever listens on loopback (`127.0.0.1:8799`). Never publish that port yourself. The tunnel, Caddy and Tailscale each reach it from the same machine; path B's Caddy, in its own container, reaches it over a Unix socket (`OMB_TUNNEL_SOCKET`), and a request on that socket always counts as a remote one.
-- A request that arrives through a proxy or the tunnel is treated as remote and needs a session, whatever headers it carries. A proxy of your own (nginx, Traefik, Cloudflare Tunnel) must forward the real `Host` and add `X-Forwarded-For` and `X-Forwarded-Proto`, must not buffer the event stream, and must **not** rewrite `Host` to `127.0.0.1`.
+- The server only ever listens on loopback (`127.0.0.1:8799`). Never publish that port yourself. Caddy and Tailscale each reach it from the same machine; path B's Caddy, in its own container, reaches it over a Unix socket (`PSV_TUNNEL_SOCKET`), and a request on that socket always counts as a remote one.
+- A request that arrives through a proxy is treated as remote and needs a session, whatever headers it carries. A proxy of your own (nginx, Traefik, Cloudflare Tunnel) must forward the real `Host` and add `X-Forwarded-For` and `X-Forwarded-Proto`, must not buffer the event stream, and must **not** rewrite `Host` to `127.0.0.1`.
 - Pairing is the login. Want a second wall in front of it? Path B's `Caddyfile` has a commented `basic_auth` block for a shared password.
 - The session cookie is marked `Secure`; do not serve this over plain HTTP on the public internet.
 - The one thing a stranger can read is `/.well-known/perseva/environment` (the server's id, label, version, capabilities) and `/api/health` (only the app name). Everything else answers "pair this device".
 
 ## Troubleshooting
 
-**`serve --tunnel` says "no account on this machine yet".** Run `perseva login` on this machine first; the credentials are per machine.
-
 **The server does not start and says its data "was written by a newer Perseva".** An older version was started on data a newer one had already changed, which happens when a version is put back without its data. Nothing was changed. Install the version the message names (or a newer one), or put back the copy of the data from before that update.
 
-**The tunnel stays on "retrying".** The server is running and usable locally; the public hop is not verified yet. Wait a minute (Cloudflare needs a moment on a fresh address), then check `journalctl`/the terminal for the reason. If it never comes up, `perseva logout && perseva login` issues a fresh address.
-
-**Path B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; `docker compose logs caddy` shows the reason.
+**Paths A and B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; `docker compose logs caddy` shows the reason.
 
 **"forbidden: pair this device to use the server remotely" / "this request came through a proxy".** Expected before pairing, and for tools that call the API without a session. Pair the device. Scripts send `Authorization: Bearer <token>` with the token from the pairing response instead of a cookie.
 
@@ -441,7 +415,7 @@ Read this before putting anything else in front of the server.
 
 **What does the server think it is?** `https://<address>/.well-known/perseva/environment` is public and shows its id, label, version and capabilities; `perseva status` prints the same on the server.
 
-**Something else.** `journalctl -u perseva --since -10m` (or `docker compose logs omb --tail 100`) shows the server's startup lines. Paste them with your question in the community channel.
+**Something else.** `journalctl -u perseva --since -10m` (or `docker compose logs psv --tail 100`) shows the server's startup lines. Paste them with your question in the community channel.
 
 ### Ubuntu 24.04 browser sandbox
 

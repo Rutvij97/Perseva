@@ -3,7 +3,6 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { InstanceInfo } from "@/state/store";
 
 const fx = vi.hoisted(() => ({ refreshInstances: vi.fn() }));
@@ -23,7 +22,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  setLocale("en");
   fx.refreshInstances.mockReset();
   host = document.createElement("div");
   document.body.append(host);

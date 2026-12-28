@@ -43,7 +43,7 @@ function callAtlas() {
 
 beforeEach(() => {
   fixture.bots = [atlas];
-  vi.stubGlobal("window", { ogb: { speechStop: vi.fn(async () => {}) } });
+  vi.stubGlobal("window", { psv: { speechStop: vi.fn(async () => {}) } });
 });
 afterEach(() => {
   resetLiveMedia();

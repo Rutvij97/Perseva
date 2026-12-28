@@ -51,7 +51,7 @@ import {
 } from "../../shared/skill-request";
 import type { Routine, RoutineInput, RoutineRun, RoutineRunStatusFilter } from "@/lib/routines";
 import type { WebhookAttempt, WebhookIngressStatus, WebhookTrigger } from "@/lib/webhooks";
-import { duplicateBotProfile, restrictedCopyRequest } from "@/lib/bot-duplicate";
+import { duplicateBotAccess, duplicateBotProfile, restrictedCopyRequest } from "@/lib/bot-duplicate";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { placeUnreadDivider, threadOpensUnread, threadReadCursor, unreadDividerFor, type UnreadDivider } from "@/lib/unread-divider";
 import type { ComputerStart } from "@/lib/computer-start";
@@ -319,7 +319,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   createdBy?: string; reportsTo?: string;
   composio?: boolean;
   connectorTools?: Record<string, ConnectorToolGrant>;
-  connectorScopes?: { apps: Record<string, "read" | "write"> }; phoneApps?: import("../../shared/phone-apps").PhoneApps;
+  connectorScopes?: { apps: Record<string, "read" | "write"> };
   outbound?: { policy: "ask" | "allow" };
   fallback?: Array<{ instanceId: string; model: string }>;
   browser?: boolean;
@@ -484,7 +484,7 @@ export interface InstanceInfo extends InstanceEndpointInfo {
     agentsMcp?: boolean;
     composioMcp?: boolean;
     /** the engine can mount the native Email tools (a connected app without Composio), the paired phone's app tools and the Data tools */
-    emailMcp?: boolean; deviceMcp?: boolean; dataMcp?: boolean;
+    emailMcp?: boolean; dataMcp?: boolean;
     browserMcp?: boolean;
     images?: boolean;
     effortLevels?: readonly EffortLevel[];
@@ -514,7 +514,6 @@ export type AppSettingsSection =
   | "decisionModel" | "imageGeneration"
   | "engines"
   | "companion"
-  | "remote"
   | "computer"
   | "logins"
   | "usage"
@@ -1185,7 +1184,7 @@ export function reducer(state: AppState, action: Action): AppState {
       if ((switchedThread || (before.awaitingThreadSnapshot && action.bot.threadId === before.threadId)) &&
           Array.isArray(action.bot.messages)) {
         // The slim deletion broadcast can beat the full snapshot; later duplicate snapshots must not overwrite newer messages.
-        return reducer(switching, { type: "taskSwitched", bot: { ...before, ...action.bot, computer: action.bot.computer, section: action.bot.section, toolScope: action.bot.toolScope, managedSections: action.bot.managedSections, messages: action.bot.messages, browserProfile: action.bot.browserProfile, vpsAlias: action.bot.vpsAlias, phoneApps: action.bot.phoneApps, onlyPeopleAdded: action.bot.onlyPeopleAdded } });
+        return reducer(switching, { type: "taskSwitched", bot: { ...before, ...action.bot, computer: action.bot.computer, section: action.bot.section, toolScope: action.bot.toolScope, managedSections: action.bot.managedSections, messages: action.bot.messages, browserProfile: action.bot.browserProfile, vpsAlias: action.bot.vpsAlias, onlyPeopleAdded: action.bot.onlyPeopleAdded } });
       }
       const patched = updateBot(switching, action.bot.id, (b) => ({
         ...b,
@@ -1198,7 +1197,7 @@ export function reducer(state: AppState, action: Action): AppState {
         computer: action.bot.computer,
         toolScope: action.bot.toolScope,
         section: action.bot.section, managedSections: action.bot.managedSections,
-        vpsAlias: action.bot.vpsAlias, phoneApps: action.bot.phoneApps, onlyPeopleAdded: action.bot.onlyPeopleAdded,
+        vpsAlias: action.bot.vpsAlias, onlyPeopleAdded: action.bot.onlyPeopleAdded,
         tasks: action.bot.tasks ? mergeTaskStamps(b.tasks, action.bot.tasks) : b.tasks,
         // Old approvals must never be sent to the replacement thread while its transcript loads.
         messages: switchedThread ? [] : b.messages,
@@ -1571,10 +1570,10 @@ export function reducer(state: AppState, action: Action): AppState {
         keepThreadModels: _keepThreadModels, threadId: _threadId, mainThreadChoice,
         computer,
         connectorTools,
-        connectorScopes, phoneApps,
+        connectorScopes,
         ...rest
       } = action.patch;
-      const botPatch: Partial<Bot> = { ...rest, ...(phoneApps !== undefined && { phoneApps: phoneApps ?? undefined }), ...(typeof mainThreadChoice === "string" && { mainThreadId: mainThreadChoice }) };
+      const botPatch: Partial<Bot> = { ...rest, ...(typeof mainThreadChoice === "string" && { mainThreadId: mainThreadChoice }) };
       if (computer === null) botPatch.computer = undefined;
       else if (computer !== undefined) botPatch.computer = computer;
       if (connectorTools === null) botPatch.connectorTools = undefined;
@@ -1907,8 +1906,8 @@ type TrustedApprovalBridge = {
 };
 
 export function desktopApprovalBridge(): TrustedApprovalBridge | undefined {
-  if (typeof window === "undefined" || !window.ogb?.approvals) return undefined;
-  return desktopCapabilitiesNow().host.packaged ? window.ogb.approvals : undefined;
+  if (typeof window === "undefined" || !window.psv?.approvals) return undefined;
+  return desktopCapabilitiesNow().host.packaged ? window.psv.approvals : undefined;
 }
 
 export async function persistTaskApproval(
@@ -2067,7 +2066,7 @@ export function runtimeFrameAction(event: RuntimeEvent): Action | null {
 export const StoreContext = createContext<{
   state: AppState;
   dispatch: React.Dispatch<Action>;
-  flushBotPatches: (botId: string) => Promise<BotAnnouncement | null>;
+  flushBotPatches: (botId: string, accessSaved?: boolean) => Promise<BotAnnouncement | null>; // accessSaved: before a turn starts; rejects when the bot's last access change did not save
   refreshInstances: (options?: { reportErrors?: boolean; cached?: boolean }) => Promise<void>;
   refreshModels: (instanceId: string) => Promise<void>;
 } | null>(null);
@@ -2156,7 +2155,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const taskWrite = threadId ? taskWrites.get(threadId)?.execution : undefined;
       const defaultWrites = [...taskWrites.values()].filter((write) => write.updatesDefault && expectedBots.some((bot) => bot.id === write.botId));
       await Promise.all([taskWrite, ...defaultWrites.map((write) => write.execution), ...expectedBots.map(async (expected) => {
-        const persisted = await botPatchQueue.flush(expected.id);
+        const persisted = await botPatchQueue.flush(expected.id, true).catch(() => { throw new Error(t("approvalMode.accessNotSaved")); });
         if (!persisted) return;
         const expectedSelection = expected.modelSelection;
         if (
@@ -2572,6 +2571,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const source = stateRef.current.bots.find((b) => b.id === action.botId);
           if (!source) break;
           const duplicateProfile = duplicateBotProfile(source);
+          const duplicateAccess = duplicateBotAccess(source);
           // A copy of a restricted bot is restricted from its first moment.
           api("/api/bots", {
             method: "POST",
@@ -2583,6 +2583,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 body: JSON.stringify(duplicateProfile),
               }).then(({ bot: patched }) => {
                 rawDispatch({ type: "botAdded", bot: { ...bot, ...patched, messages: bot.messages } });
+                if (!duplicateAccess) return;
+                return api(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify(duplicateAccess) })
+                  .then(({ bot: limited }) => rawDispatch({ type: "botPatched", bot: limited }));
               }),
             )
             .catch(showError);
@@ -2630,9 +2633,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               memberIds: action.memberIds,
               name: action.name,
               section: action.section,
-              ...(window.ogb?.remoteClient?.active
-                ? { setup: { bulletin: "", defaultResponder: { kind: "mentions" } } }
-                : {}),
             }),
           })
             .then(({ group }) => {
@@ -2905,14 +2905,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return () => rawDispatch({ type: "notificationsHydrated", notifications: Array.isArray(notifications) ? notifications : [] });
         },
       },
-      ...(window.ogb?.remoteClient?.active ? [] : [{
+      {
         key: "webhooks",
         request: async () => {
           const { webhooks, attempts, ingress } = snapshotArrays(await api("/api/webhooks"), "webhooks");
           return () =>
             rawDispatch({ type: "webhooksHydrated", webhooks, attempts: attempts ?? [], ingress });
         },
-      } satisfies PeripheralPart]),
+      },
     ];
     const partByKey = new Map(peripheralParts.map((part) => [part.key, part]));
     const schedulePeripheralRetry = (part: PeripheralPart, error?: Error) => {
@@ -3255,7 +3255,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [refreshInstances]);
 
   const flushBotPatches = useCallback(
-    (botId: string) => botPatchQueue.flush(botId),
+    (botId: string, accessSaved?: boolean) => botPatchQueue.flush(botId, accessSaved),
     [botPatchQueue],
   );
   const value = useMemo(

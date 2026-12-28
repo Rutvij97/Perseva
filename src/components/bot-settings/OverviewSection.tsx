@@ -122,7 +122,7 @@ export function OverviewSection({
         ) : (
           <ul className="mt-2 flex flex-col gap-1.5 text-[13px] leading-relaxed text-ink">
             {overview.reaches.map((line, i) => (
-              <li key={i}>{overviewLineText(line, overview.managedSections)}</li>
+              <li key={i}>{overviewLineText(line)}</li>
             ))}
           </ul>
         )}
@@ -132,7 +132,7 @@ export function OverviewSection({
         <div className="text-[15px] font-medium text-ink">{t("botOverview.wont")}</div>
         <ul className="mt-2 flex flex-col gap-1.5 text-[13px] leading-relaxed text-ink">
           {overview.wont.map((line, i) => (
-            <li key={i}>{overviewLineText(line, overview.managedSections)}</li>
+            <li key={i}>{overviewLineText(line)}</li>
           ))}
         </ul>
       </div>

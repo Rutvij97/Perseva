@@ -309,12 +309,12 @@ describe("a server kept off the managed service", () => {
     expect(broker.registrations()).toBe(1);
   });
 
-  it("OMB_COMPOSIO_BROKER=off: a server registers nothing and shows the needs-a-key state, even with a token on the volume", async () => {
+  it("PSV_COMPOSIO_BROKER=off: a server registers nothing and shows the needs-a-key state, even with a token on the volume", async () => {
     store(OLD);
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
-    vi.stubEnv("OMB_COMPOSIO_BROKER_URL", BROKER);
-    vi.stubEnv("OMB_COMPOSIO_BROKER", "off");
+    vi.stubEnv("PSV_COMPOSIO_BROKER_URL", BROKER);
+    vi.stubEnv("PSV_COMPOSIO_BROKER", "off");
     const apply = vi.fn();
     startServerConnectedApps({ server: true, dataDir, apply });
     startServerConnectedApps({ server: false, dataDir, apply });
@@ -335,8 +335,8 @@ describe("a server kept off the managed service", () => {
   it("registers nothing on a server that was handed its access in its environment", async () => {
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
-    vi.stubEnv("OMB_COMPOSIO_BROKER_URL", BROKER);
-    vi.stubEnv("OMB_COMPOSIO_BROKER_TOKEN", OLD);
+    vi.stubEnv("PSV_COMPOSIO_BROKER_URL", BROKER);
+    vi.stubEnv("PSV_COMPOSIO_BROKER_TOKEN", OLD);
     const apply = vi.fn();
     startServerConnectedApps({ server: true, dataDir, apply });
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -346,12 +346,12 @@ describe("a server kept off the managed service", () => {
   });
 
   it("the switch also wins over a token named in the server's environment", async () => {
-    vi.stubEnv("OMB_COMPOSIO_BROKER_URL", BROKER);
-    vi.stubEnv("OMB_COMPOSIO_BROKER_TOKEN", OLD);
+    vi.stubEnv("PSV_COMPOSIO_BROKER_URL", BROKER);
+    vi.stubEnv("PSV_COMPOSIO_BROKER_TOKEN", OLD);
     vi.resetModules();
     const fresh = await import("./composio-broker-access.ts");
     expect(fresh.brokerAccess()).toEqual({ url: BROKER, token: OLD });
-    vi.stubEnv("OMB_COMPOSIO_BROKER", "off");
+    vi.stubEnv("PSV_COMPOSIO_BROKER", "off");
     expect(fresh.brokerAccess()).toBeNull();
   });
 });

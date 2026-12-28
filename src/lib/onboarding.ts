@@ -43,9 +43,8 @@ export function welcomeViewer(session: unknown): WelcomeViewer {
 
 export function welcomeDue(
   config: { onboarding?: OnboardingStatus } | null | undefined,
-  options: { remoteClient: boolean; legacyDone: boolean; hosted?: boolean; canSave?: boolean },
+  options: { legacyDone: boolean; hosted?: boolean; canSave?: boolean },
 ): boolean {
-  if (options.remoteClient) return false;
   if (options.canSave === false) return false;
   if (options.hosted && options.canSave !== true) return false;
   if (!config) return false;
@@ -101,7 +100,7 @@ export function resumeBeat(beats: readonly BeatId[], saved: BeatId | undefined):
   return saved && beats.includes(saved) ? saved : beats[0] ?? "meet";
 }
 
-const WELCOME_FINISHED_KEY = "omb.onboarding.welcomeFinished";
+const WELCOME_FINISHED_KEY = "psv.onboarding.welcomeFinished";
 /** The first-run welcome ended in this app session (never a replay): the full-screen Cloud Pro popup waits for a later
  * launch rather than following it. Kept for the window's session, so a reload counts as the same launch. */
 // Where browser storage is blocked, this page's memory stands in for it.
@@ -123,11 +122,11 @@ export function welcomeFinishedThisLaunch(): boolean {
 
 
 export function organisationSignIn<Bridge>(
-  ogb: { organization?: Bridge; remoteClient?: { active?: boolean } } | undefined,
+  psv: { organization?: Bridge } | undefined,
   options: { hosted: boolean },
 ): Bridge | undefined {
-  if (options.hosted || !ogb || ogb.remoteClient?.active === true) return undefined;
-  return ogb.organization;
+  if (options.hosted || !psv) return undefined;
+  return psv.organization;
 }
 
 export function companyModelCount(state: { providers?: Array<{ configured: boolean; models: string[] }> } | null): number {

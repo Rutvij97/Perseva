@@ -1,6 +1,7 @@
 // Copyright (c) 2026 the Perseva authors.
 import type { EngineUsage } from "../../core/ports.ts";
 import type { Admission, AdmissionToken } from "../../core/usage/governor.ts";
+import { USAGE_LIMIT } from "../drivers/retry.ts";
 
 type TextCall = (prompt: string, options?: never) => Promise<string>;
 
@@ -17,7 +18,11 @@ export interface BackgroundGate {
   admit(): Admission;
   record(token: AdmissionToken, usage: EngineUsage): void;
   cancel(token: AdmissionToken): void;
+  /** A call met the provider's limit: background work pauses, as it does when a turn meets one. */
+  limitMet?(): void;
 }
+
+const TIMED_OUT = /\btim(?:ed|e) ?out\b|\baborted\b/i;
 
 /** A text call reports no usage of its own (measured: every side job's call returns its text alone), so what it used
  * is taken from the sizes of what went in and what came out, and marked as an estimate. */
@@ -26,7 +31,7 @@ export function estimatedUsage(prompt: string, answer: string): EngineUsage {
 }
 
 /** The same engine, with every text call asked of the governor first and counted afterwards. A call that is held is not
- * made and throws `BackgroundHeld`; one that fails gives its admission back. */
+ * made and throws `BackgroundHeld`; one that fails gives its admission back, unless it ran out of time. */
 export function governedText<E extends { generateText?: (...args: never[]) => Promise<string> }>(engine: E | null, gate: BackgroundGate): (E & { held?: () => string | null }) | null {
   if (!engine?.generateText) return engine;
   const call = engine.generateText.bind(engine) as unknown as TextCall;
@@ -37,7 +42,10 @@ export function governedText<E extends { generateText?: (...args: never[]) => Pr
     try {
       answer = await call(prompt, options);
     } catch (error) {
-      gate.cancel(admission.token);
+      const said = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+      if (USAGE_LIMIT.test(said)) gate.limitMet?.();
+      // A call that ran out of time was sent and read by the model: what went in is counted. Any other failure gives its place back.
+      if (TIMED_OUT.test(said)) gate.record(admission.token, estimatedUsage(prompt, "")); else gate.cancel(admission.token);
       throw error;
     }
     gate.record(admission.token, estimatedUsage(prompt, typeof answer === "string" ? answer : ""));

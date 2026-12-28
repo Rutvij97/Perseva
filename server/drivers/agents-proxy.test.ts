@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { childEnv } from "../testing/omb-env.ts";
+import { childEnv } from "../testing/psv-env.ts";
 import { ToolResults } from "../tool-results.ts";
 import { waitForExit } from "../testing/cleanup.ts";
 import { fullInputSchema } from "./agents-catalog.ts";
@@ -465,17 +465,18 @@ beforeAll(async () => {
       ...childEnv(),
       // Recalled lines are dated on the machine's clock, so the proxy runs in a fixed zone (+05:30).
       TZ: "Asia/Kolkata",
-      OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
-      OMB_BOT_ID: "bot-asker",
-      OMB_THREAD_ID: "thread-asker-routine",
-      OMB_COMMS_TOKEN: TOKEN,
-      OMB_TURN_DEPTH: "0",
-      OMB_SKILL_AUTHORING_ENABLED: "1",
-      OMB_SHARED_COMPUTERS_ENABLED: "1",
+      PSV_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
+      PSV_BOT_ID: "bot-asker",
+      PSV_THREAD_ID: "thread-asker-routine",
+      PSV_COMMS_TOKEN: TOKEN,
+      PSV_TURN_DEPTH: "0",
+      PSV_SKILL_AUTHORING_ENABLED: "1",
+      PSV_SHARED_COMPUTERS_ENABLED: "1",
       // A Chief's turn, so the Chief-only team tools are mounted too.
-      OMB_CHIEF_OF_STAFF: "1",
+      PSV_CHIEF_OF_STAFF: "1",
       // A person's own request, which may pick its computer.
-      OMB_COMPUTER_SELECTION: "1",
+      PSV_COMPUTER_SELECTION: "1",
+      PSV_LEAVES_COMMANDS: "1",
     },
     stdio: ["pipe", "pipe", "inherit"],
   });
@@ -2195,10 +2196,10 @@ describe("standing external runtime", () => {
 
   beforeAll(async () => {
     external = spawn(process.execPath, [PROXY], {
-      env: { ...childEnv(), OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`, OMB_BOT_ID: "bot-asker",
-        OMB_THREAD_ID: "thread-asker-routine", OMB_COMMS_TOKEN: TOKEN, OMB_TURN_DEPTH: "0",
-        OMB_EXTERNAL_RUNTIME: "1", OMB_ROOM_TURN: "1", OMB_OWN_THREAD_CREATION: "1",
-        OMB_SKILL_AUTHORING_ENABLED: "1", OMB_SHARED_COMPUTERS_ENABLED: "1" },
+      env: { ...childEnv(), PSV_HARNESS_URL: `http://127.0.0.1:${stubPort}`, PSV_BOT_ID: "bot-asker",
+        PSV_THREAD_ID: "thread-asker-routine", PSV_COMMS_TOKEN: TOKEN, PSV_TURN_DEPTH: "0",
+        PSV_EXTERNAL_RUNTIME: "1", PSV_ROOM_TURN: "1", PSV_OWN_THREAD_CREATION: "1",
+        PSV_SKILL_AUTHORING_ENABLED: "1", PSV_SHARED_COMPUTERS_ENABLED: "1", PSV_LEAVES_COMMANDS: "1" },
       stdio: ["pipe", "pipe", "inherit"],
     });
     let buffer = "";
@@ -2290,13 +2291,13 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
     gated = spawn(process.execPath, [PROXY], {
       env: {
         ...childEnv(),
-        OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
-        OMB_BOT_ID: "bot-asker",
-        OMB_THREAD_ID: "thread-asker-routine",
-        OMB_COMMS_TOKEN: TOKEN,
-        OMB_TURN_DEPTH: "0",
-        OMB_SKILL_AUTHORING_ENABLED: "1",
-        // deliberately no OMB_SHARED_COMPUTERS_ENABLED or OMB_CHIEF_OF_STAFF
+        PSV_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
+        PSV_BOT_ID: "bot-asker",
+        PSV_THREAD_ID: "thread-asker-routine",
+        PSV_COMMS_TOKEN: TOKEN,
+        PSV_TURN_DEPTH: "0",
+        PSV_SKILL_AUTHORING_ENABLED: "1",
+        // deliberately no PSV_SHARED_COMPUTERS_ENABLED or PSV_CHIEF_OF_STAFF
       },
       stdio: ["pipe", "pipe", "inherit"],
     });
@@ -2445,8 +2446,8 @@ describe("tool bridge", () => {
   function startProxy(env: Record<string, string>): Rpc {
     const proxy = spawn(process.execPath, [PROXY], {
       env: {
-        ...childEnv(), TZ: "Asia/Kolkata", OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`, OMB_BOT_ID: "bot-asker",
-        OMB_THREAD_ID: "thread-asker-routine", OMB_COMMS_TOKEN: TOKEN, OMB_TURN_DEPTH: "0", ...env,
+        ...childEnv(), TZ: "Asia/Kolkata", PSV_HARNESS_URL: `http://127.0.0.1:${stubPort}`, PSV_BOT_ID: "bot-asker",
+        PSV_THREAD_ID: "thread-asker-routine", PSV_COMMS_TOKEN: TOKEN, PSV_TURN_DEPTH: "0", ...env,
       },
       stdio: ["pipe", "pipe", "inherit"],
     });
@@ -2475,7 +2476,7 @@ describe("tool bridge", () => {
   }
 
   /** The main child's switches: a Chief with skills and shared computers. */
-  const CHIEF = { OMB_SKILL_AUTHORING_ENABLED: "1", OMB_SHARED_COMPUTERS_ENABLED: "1", OMB_CHIEF_OF_STAFF: "1", OMB_COMPUTER_SELECTION: "1" };
+  const CHIEF = { PSV_SKILL_AUTHORING_ENABLED: "1", PSV_SHARED_COMPUTERS_ENABLED: "1", PSV_CHIEF_OF_STAFF: "1", PSV_COMPUTER_SELECTION: "1", PSV_LEAVES_COMMANDS: "1" };
   const CHIEF_ONLY = ["create_bot", "list_team_setup", "propose_team_setup", "propose_bot_deletion", "manage_room", "retry_thread"];
   const HOT = ["tool_result_read", "list_room_targets", "coordinate_bots", "list_bots", "list_rooms", "select_computer", "attach_file", "post_to_room", "request_credential", "request_sign_in", "fill_login", "message_person", "memory_update",
     "goal_open", "goal_items", "goal_finish", "goal_read", "note", "remember_thing", "soul_update", "run_command", "job"];
@@ -2496,10 +2497,10 @@ describe("tool bridge", () => {
   };
 
   beforeAll(async () => {
-    chief = startProxy({ ...CHIEF, OMB_AGENTS_TOOL_BRIDGE: "1" });
+    chief = startProxy({ ...CHIEF, PSV_AGENTS_TOOL_BRIDGE: "1" });
     // not a Chief, nothing optional, a person's own request: bridged
-    plain = startProxy({ OMB_COMPUTER_SELECTION: "1", OMB_AGENTS_TOOL_BRIDGE: "1" });
-    off = startProxy({ ...CHIEF, OMB_AGENTS_TOOL_BRIDGE: "0" });
+    plain = startProxy({ PSV_COMPUTER_SELECTION: "1", PSV_LEAVES_COMMANDS: "1", PSV_AGENTS_TOOL_BRIDGE: "1" });
+    off = startProxy({ ...CHIEF, PSV_AGENTS_TOOL_BRIDGE: "0" });
     for (const proxy of [chief, plain, off]) {
       expect((await proxy("initialize", { protocolVersion: "2024-11-05" })).result.serverInfo.name).toBe("perseva-agents");
     }

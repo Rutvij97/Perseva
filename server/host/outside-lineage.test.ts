@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import "../server-line-packs.ts";
 import { CLOUD_OUTSIDE_KEY } from "../cloud-sharing.ts";
 import type { HandoffView } from "../coordinator.ts";
 import type { RoutineRun } from "../routines.ts";
 import { createOutsideLineage, type OutsideLineageDeps } from "./outside-lineage.ts";
 
 function world(over: Partial<OutsideLineageDeps> = {}) {
-  const tasks = new Map<string, { threadId: string; outside?: true }>();
+  const tasks = new Map<string, { threadId: string; outside?: true; confined?: true }>();
   for (const threadId of ["chat", "hook-run", "teammate", "results", "person-work"]) tasks.set(threadId, { threadId });
   const lines = new Map<string, Array<Record<string, unknown>>>();
   const rooms = new Set<string>();
@@ -16,7 +15,7 @@ function world(over: Partial<OutsideLineageDeps> = {}) {
   const store = {
     botByThread: (threadId: string) => (tasks.has(threadId) ? { id: "bot" } : null),
     taskByThread: (_botId: string, threadId: string) => tasks.get(threadId),
-    patchTask: (_botId: string, threadId: string, patch: { outside?: true }) => { Object.assign(tasks.get(threadId)!, patch); },
+    patchTask: (_botId: string, threadId: string, patch: { outside?: true; confined?: true }) => { Object.assign(tasks.get(threadId)!, patch); },
     messagesFor: (threadId: string) => lines.get(threadId) ?? [],
     groupByThread: (threadId: string) => (rooms.has(threadId) ? { id: threadId } : undefined),
     appendMessage: (threadId: string, row: Record<string, unknown>) => { lines.set(threadId, [...(lines.get(threadId) ?? []), row]); return row; },
@@ -85,13 +84,60 @@ describe("work from outside stays with that work", () => {
     expect(solo.lineage.handsNoLevel("hook-run")).toBe(true);
   });
 
-  it("off a Cloud nothing is confined, and the record only stops a level travelling", () => {
+  it("off a Cloud an outside record alone confines nothing, and only stops a level travelling", () => {
     const desktop = world({ home: false, team: false });
     desktop.lineage.mark("hook-run");
+    desktop.runs.set("hook-run", webhookRun("hook-run"));
     expect(desktop.lineage.cloudGuestDriven("hook-run")).toBe(false);
     expect(desktop.lineage.mayReach("hook-run", "person-work")).toBe(true);
+    expect(desktop.lineage.mayMakeRoutines("hook-run")).toBe(true);
     expect(desktop.lineage.handsNoLevel("hook-run")).toBe(true);
     expect(desktop.lineage.handsNoLevel("chat")).toBe(false);
+    desktop.lineage.personLineConfined("hook-run");
+    expect(desktop.lines.get("hook-run")).toBeUndefined();
+  });
+
+  it("off a Cloud a confined trigger's run is confined while it works, and its conversation for good", () => {
+    const desktop = world({ home: false, team: false });
+    desktop.runs.set("hook-run", webhookRun("hook-run", { confined: true }));
+    expect(desktop.lineage.cloudGuestDriven("hook-run")).toBe(true);
+    expect(desktop.lineage.cloudGuestDriven("chat")).toBe(false);
+    desktop.lineage.mark("hook-run", true);
+    desktop.runs.clear();
+    expect(desktop.tasks.get("hook-run")).toMatchObject({ outside: true, confined: true });
+    expect(desktop.lineage.cloudGuestDriven("hook-run")).toBe(true);
+    // A record made before by a trigger that runs at its bot's own level gains the mark when confined work reaches it.
+    desktop.lineage.mark("results");
+    desktop.lineage.mark("results", true);
+    expect(desktop.tasks.get("results")?.confined).toBe(true);
+  });
+
+  it("off a Cloud confined work stays where it is: it reaches nothing unconfined, makes no routine, and what it starts is confined", () => {
+    const desktop = world({ home: false, team: false });
+    desktop.lineage.mark("hook-run", true);
+    expect(desktop.lineage.mayReach("hook-run", "person-work")).toBe(false);
+    expect(desktop.lineage.mayReach("person-work", "hook-run")).toBe(true);
+    expect(desktop.lineage.mayMakeRoutines("hook-run")).toBe(false);
+    expect(desktop.lineage.routineRunsConfined("any")).toBe(false);
+    expect(desktop.lineage.outsideWorkStaysHere("hook-run")).toBe(true);
+    desktop.lineage.carry("hook-run", "teammate");
+    expect(desktop.tasks.get("teammate")).toMatchObject({ outside: true, confined: true });
+    // Work it hands a teammate is confined in the teammate's conversation while the hand-off is open.
+    desktop.nodes.set("root", { id: "root", rootId: "root", threadId: "hook-run", botId: "bot", status: "waiting" } as HandoffView);
+    desktop.nodes.set("kid", { id: "kid", rootId: "root", parentId: "root", threadId: "person-work", botId: "bot", status: "queued" } as HandoffView);
+    expect(desktop.lineage.cloudGuestDriven("person-work")).toBe(true);
+    expect(desktop.lineage.cloudGuestDrivenHandoff("kid")).toBe(true);
+    expect(desktop.lineage.confinedWhy("hook-run")).toMatch(/^Work from outside came into this conversation/);
+    desktop.lineage.personLineConfined("hook-run");
+    desktop.lineage.personLineConfined("hook-run");
+    expect(desktop.lines.get("hook-run")).toHaveLength(1);
+  });
+
+  it("settling off a Cloud puts the mark back on what a confined trigger's run was working in", () => {
+    const desktop = world({ home: false, team: false });
+    desktop.lineage.settle([webhookRun("hook-run", { confined: true }), webhookRun("teammate")], () => undefined);
+    expect(desktop.tasks.get("hook-run")?.confined).toBe(true);
+    expect(desktop.tasks.get("teammate")).toEqual({ threadId: "teammate", outside: true });
   });
 
   it("settles at each start from what ran before: own run threads, an event's own chat, work still handed on", () => {
@@ -135,18 +181,14 @@ describe("work from outside stays with that work", () => {
   });
 });
 
-describe("confinement explanations follow the conversation language without choosing branches by translated text", () => {
-  it.each([
-    ["en", "Work from outside came into this conversation", "This bot's AI can't run it that way.", "This conversation is from before the Cloud was only yours"],
-    ["pt-br", "Esta conversa recebeu trabalho de fora", "A IA deste bot não pode trabalhar dessa forma.", "Esta conversa é de antes de o Cloud ser só seu"],
-    ["de", "Arbeit von außerhalb ist in diese Unterhaltung gelangt", "Die KI dieses Bots kann so nicht arbeiten.", "Diese Unterhaltung stammt aus der Zeit, bevor die Cloud nur dir gehörte"],
-  ])("keeps both refusal branches in %s", (language, outside, prefix, old) => {
-    const w = world({ language: () => language });
+describe("the two refusals a conversation can get for a guest engine", () => {
+  it("says which one applies: outside work, or a conversation older than the private Cloud", () => {
+    const w = world();
     w.lineage.mark("hook-run");
-    expect(w.lineage.confinedWhy("hook-run")).toContain(outside);
-    expect(w.lineage.guestEngineRefusal("hook-run")).toContain(prefix);
-    expect(w.lineage.guestEngineRefusal("hook-run")).toContain(outside);
-    expect(w.lineage.guestEngineRefusal("chat")).toContain(old);
-    expect(w.lineage.guestEngineRefusal("chat")).not.toContain(prefix);
+    expect(w.lineage.confinedWhy("hook-run")).toContain("Work from outside came into this conversation");
+    expect(w.lineage.guestEngineRefusal("hook-run")).toContain("This bot's AI can't run it that way.");
+    expect(w.lineage.guestEngineRefusal("hook-run")).toContain("Work from outside came into this conversation");
+    expect(w.lineage.guestEngineRefusal("chat")).toContain("This conversation is from before the Cloud was only yours");
+    expect(w.lineage.guestEngineRefusal("chat")).not.toContain("This bot's AI can't run it that way.");
   });
 });

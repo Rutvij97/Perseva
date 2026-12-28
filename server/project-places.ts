@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { writeFileAtomic } from "./atomic.ts";
+import { keepDamagedState } from "./damaged-state.ts";
 
 /** `scope` names the project (or, for a conversation whose project can no longer be read, that conversation alone).
  * `shared`: the turn works in what the project's bots share, not in this bot's own. */
@@ -41,7 +42,7 @@ export function createProjectComputers(file: string) {
       known = stored.filter((one): one is ProjectComputer => Boolean(one) && typeof (one as ProjectComputer).owner === "string"
         && typeof (one as ProjectComputer).scope === "string" && ((one as ProjectComputer).botId === undefined || typeof (one as ProjectComputer).botId === "string"));
     }
-  } catch { /* none yet, or none that can be read: a computer is listed again the next time a turn is given it */ }
+  } catch { keepDamagedState(file); /* none yet, or none that can be read: a computer is listed again the next time a turn is given it */ }
   const save = () => writeFileAtomic(file, `${JSON.stringify(known, null, 2)}\n`, { mode: 0o600 });
   return {
     /** The owner name for this turn's computer, remembered the first time it is asked for. */

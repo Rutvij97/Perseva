@@ -14,6 +14,7 @@ import type { BotRecord } from "./store.ts";
 const MAX_REASON = 500;
 const STALE = "This bot's profile changed after this card was prepared. Ask the bot to review it and propose again.";
 const NO_SUCH_BOT = "That bot no longer exists";
+const SOUL_LOCKED = "This bot's character is locked: only the person changes it, in the bot's settings. Propose the other changes without it.";
 const LABELS: Record<Exclude<(typeof PROFILE_REQUEST_FIELDS)[number], "soul" | "cwd">, string> = {
   name: "Name",
   title: "Title",
@@ -227,12 +228,14 @@ export class ProfileRequestService {
     return this.prepare(args);
   }
 
-  submit(args: Parameters<ProfileRequestService["propose"]>[0]) {
-    const proposal = this.prepare(args, true);
+  /** `soulChecked`: the change comes from the bot's own character tool, which has already held it to the lock, the
+   * daily limit and the trial; no other caller may say so. */
+  submit(args: Parameters<ProfileRequestService["propose"]>[0], opts: { soulChecked?: boolean } = {}) {
+    const proposal = this.prepare(args, true, opts.soulChecked === true);
     return { ...proposal, state: proposal.result ? "applied" as const : "pending" as const };
   }
 
-  private prepare(args: Parameters<ProfileRequestService["propose"]>[0], submitted = false): {
+  private prepare(args: Parameters<ProfileRequestService["propose"]>[0], submitted = false, soulChecked = false): {
     requestId: string; messageId: string; title: string; summary: string; detail: string;
     result?: Extract<ResolveProfileRequestResult, { state: "applied" }>;
     appliedBy?: DirectApply;
@@ -270,6 +273,7 @@ export class ProfileRequestService {
     if (Object.keys(finalChanges).length === 0) {
       throw new ProfileRequestError("Nothing would change");
     }
+    if (finalChanges.soul !== undefined && target.soulMode === "locked") throw new ProfileRequestError(SOUL_LOCKED, 403);
 
     const requestId = newId();
     const targetName = redactSecretsInText(target.name);
@@ -289,7 +293,9 @@ export class ProfileRequestService {
 
     const copy = profileCardCopy({ name: targetName, crossBot }, snapshot, before, finalChanges, reason);
     const grant = submitted ? this.autoApply?.(args.botId, args.threadId, targetBotId) ?? null : null;
-    const automatic = grant !== null;
+    // A character already written is changed here only on the person's yes: the bot's own way to revise it is the soul
+    // tool, which keeps its daily limit and its trial. Writing the first one is setup, and applies.
+    const automatic = grant !== null && (finalChanges.soul === undefined || !snapshot.soul.trim() || soulChecked);
     const persistence = this.canPersist?.(args.botId, args.threadId, !automatic);
     if (persistence && !persistence.ok) {
       throw new ProfileRequestError(persistence.error, persistence.status);

@@ -10,7 +10,7 @@ import { installCloudSend, openOwnerSession } from "./cloud-send-main.mjs";
 import { installTeamMove } from "./team-move-main.mjs";
 
 const LOCAL = "http://127.0.0.1:4100";
-const CLOUD = "https://omb-u-1.fly.dev";
+const CLOUD = "https://psv-u-1.fly.dev";
 const summary = (items) => ({ v: 1, appVersion: "0.1.117", items });
 const bot = (id, parts, extra = {}) => ({ key: itemKey.bot(id), kind: "bot", label: id, id, parts, ...extra });
 
@@ -183,13 +183,13 @@ test("My Cloud's page is told names of bots and counts, with an opaque signature
 
 test("an owner session is made only at the person's own Cloud, and nothing is sent to an origin a grant names instead", async () => {
   const fetched = [];
-  const fetchImpl = async (url, init) => { fetched.push([url, init?.headers?.authorization ?? null]); return new Response(JSON.stringify({ token: "omb_sess_fake" }), { status: 200 }); };
+  const fetchImpl = async (url, init) => { fetched.push([url, init?.headers?.authorization ?? null]); return new Response(JSON.stringify({ token: "psv_sess_fake" }), { status: 200 }); };
   await assert.rejects(openOwnerSession({ origin: CLOUD, grant: async () => ({ origin: "https://attacker.example", code: "C" }) }, fetchImpl), /not ready/);
   assert.deepEqual(fetched, []);
   const session = await openOwnerSession({ origin: CLOUD, grant: async () => ({ origin: CLOUD, code: "C" }) }, fetchImpl);
   await session.call("GET", "/api/cloud-send");
   await session.close();
-  assert.deepEqual(fetched.map(([url, auth]) => [url.replace(CLOUD, ""), auth]), [["/api/auth/pair", null], ["/api/cloud-send", "Bearer omb_sess_fake"], ["/api/auth/logout", "Bearer omb_sess_fake"]]);
+  assert.deepEqual(fetched.map(([url, auth]) => [url.replace(CLOUD, ""), auth]), [["/api/auth/pair", null], ["/api/cloud-send", "Bearer psv_sess_fake"], ["/api/auth/logout", "Bearer psv_sess_fake"]]);
 });
 
 test("either page asks only for the move's line, its Try again and closing it; nothing else of a send is left", async () => {
@@ -587,7 +587,7 @@ test("an owner session that could not open says whether nothing answered or My C
 
 
 test("closing the move's done line closes the move's own send result with it, so My Cloud's page says it once", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "omb-move-line-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-move-line-"));
   const file = join(dir, "cloud-send.json");
   const result = { bots: ["Ember"], updatedBots: [], skills: 0, logins: 0, onePassword: false, settings: [], chats: null, failed: [], notes: [] };
   writeFileSync(file, JSON.stringify({ v: 1, clouds: { [CLOUD]: { sent: {}, off: {}, dismissed: "", last: { at: 7, reason: "move", result }, whole: null, chats: {}, created: {}, release: [], files: {}, on: {} } } }));

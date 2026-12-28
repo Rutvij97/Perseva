@@ -2,6 +2,7 @@
 // {error, retryAfter} (seconds, also Retry-After). And asking that endpoint's origin what became of the reports this app
 // sent (POST /api/bug-reports/status): the same way on the desktop and on a Cloud, which also signs its question with the
 // bootstrap secret it shares with the Admin, so the Admin can tell whether its plan still runs.
+import { earlierForm } from "../shared/earlier-names.ts";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 
@@ -20,11 +21,11 @@ export type SendOutcome =
   /** The endpoint refused this report; sending it again would be refused again. */
   | { ok: false; retry: false; why: "refused"; detail: string };
 
-/** OMB_BUG_REPORT_URL (an https address, or http on this machine's loopback, for fixtures), else the receiver this
+/** PSV_BUG_REPORT_URL (an https address, or http on this machine's loopback, for fixtures), else the receiver this
  * edition's error reports go to, at BUG_REPORT_PATH: one place for what the app saw fail and for what a person says
- * failed, with the same switch off (OMB_ERROR_REPORTS=off). A server run from source has no receiver, so none is sent. */
+ * failed, with the same switch off (PSV_ERROR_REPORTS=off). A server run from source has no receiver, so none is sent. */
 export function bugReportEndpoint(env: NodeJS.ProcessEnv, receiver: string | null = errorReportReceiver(env)): string {
-  const explicit = env.OMB_BUG_REPORT_URL?.trim();
+  const explicit = env.PSV_BUG_REPORT_URL?.trim();
   if (explicit) {
     try {
       const url = new URL(explicit);
@@ -104,7 +105,8 @@ export interface ReportStatusHome { machineId: string; bootstrapSecret: string }
  * request can be replayed here or the other way. */
 export function bugReportsHomeSignature(secret: string, machineId: string, timestamp: string, nonce: string, body: string): string {
   const bodyHash = createHash("sha256").update(body).digest("base64url");
-  return createHmac("sha256", secret).update(`omb-bug-reports-v1\n${machineId}\n${timestamp}\n${nonce}\n${bodyHash}`).digest("base64url");
+  // The signing string keeps the spelling the other side verifies: its label as it was first written.
+  return createHmac("sha256", secret).update(`${earlierForm("psv-bug-reports-v1")}\n${machineId}\n${timestamp}\n${nonce}\n${bodyHash}`).digest("base64url");
 }
 
 /** The question's address: the report endpoint's origin, at BUG_REPORT_STATUS_PATH. */
@@ -116,8 +118,8 @@ export async function askReportStatus(endpoint: string, question: ReportStatusQu
   if (!endpoint) return null;
   const body = JSON.stringify({ installId: question.installId, ids: question.ids.slice(0, BUG_REPORT_STATUS_MAX_IDS) });
   const timestamp = String(Math.floor(now() / 1000)), nonce = randomBytes(18).toString("base64url");
-  const signed: Record<string, string> = home ? { "x-omb-cloud-machine": home.machineId, "x-omb-cloud-timestamp": timestamp, "x-omb-cloud-nonce": nonce,
-    "x-omb-cloud-signature": `v1=${bugReportsHomeSignature(home.bootstrapSecret, home.machineId, timestamp, nonce, body)}` } : {};
+  const signed: Record<string, string> = home ? { "x-psv-cloud-machine": home.machineId, "x-psv-cloud-timestamp": timestamp, "x-psv-cloud-nonce": nonce,
+    "x-psv-cloud-signature": `v1=${bugReportsHomeSignature(home.bootstrapSecret, home.machineId, timestamp, nonce, body)}` } : {};
   try {
     const response = await fetcher(endpoint, { method: "POST", redirect: "error", cache: "no-store", body, signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       headers: { accept: "application/json", "content-type": "application/json", ...signed } });

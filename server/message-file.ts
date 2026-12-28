@@ -411,7 +411,8 @@ export async function openMessageFile(
 
     let handle: FileHandle | undefined;
     try {
-      const noFollow = typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : 0;
+      // Non-blocking: the open of a pipe with no writer never returns, and each one holds a file thread of the server.
+      const noFollow = (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
       handle = await open(canonicalBefore, constants.O_RDONLY | noFollow);
       const opened = await handle.stat();
       if (opened.isDirectory()) throw statusError(400, "the link points to a folder, not a file", "directory");

@@ -1,7 +1,6 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { AppSettingsSection } from "@/state/store";
 import type { Switch } from "./SettingsPrimitives";
 import { SECTIONS, SETTINGS_GROUPS, SettingsModal } from "./SettingsModal";
@@ -74,12 +73,10 @@ beforeEach(() => {
   fixture.config = {};
   vi.stubGlobal("window", {});
   vi.stubGlobal("document", { documentElement: { dataset: {} } });
-  setLocale("en");
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  setLocale("en");
 });
 
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
@@ -106,7 +103,7 @@ describe("Settings rail groups", () => {
   });
 
   it("shows every desktop page under its labelled group", () => {
-    vi.stubGlobal("window", { ogb: { environments: {}, organization: {} } });
+    vi.stubGlobal("window", { psv: { environments: {}, organization: {} } });
     const html = render();
     for (const label of ["You", "Every bot", "Connections", "People", "Account", "Advanced"]) expect(html).toContain(`>${label}</div>`);
     expect(html).toContain("glass-surface");
@@ -130,17 +127,9 @@ describe("Settings rail groups", () => {
     expect(Object.values(groups).flat()).not.toContain("desktopWorkspaces");
     expect(Object.values(groups).flat()).not.toContain("cloudAccount");
   });
-  it("shows a paired remote client only Appearance, Remote access and Servers", () => {
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true }, environments: {}, organization: {}, cloudAccount: {} } });
-    expect(rail(render())).toEqual({ you: ["appearance"], connections: ["desktopWorkspaces", "companion"] });
-  });
 
   it("lands the old deep links where their cards now live", () => {
-    vi.stubGlobal("window", { ogb: { environments: {} } });
-    fixture.section = "remote" as AppSettingsSection;
-    expect(render()).toContain('data-settings-section="desktopWorkspaces" aria-current="page"');
-    vi.stubGlobal("window", { ogb: {} });
-    expect(render()).toContain('data-settings-section="companion" aria-current="page"');
+    vi.stubGlobal("window", { psv: {} });
     fixture.section = "connections";
     expect(render()).toContain('data-settings-section="connections" aria-current="page"');
   });

@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 
 const owner = randomBytes(32).toString("base64url");
 const realFetch = globalThis.fetch;
@@ -13,7 +13,7 @@ const PARQUET = Buffer.concat([Buffer.from("PAR1"), randomBytes(2_048), Buffer.f
 
 beforeAll(async () => {
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-perseva-desktop-owner": owner } });
-  fixture = await launchVerificationServer({ ...process.env, OMB_TEST_DESKTOP_OWNER_TOKEN: owner }, undefined, undefined, undefined, undefined, { scripted: true });
+  fixture = await launchVerificationServer({ ...process.env, PSV_TEST_DESKTOP_OWNER_TOKEN: owner }, undefined, undefined, undefined, undefined, { scripted: true });
 }, 90_000);
 afterAll(async () => {
   globalThis.fetch = realFetch;
@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 it("shows a dashboard folder inline, serves its Parquet to the frame by token only, and keeps other bots out", async () => {
-  const cli = (...args: string[]) => runControlOmb(args, { env: { PERSEVA_URL: fixture.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlPsv(args, { env: { PERSEVA_URL: fixture.info.url } }) as Promise<any>;
   const api = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${fixture.info.url}${path}`, { ...init, headers: { "content-type": "application/json" } });
     return { status: response.status, body: await response.json() as any };
@@ -77,7 +77,7 @@ it("shows a dashboard folder inline, serves its Parquet to the frame by token on
 }, 120_000);
 
 it("streams a folder's video to the card by byte range, and refuses it once the file is replaced", async () => {
-  const cli = (...args: string[]) => runControlOmb(args, { env: { PERSEVA_URL: fixture.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlPsv(args, { env: { PERSEVA_URL: fixture.info.url } }) as Promise<any>;
   const api = async (path: string) => (await fetch(`${fixture.info.url}${path}`, { headers: { "content-type": "application/json" } })).json() as Promise<any>;
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const reply = (botId: string) => readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((entry: any) => entry.botId === botId)

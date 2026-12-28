@@ -8,16 +8,16 @@ import { useStore } from "@/state/store";
 import { sharedComputersEnabled } from "@/lib/feature-flags";
 import { askToConfirm } from "@/components/ConfirmQuestions";
 
-type SavedWorkspaces = Awaited<ReturnType<NonNullable<NonNullable<Window["ogb"]>["environments"]>["state"]>>;
+type SavedWorkspaces = Awaited<ReturnType<NonNullable<NonNullable<Window["psv"]>["environments"]>["state"]>>;
 
 
 export function ConnectedWorkspacesSettings() {
-  const bridge = window.ogb?.environments;
+  const bridge = window.psv?.environments;
   // Security: the desktop bridge alone is not enough; never offer access the server refuses.
   const { state } = useStore();
-  const sharingOffered = sharedComputersEnabled(state.config) && Boolean(window.ogb?.computerSharing);
+  const sharingOffered = sharedComputersEnabled(state.config) && Boolean(window.psv?.computerSharing);
   // A server of the person's own takes this computer without that flag, once they allow it in main's popup.
-  const sharing = window.ogb?.computerSharing;
+  const sharing = window.psv?.computerSharing;
   const [ownServers, setOwnServers] = useState<OwnServerSharing[]>([]);
   const [saved, setSaved] = useState<SavedWorkspaces | null>(null);
   const [busy, setBusy] = useState(false);
@@ -154,7 +154,7 @@ export function ConnectedWorkspacesSettings() {
     </Card>}
     <Card title={t("servers.yours.title")} subtitle={t("servers.yours.subtitle")}>
       {!saved ? <p role="status" className="text-[13px] text-ink-secondary">{t(error ? "servers.yours.loadFailed" : "servers.yours.loading")}</p> :
-        <ServerList saved={saved} busy={busy} sharingOffered={sharingOffered} ownServers={ownServers} appVersion={window.ogb?.app?.version ?? null} onShare={share}
+        <ServerList saved={saved} busy={busy} sharingOffered={sharingOffered} ownServers={ownServers} appVersion={window.psv?.app?.version ?? null} onShare={share}
           onSwitch={(id) => void perform(async () => {
             const result = await bridge.switch(id);
             if (result && result.ok === false) throw new Error(t("connectedWorkspaces.switchError"));

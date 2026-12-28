@@ -1,4 +1,5 @@
-// Words spoken on a Live call are never logged: such a turn shows `text=(spoken)`.
+// What a person typed or said is never logged: a message can open with a password or a key. Its length is enough to
+// trace a stuck turn; a turn spoken on a Live call shows `text=(spoken)`.
 
 export interface TurnStartLog {
   botId: string;
@@ -9,9 +10,7 @@ export interface TurnStartLog {
   spoken: boolean;
 }
 
-const LOGGED_CHARS = 70;
-
 export function turnStartLogLine(turn: TurnStartLog): string {
-  const text = turn.spoken ? "(spoken)" : JSON.stringify(turn.text.slice(0, LOGGED_CHARS));
-  return `[omb-turn] bot=${turn.botId} text=${text} images=${turn.images} depth=${turn.depth} card=${turn.card}`;
+  const text = turn.spoken ? "(spoken)" : `(${turn.text.length} chars)`;
+  return `[psv-turn] bot=${turn.botId} text=${text} images=${turn.images} depth=${turn.depth} card=${turn.card}`;
 }

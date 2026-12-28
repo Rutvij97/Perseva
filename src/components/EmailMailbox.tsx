@@ -9,6 +9,7 @@ import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { Select } from "./Select";
 import { outgoingFieldsOf, type EmailAccountView, type EmailOutgoingAnswer, type EmailOutgoingFields, type EmailSignInHint, type EmailTestAnswer } from "../../shared/email";
 import { ACTION_PILL } from "./action-pill";
+import { ConnectionUsers } from "./ConnectionUsers";
 
 export const EMAIL_PILL = ACTION_PILL;
 export const EMAIL_FIELD = "ui-field min-w-0";
@@ -109,10 +110,12 @@ export function EmailSignInNote({ hint }: { hint: EmailSignInHint }) {
 
 /** One connected mailbox, the same in Apps and in a chat: whether it reads and sends, a test to itself, and its outgoing
  * server, open by itself while sending doesn't work. `compact`: Apps' short button names, with the address on top. */
-export function EmailMailbox({ account, onChanged, compact = false, fieldClassName = EMAIL_FIELD }: {
+export function EmailMailbox({ account, onChanged, compact = false, chooseUsers = false, fieldClassName = EMAIL_FIELD }: {
   account: EmailAccountView;
   onChanged: (account: EmailAccountView | null) => void | Promise<void>;
   compact?: boolean;
+  /** Apps only: which bots and departments may use this mailbox. */
+  chooseUsers?: boolean;
   fieldClassName?: string;
 }) {
   const failing = Boolean(account.sendingProblem);
@@ -179,6 +182,13 @@ export function EmailMailbox({ account, onChanged, compact = false, fieldClassNa
             {!failing && <button type="button" disabled={busy !== null} onClick={() => { setEditing(false); setFields(outgoingFieldsOf(account)); setError(null); }} className={EMAIL_LINK}>{t("common.cancel")}</button>}
           </div>
         </form>
+      )}
+      {chooseUsers && !editing && (
+        <ConnectionUsers only={account.only} save={async (only) => {
+          const answer = await api(`${at}/users`, { method: "POST", body: JSON.stringify({ only }) }) as { ok: true; account: EmailAccountView } | { ok: false; error: string };
+          if (!answer.ok) throw new Error(answer.error);
+          await onChanged(answer.account);
+        }} />
       )}
       {done && <p role="status" className="text-[12px] text-ink-secondary">{done}</p>}
       {error && error !== account.sendingProblem && <p role="alert" className="text-[12px] text-danger">{error}</p>}

@@ -38,7 +38,7 @@ const taskTitle = async (botId: string, threadId: string): Promise<string | unde
 };
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "omb-regenerate-title-"));
+  home = mkdtempSync(join(tmpdir(), "psv-regenerate-title-"));
   const data = join(home, ".perseva");
   const staticDir = join(home, "static");
   mkdirSync(data, { recursive: true });
@@ -65,9 +65,9 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(port),
-      OMB_WEBHOOK_PORT: String(port + 1),
-      OMB_STATIC_DIR: staticDir,
+      PSV_PORT: String(port),
+      PSV_WEBHOOK_PORT: String(port + 1),
+      PSV_STATIC_DIR: staticDir,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

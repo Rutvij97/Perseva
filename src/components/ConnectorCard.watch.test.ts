@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Message } from "@/state/store";
-import { setLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", () => ({ api }));
@@ -23,7 +23,6 @@ async function render(connector: Partial<NonNullable<Message["connector"]>>) {
 }
 
 beforeEach(() => {
-  setLocale("en");
   vi.useFakeTimers();
   api.mockReset();
   api.mockResolvedValue({ connected: false, pending: true, status: "INITIALIZING" });

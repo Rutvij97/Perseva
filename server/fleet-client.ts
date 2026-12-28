@@ -8,7 +8,7 @@ export interface FleetReply {
 }
 
 export function fleetSocketPath(env: NodeJS.ProcessEnv = process.env): string {
-  return env.OMB_FLEET_SOCKET?.trim() || "/run/perseva/fleet.sock";
+  return env.PSV_FLEET_SOCKET?.trim() || "/run/perseva/fleet.sock";
 }
 
 export function fleetAvailable(socketPath = fleetSocketPath()): boolean {

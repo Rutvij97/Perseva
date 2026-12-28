@@ -3,12 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { editItems, finishGoal, openGoal, pauseGoal, setWaiting, stopGoal, type Goal, type GoalResult } from "../../core/goals/goal.ts";
 import type { GroupGoalRunCardData } from "../../shared/group-goal-run.ts";
-import "../server-line-packs.ts";
 import { serverLine } from "../server-lines.ts";
 import { cardLine, createGoalCardSink, goalCard as cardIn, type Line } from "./card.ts";
 
 const english: Line = (key, params) => serverLine("en", key, params);
-const german: Line = (key, params) => serverLine("de", key, params);
 const goalCard = (goal: Goal, botName: string) => cardIn(goal, botName, english);
 
 const ok = (result: GoalResult): Goal => {
@@ -66,7 +64,6 @@ describe("goalCard", () => {
     expect(paused("no-progress", { code: "no-progress", turns: 3 })).toBe("No progress in 3 turns. Resume with more direction.");
     expect(paused("restart")).toBe("The app restarted. Resume to continue.");
     expect(paused("engine", { code: "host-stopped", error: "the same call failed the same way 5 times in a row: fetch" })).toBe("The app stopped this step: the same call failed the same way 5 times in a row: fetch. Resume with more direction.");
-    expect(cardIn(ok(pauseGoal(open(), "engine", "for the bot", 12, { code: "host-stopped", error: "x" })), "Sprout", german).detail).toBe("Die App hat diesen Schritt beendet: x. Setze mit genaueren Angaben fort.");
     expect(paused("limit")).toBe("The AI reached its usage limit. Resume when it has reset.");
     expect(paused("governor", { code: "allowance" })).toContain("allowance is used");
     expect(paused("governor", { code: "limit-cooldown" })).toContain("paused for a while");
@@ -79,10 +76,9 @@ describe("goalCard", () => {
     expect(goalCard(old, "Sprout").detail).toBe("Paused by you.");
   });
 
-  it("is worded in the language of the conversation's person", () => {
-    const paused = cardIn(ok(pauseGoal(open(), "budget", "for the bot", 12, { code: "turns", turns: 60 })), "Sprout", german);
-    expect(paused.detail).toBe("Das Budget von 60 Durchgängen ist aufgebraucht. Setze das Ziel fort, um ein weiteres zu gewähren.");
-    expect(cardLine(paused, german)).toBe(`Ziel pausiert: Apply to roles · 0/3 · ${paused.detail}`);
+  it("reads a pause as one line too", () => {
+    const paused = goalCard(ok(pauseGoal(open(), "budget", "for the bot", 12, { code: "turns", turns: 60 })), "Sprout");
+    expect(cardLine(paused, english)).toBe(`Goal paused: Apply to roles · 0/3 · ${paused.detail}`);
   });
 
   it("reads as one line where cards are not shown", () => {

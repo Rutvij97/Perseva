@@ -35,11 +35,12 @@ function profiles(): Record<string, Profile> {
             .filter(Boolean).join("+") || "default";
           all[name] = {
             env: {
-              OMB_SKILL_AUTHORING_ENABLED: flag(skills),
-              OMB_SHARED_COMPUTERS_ENABLED: flag(shared),
-              OMB_VOICE_NOTES: flag(voice),
-              OMB_CHIEF_OF_STAFF: flag(chief),
-              OMB_COMPUTER_SELECTION: "1",
+              PSV_SKILL_AUTHORING_ENABLED: flag(skills),
+              PSV_SHARED_COMPUTERS_ENABLED: flag(shared),
+              PSV_VOICE_NOTES: flag(voice),
+              PSV_CHIEF_OF_STAFF: flag(chief),
+              PSV_COMPUTER_SELECTION: "1",
+              PSV_LEAVES_COMMANDS: "1",
             },
           };
         }
@@ -47,17 +48,19 @@ function profiles(): Record<string, Profile> {
     }
   }
   // Research is on only with a treg key or a Cloud plan and the bot's switch; the fullest profile carries it.
-  all["skills+shared+voice+x"] = { env: { ...all["skills+shared+voice"]!.env, OMB_X_RESEARCH: "1", OMB_RESEARCH: "1" } };
-  all["skills+shared+voice+x+images"] = { env: { ...all["skills+shared+voice+x"]!.env, OMB_IMAGE_GENERATION: "1" } };
+  all["skills+shared+voice+x"] = { env: { ...all["skills+shared+voice"]!.env, PSV_X_RESEARCH: "1", PSV_RESEARCH: "1" } };
+  all["skills+shared+voice+x+images"] = { env: { ...all["skills+shared+voice+x"]!.env, PSV_IMAGE_GENERATION: "1" } };
   all["default+legacy-switches"] = {
-    env: { ...all.default!.env, OMB_ROOM_TURN: "1", OMB_OWN_THREAD_CREATION: "1", OMB_EXTERNAL_RUNTIME: "1", OMB_ACTIVE_WAITS: "0" },
+    env: { ...all.default!.env, PSV_ROOM_TURN: "1", PSV_OWN_THREAD_CREATION: "1", PSV_EXTERNAL_RUNTIME: "1", PSV_ACTIVE_WAITS: "0" },
   };
   // The person's Perseva holds a Chief's powers and adds its notification pair; PERSEVA_ADDS bounds what that costs.
-  for (const name of ["default", "skills+shared+voice"]) all[`${name}+perseva`] = { env: { ...all[name]!.env, OMB_PERSEVA: "1" } };
+  for (const name of ["default", "skills+shared+voice"]) all[`${name}+perseva`] = { env: { ...all[name]!.env, PSV_PERSEVA: "1" } };
   // A chat that can never pick its computer: its Works on is Off, or it works on its team's computer. A room is one too.
-  all["default+no-computer-pick"] = { env: { ...all.default!.env, OMB_COMPUTER_SELECTION: "0" } };
-  for (const name of ["default", "non-chief"]) all[`${name}+room`] = { env: { ...all[name]!.env, OMB_COMPUTER_SELECTION: "0", OMB_ROOM: "1" } };
-  all["default+images"] = { env: { ...all.default!.env, OMB_IMAGE_GENERATION: "1" } };
+  all["default+no-computer-pick"] = { env: { ...all.default!.env, PSV_COMPUTER_SELECTION: "0" } };
+  for (const name of ["default", "non-chief"]) all[`${name}+room`] = { env: { ...all[name]!.env, PSV_COMPUTER_SELECTION: "0", PSV_ROOM: "1" } };
+  all["default+images"] = { env: { ...all.default!.env, PSV_IMAGE_GENERATION: "1" } };
+  // An engine or computer that ends a command with its step: run_command and job are not shown.
+  all["default+no-long-commands"] = { env: { ...all.default!.env, PSV_LEAVES_COMMANDS: "0" } };
   return all;
 }
 
@@ -100,16 +103,17 @@ const BUDGET_BASELINE: Record<string, number> = {
   "non-chief+room": 55179,
   "skills+shared+voice+x+images": 79689,
   "default+images": 69377,
+  "default+no-long-commands": 68254,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
 
 /** One tools/list `result` from a fresh proxy, sliced out of the raw stdout line, never re-serialized. */
 async function toolsListWire(entry: string, env: Record<string, string>): Promise<string> {
-  // A developer shell or a Perseva turn can carry OMB_* switches; the profile must be the only source.
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("OMB_")));
+  // A developer shell or a Perseva turn can carry PSV_* switches; the profile must be the only source.
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("PSV_")));
   const child = spawn(process.execPath, [entry], {
-    env: { ...inherited, OMB_HARNESS_URL: "http://127.0.0.1:9", OMB_BOT_ID: "bot-golden", OMB_THREAD_ID: "thread-golden", OMB_COMMS_TOKEN: "unused", OMB_TURN_DEPTH: "0", ...env },
+    env: { ...inherited, PSV_HARNESS_URL: "http://127.0.0.1:9", PSV_BOT_ID: "bot-golden", PSV_THREAD_ID: "thread-golden", PSV_COMMS_TOKEN: "unused", PSV_TURN_DEPTH: "0", ...env },
     stdio: ["pipe", "pipe", "inherit"],
   });
   try {
@@ -186,7 +190,7 @@ describe("agents proxy tools/list golden", () => {
       const names = toolsOf(wire).map((tool) => tool.name);
       const at = names.indexOf("delete_trigger");
       expect(at, name).toBeGreaterThan(-1);
-      const waits = PROFILES[name]!.env.OMB_ROOM === "1" ? [] : ["wait_until", "list_waits", "cancel_wait"];
+      const waits = PROFILES[name]!.env.PSV_ROOM === "1" ? [] : ["wait_until", "list_waits", "cancel_wait"];
       expect(names.slice(at + 1, at + 1 + waits.length), name).toEqual(waits);
       expect(names.filter((tool) => /wait/.test(tool) && tool !== "assignment_status"), name).toEqual(waits);
     }
@@ -200,8 +204,8 @@ describe("agents proxy tools/list golden", () => {
     const full = new Map(toolsOf(wires[FULL]!).map((tool) => [tool.name, JSON.stringify(tool)]));
     for (const [name, profile] of Object.entries(PROFILES)) {
       for (const tool of toolsOf(wires[name]!)) {
-        if (profile.env.OMB_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
-        if (profile.env.OMB_PERSEVA === "1" && PERSEVA_TOOLS.includes(tool.name)) continue;
+        if (profile.env.PSV_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
+        if (profile.env.PSV_PERSEVA === "1" && PERSEVA_TOOLS.includes(tool.name)) continue;
         expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(full.get(tool.name));
       }
     }
@@ -244,13 +248,13 @@ describe("agents proxy tools/list golden", () => {
     const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
     expect(names(wires["default+images"]!).filter((tool) => tool !== "generate_image")).toEqual(names(wires.default!));
     for (const [name, profile] of Object.entries(PROFILES)) {
-      expect(names(wires[name]!).includes("generate_image"), name).toBe(profile.env.OMB_IMAGE_GENERATION === "1");
+      expect(names(wires[name]!).includes("generate_image"), name).toBe(profile.env.PSV_IMAGE_GENERATION === "1");
     }
   });
 
   it("ignores the switches that once picked a catalog profile", () => {
     expect(wires["default+legacy-switches"]).toBe(wires.default);
-    const profile = catalogProfileFromEnv({ OMB_BOT_ID: "bot-golden", OMB_CHIEF_OF_STAFF: "1", OMB_COMPUTER_SELECTION: "1", OMB_ROOM_TURN: "1", OMB_OWN_THREAD_CREATION: "1", OMB_EXTERNAL_RUNTIME: "1", OMB_ACTIVE_WAITS: "0" });
+    const profile = catalogProfileFromEnv({ PSV_BOT_ID: "bot-golden", PSV_CHIEF_OF_STAFF: "1", PSV_COMPUTER_SELECTION: "1", PSV_LEAVES_COMMANDS: "1", PSV_ROOM_TURN: "1", PSV_OWN_THREAD_CREATION: "1", PSV_EXTERNAL_RUNTIME: "1", PSV_ACTIVE_WAITS: "0" });
     expect(JSON.stringify({ tools: availableTools(profile) })).toBe(wires.default);
     expect(profile).not.toHaveProperty("activeWaits");
     expect(profile).not.toHaveProperty("coordinating");
@@ -261,7 +265,7 @@ describe("agents proxy tools/list golden", () => {
 
   it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
     type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
-    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.OMB_CHIEF_OF_STAFF === "0");
+    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.PSV_CHIEF_OF_STAFF === "0");
     expect(nonChief).toHaveLength(9);
     for (const name of nonChief) {
       const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
@@ -292,17 +296,17 @@ describe("agents proxy tools/list golden", () => {
       expect(names(`${name}+room`), name).toEqual(names(name).filter((tool) => !["select_computer", "wait_until", "list_waits", "cancel_wait", "burst"].includes(tool)));
     }
     for (const [name, profile] of Object.entries(PROFILES)) {
-      expect(names(name).includes("select_computer"), name).toBe(profile.env.OMB_COMPUTER_SELECTION === "1");
+      expect(names(name).includes("select_computer"), name).toBe(profile.env.PSV_COMPUTER_SELECTION === "1");
       expect(names(name).includes("show_widget"), name).toBe(true);
       expect(names(name).includes("show_html"), name).toBe(true);
-      expect(names(name).includes("wait_until"), name).toBe(profile.env.OMB_ROOM !== "1");
+      expect(names(name).includes("wait_until"), name).toBe(profile.env.PSV_ROOM !== "1");
     }
   });
 
   it("shows the X and research tools only where research is on, and adds nothing else", () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
       const names = toolsOf(wires[name]!).map((tool) => tool.name);
-      for (const tool of RESEARCH_TOOLS) expect(names.includes(tool), `${name}: ${tool}`).toBe(profile.env.OMB_X_RESEARCH === "1" && profile.env.OMB_RESEARCH === "1");
+      for (const tool of RESEARCH_TOOLS) expect(names.includes(tool), `${name}: ${tool}`).toBe(profile.env.PSV_X_RESEARCH === "1" && profile.env.PSV_RESEARCH === "1");
     }
     const switchedOn = Object.keys(PROFILES).filter((name) => name.endsWith("+x"));
     expect(switchedOn).toHaveLength(1);
@@ -310,14 +314,14 @@ describe("agents proxy tools/list golden", () => {
       const without = toolsOf(wires[name.slice(0, -"+x".length)]!).map((tool) => tool.name);
       expect(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => !RESEARCH_TOOLS.includes(tool))).toEqual(without);
       // A plan's relay can have X without research: x_search alone, and nothing else changes.
-      const xOnly = availableTools(catalogProfileFromEnv({ OMB_BOT_ID: "bot-golden", ...PROFILES[name]!.env, OMB_RESEARCH: "0" })).map((tool) => tool.name);
+      const xOnly = availableTools(catalogProfileFromEnv({ PSV_BOT_ID: "bot-golden", ...PROFILES[name]!.env, PSV_RESEARCH: "0" })).map((tool) => tool.name);
       expect(xOnly).toEqual(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => tool === "x_search" || !RESEARCH_TOOLS.includes(tool)));
     }
   });
 
   it("is what the catalog module computes in-process, so another front end mounts the same tools", () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
-      const tools = availableTools(catalogProfileFromEnv({ OMB_BOT_ID: "bot-golden", ...profile.env }));
+      const tools = availableTools(catalogProfileFromEnv({ PSV_BOT_ID: "bot-golden", ...profile.env }));
       expect(JSON.stringify({ tools }), name).toBe(wires[name]);
     }
   });
@@ -345,7 +349,7 @@ describe("agents proxy tools/list from the packaged bundle", () => {
 
   it("serves the same bytes with no source tree beside it", async () => {
       // Same esbuild options as scripts/bundle-server.mjs: the proxy runs as its own process from one inlined file.
-    directory = realpathSync(mkdtempSync(join(tmpdir(), "omb-agents-proxy-bundle-")));
+    directory = realpathSync(mkdtempSync(join(tmpdir(), "psv-agents-proxy-bundle-")));
     await build({
       entryPoints: [PROXY_SOURCE],
       bundle: true,

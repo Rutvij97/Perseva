@@ -183,6 +183,7 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
     }
 
     if (method !== "GET") return json(res, 405, { error: "method not allowed" });
+    if (!isCurrent()) return json(res, 409, { error: "This browser session changed. Reopen the browser panel." });
     const file = deps.viewers.download(browser, download![2]!);
     if (!file?.path) return json(res, 404, { error: "That download is not available." });
     const saved = file.path;

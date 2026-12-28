@@ -1,9 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { InstanceInfo, Message } from "@/state/store";
 import { failedTurnTool } from "../../shared/failed-turn";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -25,9 +24,6 @@ const { FailedTurnRow } = await import("./ChatView");
 const { activityPreview } = await import("@/lib/failed-turn");
 const cause = "Stopped because the tool call “read_file” failed. The bot's reply isn't proof the work was done; the failed step shows the error.";
 const show = (tool: NonNullable<Message["tool"]>) => renderToStaticMarkup(createElement(FailedTurnRow, { tool, engine: undefined, onRetry: vi.fn() }));
-
-beforeEach(() => setLocale("en"));
-afterEach(() => setLocale("en"));
 
 describe("a turn whose reply came back but a step failed", () => {
   it("reads as partly done, not as a broken turn, with the cause under Details and Retry kept", () => {

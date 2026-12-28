@@ -139,7 +139,7 @@ it("a card a webhook's run asks for reaches the person, and its report is not ca
     { key: "hook", match: ["new-mail-signal"], repeat: true, steps: [ASK], reply: "ASKED: waiting for the password." },
     { key: "any", match: [], repeat: true, reply: "OK" },
   ] } });
-  const hook = await f.api("/api/webhooks", { name: "New mail", prompt: "new-mail-signal: check the mailbox", botId: f.bot.id });
+  const hook = await f.api("/api/webhooks", { name: "New mail", prompt: "new-mail-signal: check the mailbox", botId: f.bot.id, confined: false });
   const fired = await fetch(hook.credential.url, { method: "POST", headers: { authorization: `Bearer ${hook.credential.secret}`, "content-type": "application/json" }, body: "{}" });
   expect(fired.status).toBe(202);
   await expect.poll(() => f.notesOf("secret"), { timeout: 20_000 }).toHaveLength(1);

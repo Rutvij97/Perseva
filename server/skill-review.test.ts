@@ -181,7 +181,7 @@ describe("the scheduler", () => {
   let dir: string;
   let statePath: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "omb-skill-review-"));
+    dir = mkdtempSync(join(tmpdir(), "psv-skill-review-"));
     statePath = join(dir, "skill-review.json");
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -349,6 +349,23 @@ describe("the scheduler", () => {
     now += 16 * 60_000;
     expect(await review.run(BOT.id, "thread-a")).toMatchObject({ state: "failed" });
     expect(state.prompts).toHaveLength(2);
+  });
+
+  it("does not count a review held back as a failure: the steps stay owed however long the hold lasts, and no transcript is read", async () => {
+    let now = 1_000_000;
+    let held: string | null = "Background work is paused: 82% of the plan is used.";
+    const prompts: string[] = [];
+    const { review } = harness({ now: () => now, engine: () => ({ held: () => held, generateText: async (prompt) => { prompts.push(prompt); return createAnswer; } }) });
+    review.noteTurn(BOT.id, "thread-a", 40);
+    for (let attempt = 0; attempt < MAX_FAILED_REVIEWS + 2; attempt++) {
+      expect(await review.run(BOT.id, "thread-a")).toEqual({ state: "deferred", applied: [], note: held });
+      expect(review.status(BOT.id, "thread-a").steps).toBe(40);
+      now += 16 * 60_000;
+    }
+    expect(prompts).toHaveLength(0);
+    held = null;
+    expect(await review.run(BOT.id, "thread-a")).toMatchObject({ state: "applied" });
+    expect(prompts).toHaveLength(1);
   });
 
   it("gives up on the same steps after repeated failures, and counts new work afresh", async () => {

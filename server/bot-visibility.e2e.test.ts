@@ -42,8 +42,8 @@ async function start() {
     env: {
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1),
-      OMB_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY,
+      HOME: home, USERPROFILE: home, PSV_PORT: String(port), PSV_WEBHOOK_PORT: String(port + 1),
+      PSV_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -137,7 +137,7 @@ const settledReply = (threadId: string, text: string) => waitFor(async () => {
 posixOnly("per-bot visibility on a shared workspace", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "omb-bot-visibility-"));
+    home = mkdtempSync(join(tmpdir(), "psv-bot-visibility-"));
     const data = join(home, ".perseva");
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, "config.json"), JSON.stringify({

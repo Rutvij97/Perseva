@@ -1,8 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 import { CallRecordRow } from "./CallRecordRow";
 
@@ -30,10 +29,6 @@ const transcript: Message[] = [
 const draw = (message: Message, messages: Message[] = transcript, { busy = false, hasMore = false } = {}) =>
   renderToStaticMarkup(createElement(CallRecordRow, { message, transcript: [...messages, message], botName: "Pepper", busy, hasMore }));
 const lineTexts = (markup: string) => [...markup.matchAll(/<li\b[^>]*>(.*?)<\/li>/g)].map(([, inner]) => inner!.replace(/<[^>]+>/g, ""));
-
-afterEach(() => {
-  setLocale("en");
-});
 
 describe("CallRecordRow", () => {
   it("names the call, its length and what the bot did on it", () => {
@@ -77,21 +72,6 @@ describe("CallRecordRow", () => {
       "Denied: run a command",
     ]);
     expect(markup).toContain('<span class="sr-only"> (Failed)</span>');
-  });
-
-  it("says how a step went in the app's language, the words the tool chip uses", () => {
-    const work: Message[] = [
-      msg("m1", { role: "user", text: "check the build", via: "call", callId: "c1" }),
-      step("a1", "m1", { name: "WebSearch", spoken: "searching the web", ok: true }),
-      step("a2", "m1", { name: "Bash", spoken: "running the tests", ok: false }),
-      step("a3", "m1", { name: "Read", spoken: "reading a file" }),
-    ];
-    setLocale("zh");
-    expect(lineTexts(draw(row(), work, { busy: true }))).toEqual([
-      "Searching the web (已完成)",
-      "Running the tests (失败)",
-      "Reading a file (运行中)",
-    ]);
   });
 
   it("is a labelled group rather than a landmark, with its lines kept inside the pill", () => {

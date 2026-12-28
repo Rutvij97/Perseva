@@ -7,7 +7,7 @@ import { DATA_DIR } from "./config.ts";
 import { CaptureBuffer, captureItemLimit, capturePrompt, captureSize, jsonPayload, newCandidates, parseCandidates, statedInConversation, worthCapturing, type Candidate, type CaptureBatch, type CaptureTurn } from "./memory-capture.ts";
 import { DREAM_FIRST_LOOKBACK_MS, DREAM_MIN_CONVERSATIONS, dreamPrompt, parseDream, type DreamConversation } from "./memory-dream.ts";
 import { checkDreamFacts } from "./memory-fact-checks.ts";
-import { factIdentity, lineFactIdentity, notebookIdentities } from "./memory-entries.ts";
+import { factIdentity, lineFactIdentity, notebookIdentities, withoutExpired } from "./memory-entries.ts";
 import { mergeTopicText } from "./memory-topics.ts";
 import { isForgotten } from "./profile-learned.ts";
 import { applyMoves, MAX_MOVES, organizeCandidates, organizePrompt, parseMoves } from "./memory-organize.ts";
@@ -17,13 +17,15 @@ import { appendMemoryArchive, ARCHIVE_TOPIC, ensureWorkspace, listMemoryTopics, 
 
 export { dreamConversations } from "./memory-dream.ts";
 
-import { CAPTURE_MAX_TURNS, dropPending, dropPendingTurns, savePending, takePending } from "./memory-capture-pending.ts";
+import { CAPTURE_MAX_TURNS, MAX_PENDING_THREADS, dropPending, dropPendingTurns, savePending, takePending } from "./memory-capture-pending.ts";
 export { CAPTURE_MAX_TURNS, MAX_PENDING_THREADS } from "./memory-capture-pending.ts";
 /** One capture call reads at most this much of one bot's waiting chats; the rest wait for the next call. */
 export const CAPTURE_CALL_MAX_TURNS = 2 * CAPTURE_MAX_TURNS;
 export const CAPTURE_CALL_MAX_BYTES = 24_000;
 /** Captures that may wait for the one worker. */
 export const CAPTURE_QUEUE_MAX = 200;
+/** A capture call that ran out of time is made this many times in all before its chat is given up. */
+export const CAPTURE_CALL_TRIES = 2;
 /** A chat that goes quiet takes along its bot's other chats that would go quiet within this long. */
 export const CAPTURE_GATHER_MS = 15_000;
 export const MODEL_TIMEOUT_MS = 60_000;
@@ -198,6 +200,8 @@ export const NO_TEXT_ENGINE = "This bot's engine cannot make the quick backgroun
 
 export interface MemoryUpkeep {
   noteTurn(botId: string, threadId: string, turn: CaptureTurn): void;
+  /** A turn started or ended in the chat: what waits to be read there is not read in the middle of the bot's work. */
+  turnRunning(threadId: string, running: boolean): void;
   flushThread(threadId: string): void;
   dropBot(botId: string): void;
   forgetBot(botId: string): void;
@@ -228,6 +232,8 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
   const cancelled = (started: number) => started !== generation || paused;
   // Flushed chats wait here, also through a backup; one worker drains it, one capture call at a time.
   const queue: Waiting[] = [];
+  // Chats whose call was held back (the plan is nearly used up) or ran out of time: read again on a later tick, not lost.
+  const postponed: CaptureBatch[] = [];
   const inFlight = new Set<readonly CaptureBatch[]>();
   const forgotten = new Set<string>();
   let worker: Promise<void> | null = null;
@@ -318,7 +324,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
       const path = `memory/${name}`;
       const current = readRaw(botId, path);
       if (current !== null && Buffer.byteLength(current, "utf8") > TOPIC_MAX_BYTES) continue;
-      const seen = notebookIdentities(current ?? "");
+      const seen = notebookIdentities(withoutExpired(current ?? "", memoryDate(now())).text);
       const unseen = group.filter((candidate) => !seen.has(factIdentity(candidate.text)));
       const lines = unseen.map((candidate) => memoryEntry(candidate.text, { source, now: now(), ...(candidate.until ? { until: candidate.until } : {}) }));
       if (!lines.length) continue;
@@ -368,7 +374,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     const byThread = new Map<string, CaptureBatch>();
     for (const batch of batches) {
       const same = byThread.get(batch.threadId);
-      if (same) same.turns.push(...batch.turns);
+      if (same) { same.turns.push(...batch.turns); same.lateCalls = Math.max(same.lateCalls ?? 0, batch.lateCalls ?? 0) || undefined; }
       else byThread.set(batch.threadId, { ...batch, turns: [...batch.turns] });
     }
     const allowed = (threadId: string) => deps.mayCapture?.(id, threadId) ?? true;
@@ -383,6 +389,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     }
     const held = engine.held?.();
     if (held) {
+      postpone(conversations);
       const report = { at, added: 0, topics: 0, aboutMe: 0, note: held };
       record(id, { lastCapture: report });
       return report;
@@ -399,7 +406,9 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     }));
     if (started !== generation) return { ...off, note: UPKEEP_STOPPED };
     if (answer === null) {
-      const report = { at, added: 0, topics: 0, aboutMe: 0, note: "The capture call did not answer in time." };
+      const again = conversations.map((conversation) => ({ ...conversation, lateCalls: (conversation.lateCalls ?? 0) + 1 })).filter((conversation) => conversation.lateCalls < CAPTURE_CALL_TRIES);
+      postpone(again);
+      const report = { at, added: 0, topics: 0, aboutMe: 0, note: again.length ? "The capture call did not answer in time; it is made once more." : "The capture call did not answer in time." };
       record(id, { lastCapture: report });
       return report;
     }
@@ -446,6 +455,21 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     record(id, { lastCapture: report });
     if (added || topics || aboutMe) log(`memory upkeep: noticed ${added} fact(s) for MEMORY.md, ${topics} for topic files and ${aboutMe} for About me — ${bot.name} (${id}) from ${conversations.map((conversation) => conversation.threadId).join(", ")}`);
     return report;
+  }
+
+  function postpone(conversations: readonly CaptureBatch[]): void {
+    postponed.push(...conversations);
+    const over = postponed.length - MAX_PENDING_THREADS;
+    if (over > 0) log(`memory upkeep: ${MAX_PENDING_THREADS} chats are waiting to be read; the ${over} oldest ${over === 1 ? "was" : "were"} dropped (${postponed.splice(0, over).map((batch) => batch.botId).join(", ")})`);
+  }
+
+  /** Back into the queue once their bot's background calls are no longer held. */
+  function readPostponed(): void {
+    for (const batch of postponed.splice(0)) {
+      if (!upkeepEnabled(deps.bot(batch.botId))) continue;
+      if (deps.engine(batch.botId)?.held?.()) postponed.push(batch);
+      else enqueue({ batch });
+    }
   }
 
   /** The first waiting batch, with its bot's other waiting batches that fit in the same call. */
@@ -513,6 +537,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
       const [entry] = queue.splice(i, 1);
       entry!.done?.resolve({ at: now().getTime(), added: 0, topics: 0, aboutMe: 0, note: "upkeep is off" });
     }
+    for (let i = postponed.length - 1; i >= 0; i--) if (postponed[i]!.botId === botId) postponed.splice(i, 1);
   }
 
   const buffer = new CaptureBuffer({
@@ -554,7 +579,8 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
         const name = existing.get(wanted) ?? wanted;
         const path = `memory/${name}`;
         const current = readRaw(botId, path);
-        const seen = notebookIdentities(current ?? "");
+        // An expired copy in the topic is hidden from the bot: a line equal to it is not there yet, and moving it must write it.
+        const seen = notebookIdentities(withoutExpired(current ?? "", today).text);
         const lines = group.lines.filter((line) => !seen.has(lineFactIdentity(line)));
         if (lines.length) {
           try {
@@ -727,6 +753,9 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
       record(botId, { lastDream: off });
       return off;
     }
+    // Not recorded as today's dream: it is dreamt once the hold ends.
+    const held = engine.held?.();
+    if (held) return report(held);
     const conversations = deps.conversations(botId, dreamSince(botId, at));
     if (conversations.length < DREAM_MIN_CONVERSATIONS) {
       const few = report(`A dream needs at least ${DREAM_MIN_CONVERSATIONS} chats where you wrote since the last one; there ${conversations.length === 1 ? "is 1" : `are ${conversations.length}`}.`, conversations.length);
@@ -740,6 +769,8 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     const answer = await askModel(engine, dreamPrompt({ botName: bot.name, today, conversations, notebook, topics: memoryTopicIndex(botId) }), DREAM_TIMEOUT_MS);
     if (cancelled(started) || !upkeepEnabled(deps.bot(botId))) return report("Memory upkeep was stopped, switched off or paused during the dream; no changes were made.", conversations.length);
     if (answer === null) {
+      const heldSince = engine.held?.();
+      if (heldSince) return report(heldSince, conversations.length);
       const late = report("The dream did not answer in time.", conversations.length);
       record(botId, { lastDream: late });
       return late;
@@ -800,7 +831,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
   function dreamDue(botId: string): boolean {
     const current = now();
     const saved = loaded().bots[botId];
-    if (deps.dreamer?.() !== botId || !deps.conversations || current.getHours() < deps.tidyHour()) return false;
+    if (deps.dreamer?.() !== botId || !deps.conversations || current.getHours() < deps.tidyHour() || deps.engine(botId)?.held?.()) return false;
     if (saved?.lastDream && memoryDate(new Date(saved.lastDream.at)) >= memoryDate(current)) return false;
     return deps.conversations(botId, dreamSince(botId, current.getTime())).length >= DREAM_MIN_CONVERSATIONS;
   }
@@ -815,6 +846,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
   async function tick(): Promise<void> {
     const started = generation;
     if (cancelled(started)) return;
+    readPostponed();
     // One batch: the state file is written once at the end however many bots this tick touches.
     await batched(async () => {
       for (const bot of deps.bots()) {
@@ -844,6 +876,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
       if (!turn.person.trim() && !turn.bot.trim()) return;
       buffer.add(botId, threadId, turn);
     },
+    turnRunning: (threadId, running) => buffer.working(threadId, running),
     flushThread: (threadId) => buffer.flush(threadId),
     dropBot(botId) {
       buffer.dropBot(botId);
@@ -905,7 +938,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
       const queued = queue.splice(0);
       for (const entry of queued) entry.done?.resolve({ at: now().getTime(), added: 0, topics: 0, aboutMe: 0, note: "kept for the next start" });
       // A call still running has already left the queue; its turns are kept for the next start as well.
-      const waiting = [...[...inFlight].flat().filter((batch) => !forgotten.has(batch.botId)), ...queued.map((entry) => entry.batch), ...buffer.drain()];
+      const waiting = [...[...inFlight].flat().filter((batch) => !forgotten.has(batch.botId)), ...postponed.splice(0), ...queued.map((entry) => entry.batch), ...buffer.drain()];
       if (deps.restoreTurn) savePending(waiting);
       // Whatever the last tick recorded is on disk before the timer stops carrying it.
       flush();

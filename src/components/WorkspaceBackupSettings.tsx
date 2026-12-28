@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { earlierForms } from "../../shared/earlier-names.ts";
 import { Download, Loader2, Upload } from "lucide-react";
 import type { WorkspaceBackupSummary } from "../../shared/workspace-backup";
 import { api } from "@/state/store";
@@ -13,6 +14,9 @@ const validPassword = (value: string) => value.length >= 12 && value.length <= 1
 
 /** A renderer reload cannot apply a restore; the owning server must restart. A server that restarts itself (My Cloud)
  * is waited for, then the page carries on as after a reload. */
+/** Backups as they are named now, and as one saved before the extension changed is named. */
+const BACKUP_FILES = [".psvbackup", ...earlierForms(".psvbackup")].join(",");
+
 export function WorkspaceBackupRestartNotice({ onRetry, serverRestarts = false }: { onRetry?: () => void; serverRestarts?: boolean } = {}) {
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState(false);
@@ -41,7 +45,7 @@ export function WorkspaceBackupRestartNotice({ onRetry, serverRestarts = false }
     <Loader2 aria-hidden="true" size={15} className="shrink-0 animate-spin" />
     <div className="flex flex-col gap-2"><p>{t("backup.serverRestarting")}</p>{slow && <p>{t("backup.serverRestartSlow")}</p>}</div>
   </div>;
-  const relaunch = typeof window !== "undefined" && !window.ogb?.remoteClient?.active ? window.ogb?.relaunch : undefined;
+  const relaunch = typeof window !== "undefined" ? window.psv?.relaunch : undefined;
   const restart = async () => {
     if (!relaunch || lock.current || restarting) return;
     lock.current = true; setRestarting(true); setError(false);
@@ -194,7 +198,7 @@ export function WorkspaceBackupSettings() {
             </Card>
             <Card title={t("backup.import")} subtitle={t("backup.importHint")}>
                 <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void previewBackup(); }}>
-                <label className="text-[13px] text-ink">{t("backup.file")}<input type="file" accept=".ombbackup" disabled={disabled} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); }} className="ui-field mt-1 block min-w-0 file:mr-3 file:rounded-md file:border-0 file:bg-control file:px-2 file:py-1 file:text-ink disabled:opacity-50" /></label>
+                <label className="text-[13px] text-ink">{t("backup.file")}<input type="file" accept={BACKUP_FILES} disabled={disabled} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); }} className="ui-field mt-1 block min-w-0 file:mr-3 file:rounded-md file:border-0 file:bg-control file:px-2 file:py-1 file:text-ink disabled:opacity-50" /></label>
                 {!preview && <><label className="text-[13px] text-ink">{t("backup.importPassword")}<input type="password" autoComplete="off" maxLength={1024} required disabled={disabled || !file} value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className={`${inputClass} mt-1`} /></label><button type="submit" disabled={disabled || !file || !importPassword} className={buttonClass}>{busy === "preview" ? <Loader2 aria-hidden="true" size={15} className="animate-spin" /> : <Upload aria-hidden="true" size={15} />}{busy === "preview" ? t("backup.validating") : t("backup.validate")}</button></>}
                 </form>
                 {preview && <div className="mt-4 flex flex-col gap-3">

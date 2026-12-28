@@ -1,7 +1,7 @@
 // Copyright (c) 2026 the Perseva authors.
 // Reads what a person scans or types to connect this phone to their server, and decides which address to use.
 
-const TOKEN = /^omb_pair_[A-Za-z0-9_-]{43}$/;
+const TOKEN = /^psv_pair_[A-Za-z0-9_-]{43}$/;
 const SIX_DIGITS = /^\d{6}$/;
 /** A typed pairing code: letters and digits in groups, as the server shows it. The server decides whether it is right. */
 const TYPED_CODE = /^[A-Za-z0-9][A-Za-z0-9 -]{4,30}[A-Za-z0-9]$/;

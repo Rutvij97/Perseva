@@ -1,12 +1,12 @@
 // Loopback requests (Host and Origin both loopback) or paired sessions (bearer, cookie, stream ticket); a session swaps the loopback rule for same-origin (CSRF) and a scope check.
 // Browsers never get loopback trust: a page a bot opens is a browser on this machine too.
+import { earlierForms, keptUnder, startsAsNowOrEarlier } from "../shared/earlier-names.ts";
 import type { IncomingMessage } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
 import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
-import { denyReason as companionDenial, isCompanionNotice } from "../companion/src/routes.ts";
 
 /** `owner`: the machine's owner. `service`: a shared server where every bot's shell is a loopback caller too,
  * so loopback without a session may reach only SERVICE_ALLOW. */
@@ -15,8 +15,6 @@ export type LoopbackTrust = "owner" | "service";
 export type RequestAuth =
   | {
     kind: "loopback"; scopes: readonly Scope[]; trust?: "service";
-    /** Set only on the verified companion-token path: the sidecar's id for the phone that authenticated. */
-    companionDevice?: string;
   }
   | { kind: "session"; session: SessionRecord; via: "bearer" | "cookie" | "ticket"; scopes: readonly Scope[] };
 
@@ -29,13 +27,8 @@ export interface RequestAuthResult {
 const LOOPBACK_SCOPES: readonly Scope[] = ["admin", "client"];
 const SERVICE_SCOPES: readonly Scope[] = ["client"];
 
-/** What a `service`-trust loopback caller may reach: health and identity, the cloud Slack worker's routes (it
- * shares the workspace's network namespace), and the turn-scoped capability routes, whose bearer the handler checks.
- *
- * Open risk: a bot's shell is a loopback caller too, so it can do everything the Slack worker does: post into any
- * bot's thread through the guarded route, including an existing Full-access thread, open new Full-access threads
- * while the operator's shared Full access is on, stop a request and decline a card. Planned fix: a relay token only
- * the Slack worker holds, so these routes stop answering session-less loopback. */
+/** What a `service`-trust loopback caller may reach: health and identity, a chat relay's routes (a worker that
+ * shares the server's network namespace), and the turn-scoped capability routes, whose bearer the handler checks. */
 export const SERVICE_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> = [
   { methods: ["GET"], path: /^\/api\/health$/ },
   { methods: ["GET"], path: /^\/api\/health\/engines$/ }, // a count: deploy/update.sh checks the server can still start a bot
@@ -43,6 +36,13 @@ export const SERVICE_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Re
   { methods: ["GET"], path: /^\/api\/edition$/ },
   { methods: ["GET"], path: /^\/api\/brand$/ },
   { methods: ["GET"], path: /^\/api\/seats$/ }, // a number: the Perseva connector on the same server reads it
+  { methods: ["GET", "POST", "PUT", "PATCH", "DELETE"], path: /^\/api\/internal\// }, // capability bearer checked in the handler
+  { methods: ["POST"], path: /^\/api\/testing\/internal-capability$/ }, // exists only with its private key
+];
+
+/** The relay's own routes read conversations and post into them. A bot's shell is a loopback caller too, so these answer
+ * only a caller that sends the relay token (PSV_SERVICE_RELAY_TOKEN); with none set they answer no session-less caller. */
+export const SERVICE_RELAY: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> = [
   { methods: ["GET"], path: /^\/api\/bots$/ },
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/messages$/ },
   { methods: ["GET"], path: /^\/api\/attachments\/[\w.-]+$/ },
@@ -52,14 +52,25 @@ export const SERVICE_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Re
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/requests\/[\w-]+\/interrupt$/ },
   { methods: ["DELETE"], path: /^\/api\/bots\/[\w-]+\/queue\/[\w-]+$/ },
   { methods: ["POST"], path: /^\/api\/threads\/[\w-]+\/respond$/ }, // decline only: see the handler
-  { methods: ["GET", "POST", "PUT", "PATCH", "DELETE"], path: /^\/api\/internal\// }, // capability bearer checked in the handler
-  { methods: ["POST"], path: /^\/api\/testing\/internal-capability$/ }, // exists only with its private key
 ];
 
-export function serviceAllowed(method: string, path: string): boolean {
+const routeIn = (rules: typeof SERVICE_ALLOW, method: string, path: string): boolean => {
   const upper = method.toUpperCase();
-  return SERVICE_ALLOW.some((rule) => rule.methods.includes(upper) && rule.path.test(path));
+  return rules.some((rule) => rule.methods.includes(upper) && rule.path.test(path));
+};
+
+/** `relay`: the caller sent the relay token. */
+export function serviceAllowed(method: string, path: string, relay = false): boolean {
+  return routeIn(SERVICE_ALLOW, method, path) || (relay && routeIn(SERVICE_RELAY, method, path));
 }
+
+const RELAY_TOKEN = "PSV_SERVICE_RELAY_TOKEN";
+/** Long enough that it cannot be guessed; anything shorter is ignored, and said so at start. */
+const relayToken = (env: NodeJS.ProcessEnv): { token?: string; warning?: string } => {
+  const raw = env[RELAY_TOKEN]?.trim();
+  if (!raw) return {};
+  return /^[A-Za-z0-9_-]{32,256}$/.test(raw) ? { token: raw } : { warning: `${RELAY_TOKEN} is ignored: use 32 or more letters, digits, - or _` };
+};
 
 /** Owner-trust loopback (the desktop app) or an admin-scoped session (a paired owner device, the owner's Cloud session);
  * never service-trust loopback (a shared server's bot shells) or a guest. */
@@ -67,7 +78,7 @@ export function ownerOrAdmin(auth: RequestAuth): boolean {
   return auth.kind === "loopback" ? auth.trust !== "service" : auth.scopes.includes("admin");
 }
 
-/** Packaged desktop: `owner`. Else OMB_LOOPBACK_TRUST=owner|service; unset, a hosted workspace (any OMB_ADMIN_*)
+/** Packaged desktop: `owner`. Else PSV_LOOPBACK_TRUST=owner|service; unset, a hosted workspace (any PSV_ADMIN_*)
  * gets `service` and a headless server `owner`. Any other value fails closed. `localBrowsers`: see localBrowserTrust. */
 export function resolveLoopbackTrust(input: {
   env?: NodeJS.ProcessEnv;
@@ -76,31 +87,32 @@ export function resolveLoopbackTrust(input: {
   /** A Cloud home's network traffic arrives through its edge proxy, so bare loopback is a bot's shell: always `service`. */
   /** This server runs from TypeScript source rather than a build. */
   fromSource?: boolean;
-}): { trust: LoopbackTrust; reason: string; warning?: string; localBrowsers: boolean } {
+}): { trust: LoopbackTrust; reason: string; warning?: string; localBrowsers: boolean; relayToken?: string } {
   const resolved = loopbackTrust(input);
   const browsers = localBrowserTrust(input.env ?? process.env, input.fromSource === true && !input.desktopManaged, resolved.trust);
-  const warning = [resolved.warning, browsers.warning].filter(Boolean).join("; ");
-  return { trust: resolved.trust, reason: resolved.reason, ...(warning ? { warning } : {}), localBrowsers: browsers.trusted };
+  const relay = resolved.trust === "service" ? relayToken(input.env ?? process.env) : {};
+  const warning = [resolved.warning, browsers.warning, relay.warning].filter(Boolean).join("; ");
+  return { trust: resolved.trust, reason: resolved.reason, ...(warning ? { warning } : {}), localBrowsers: browsers.trusted, ...(relay.token ? { relayToken: relay.token } : {}) };
 }
 
 function loopbackTrust(input: Parameters<typeof resolveLoopbackTrust>[0]): { trust: LoopbackTrust; reason: string; warning?: string } {
-  const raw = (input.env ?? process.env).OMB_LOOPBACK_TRUST;
+  const raw = (input.env ?? process.env).PSV_LOOPBACK_TRUST;
   const requested = raw?.trim().toLowerCase();
 
   if (input.desktopManaged) {
-    return { trust: "owner", reason: "desktop app", ...(raw !== undefined ? { warning: "OMB_LOOPBACK_TRUST is ignored in the desktop app" } : {}) };
+    return { trust: "owner", reason: "desktop app", ...(raw !== undefined ? { warning: "PSV_LOOPBACK_TRUST is ignored in the desktop app" } : {}) };
   }
   if (requested === "owner" || requested === "service") {
     return {
       trust: requested,
-      reason: "OMB_LOOPBACK_TRUST",
+      reason: "PSV_LOOPBACK_TRUST",
       ...(requested === "owner" && input.hostedWorkspace
-        ? { warning: "OMB_LOOPBACK_TRUST=owner on a shared workspace: every bot's shell can change settings and approve cards as the owner" }
+        ? { warning: "PSV_LOOPBACK_TRUST=owner on a shared workspace: every bot's shell can change settings and approve cards as the owner" }
         : {}),
     };
   }
   if (raw !== undefined && requested !== "") {
-    return { trust: "service", reason: "OMB_LOOPBACK_TRUST", warning: `OMB_LOOPBACK_TRUST="${raw.replace(/[^\w.-]/g, "").slice(0, 40)}" is not owner or service; using service` };
+    return { trust: "service", reason: "PSV_LOOPBACK_TRUST", warning: `PSV_LOOPBACK_TRUST="${raw.replace(/[^\w.-]/g, "").slice(0, 40)}" is not owner or service; using service` };
   }
   if (input.hostedWorkspace) return { trust: "service", reason: "hosted workspace" };
   return { trust: "owner", reason: "self-hosted default" };
@@ -132,14 +144,14 @@ export function isLoopbackHost(host: string | undefined): boolean {
 
 /** Browsers send Sec-Fetch-Site and Sec-Fetch-Dest on every request to a loopback address and Origin on every WebSocket
  * handshake (Chrome 155 sends no Sec-Fetch-* there); a page can remove none of them. Node's fetch (undici) sends
- * Sec-Fetch-Mode alone, so it does not count; curl, the companion and the desktop app's main process send none. */
+ * Sec-Fetch-Mode alone, so it does not count; curl and the desktop app's main process send none. */
 export function fromBrowser(req: IncomingMessage): boolean {
   const headers = req.headers;
   if (headers["sec-fetch-site"] !== undefined || headers["sec-fetch-dest"] !== undefined) return true;
   return headerValue(headers.upgrade)?.toLowerCase() === "websocket" && headers.origin !== undefined;
 }
 
-const LOCAL_BROWSER_TRUST = "OMB_DEV_TRUST_LOCAL_BROWSER";
+const LOCAL_BROWSER_TRUST = "PSV_DEV_TRUST_LOCAL_BROWSER";
 
 /** Development only: a server run from a source checkout (`pnpm dev:server`, test fixtures) lets this machine's browsers in
  * as before, because Vite's dev proxy forwards them; a packaged, bundled, hosted or service-trust server ignores it. */
@@ -204,7 +216,7 @@ export function ipcPeer(req: IncomingMessage): boolean {
 
 let legacyOrigins: ReadonlySet<string> = new Set();
 
-/** A Cloud home that moved to another provider (OMB_CLOUD_LEGACY_ORIGINS): its old address forwards here with Host
+/** A Cloud home that moved to another provider (PSV_CLOUD_LEGACY_ORIGINS): its old address forwards here with Host
  * rewritten to this home's own name, so a page or client still on the old address sends that address as its Origin.
  * Security: only these exact origins count as this server's own besides its Host's; X-Forwarded-Host, which any client
  * writes, is never read. */
@@ -280,7 +292,7 @@ export function bearerToken(header: string | string[] | undefined): string | und
 
 /** Cookies are scoped by host, not port; the environment id stops a reinstalled server reading its predecessor's cookie. */
 export function sessionCookieName(port: number, environmentId: string): string {
-  return `omb_session_${port}_${environmentId.replace(/[^a-z0-9]/gi, "").slice(0, 12)}`;
+  return `psv_session_${port}_${environmentId.replace(/[^a-z0-9]/gi, "").slice(0, 12)}`;
 }
 
 export function serializeSessionCookie(
@@ -295,6 +307,22 @@ export function serializeSessionCookie(
 
 export function clearSessionCookie(name: string): string {
   return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+}
+
+/** Signing out ends every session this browser still carries, one under an earlier cookie name included: left alive, the
+ * next request would be answered as that older sign-in. Returns the headers that clear each cookie. */
+export function endCookieSessions(name: string, header: string | undefined, sessions: { authenticate(token: string): { id: string } | null; revoke(id: string): unknown }): string[] {
+  const cookies = parseCookies(header);
+  return [name, ...earlierForms(name)].map((each) => {
+    const token = cookies.get(each);
+    try {
+      const held = token ? sessions.authenticate(token) : null;
+      if (held) sessions.revoke(held.id);
+    } catch (error) {
+      console.warn(`sessions: a session under ${each} was not ended: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return clearSessionCookie(each);
+  });
 }
 
 /** What a `client` session may do. Default deny: a new route is admin-only until listed here. */
@@ -485,10 +513,6 @@ const BOT_PROFILE_SETTINGS: ReadonlySet<string> = new Set([
   "modelSelection", "requireAvailableModel", "fallback", "projects", "playbooks", "assignedSkills",
 ]);
 
-/** The first field of `fields` beyond a bot's profile; null when there is none. */
-export function adminOnlyBotSetting(fields: Record<string, unknown>): string | null {
-  return Object.keys(fields).find((key) => !BOT_PROFILE_SETTINGS.has(key)) ?? null;
-}
 /** What a Team Cloud member who can edit a bot may change: its profile and model (as a bot they bring in), and which of
  * the team's connected apps and MCP servers it uses. Never what it may do on its computer, where it runs, its department
  * or whom it answers to or directs: those stay an admin's. */
@@ -520,12 +544,13 @@ export interface ResolveOptions {
   url: URL;
   /** Desktop capability over Electron's private child port: with it, every public loopback mutation must come through the desktop's web session. */
   loopbackMutationToken?: string;
-  companionMutationToken?: string;
   features?: { sharedComputers?: boolean };
   /** Absent is `owner`; ignored while loopbackMutationToken is in force. */
   loopbackTrust?: LoopbackTrust;
   /** Under `service`: a per-launch secret from `perseva serve` over stdin (never env, which other children read); it opens only pairing codes. */
   cliOwnerToken?: string;
+  /** Under `service`: resolveLoopbackTrust's `relayToken`, which opens the chat relay's routes to the caller that sends it. */
+  serviceRelayToken?: string;
   /** resolveLoopbackTrust's `localBrowsers`: a development server lets this machine's browsers use loopback trust. */
   trustLocalBrowser?: boolean;
   /** Why a session made for one task may not make this request (a Team Cloud's sign-in that moves one bot in), else null. */
@@ -535,6 +560,7 @@ export interface ResolveOptions {
 }
 
 const CLI_OWNER_HEADER = "x-perseva-cli-owner";
+const SERVICE_RELAY_HEADER = "x-perseva-relay";
 const CLI_OWNER_ROUTE = /^\/api\/auth\/pairing$/;
 
 const DESKTOP_OWNER_HEADER = "x-perseva-desktop-owner";
@@ -558,8 +584,7 @@ function mutatingPublicRoute(method: string, path: string): boolean {
   // Internal routes carry their own per-boot authorization; pairing-code exchange is public (the one-time code is its authorization).
   return !path.startsWith("/api/internal/") &&
     path !== "/api/testing/internal-capability" &&
-    path !== "/api/auth/pair" &&
-    path !== "/api/pair";
+    path !== "/api/auth/pair";
 }
 
 function secureTokenMatch(actual: string | undefined, expected: string): boolean {
@@ -576,11 +601,13 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
 
   // A presented session credential wins over the loopback rule.
   const bearer = bearerToken(req.headers.authorization);
-  const cookie = parseCookies(headerValue(req.headers.cookie)).get(options.cookieName);
+  // A device signed in before this build keeps its session: its token and its cookie are read as they were issued.
+  const cookies = parseCookies(headerValue(req.headers.cookie));
+  const cookie = keptUnder(options.cookieName, (name) => cookies.get(name));
   const ticket = path === options.streamPath ? options.url.searchParams.get("ticket") : null;
   let session: SessionRecord | null = null;
   let via: "bearer" | "cookie" | "ticket" | null = null;
-  if (bearer?.startsWith("omb_sess_")) {
+  if (bearer && startsAsNowOrEarlier(bearer, "psv_sess_")) {
     session = options.sessions.authenticate(bearer);
     via = "bearer";
   } else if (ticket) {
@@ -618,16 +645,6 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
   const proxied = isProxied(req);
   const loopback = !proxied && isLoopbackHost(headerValue(req.headers.host)) && isAllowedOrigin(headerValue(req.headers.origin));
   if (loopback) {
-    const companionToken = headerValue(req.headers["x-perseva-companion-auth"]);
-    if (companionToken && options.loopbackMutationToken !== undefined) {
-      if (
-        !secureTokenMatch(companionToken, options.companionMutationToken ?? "") ||
-        req.headers["x-perseva-companion"] !== "1" ||
-        !/^[\w-]{1,128}$/.test(headerValue(req.headers["x-perseva-companion-device"]) ?? "") ||
-        (companionDenial({ path, method, authenticated: true }) && !isCompanionNotice(method, path))
-      ) return deny(403, "forbidden: invalid companion request");
-      return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, companionDevice: headerValue(req.headers["x-perseva-companion-device"]) }, status: 401, error: "" };
-    }
     const desktopOwner = options.loopbackMutationToken !== undefined &&
       secureTokenMatch(headerValue(req.headers[DESKTOP_OWNER_HEADER]), options.loopbackMutationToken) && fromOwnPage(req);
     if (fromBrowser(req) && !desktopOwner && !options.trustLocalBrowser) return deny(401, BROWSER_SIGN_IN);
@@ -641,8 +658,9 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
       ) {
         return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES }, status: 401, error: "" };
       }
-      // On a shared server "local" includes every bot's shell: default deny outside SERVICE_ALLOW.
-      if (!serviceAllowed(method, path)) {
+      // On a shared server "local" includes every bot's shell: default deny outside SERVICE_ALLOW, and the relay's routes need its token.
+      const relay = options.serviceRelayToken !== undefined && secureTokenMatch(headerValue(req.headers[SERVICE_RELAY_HEADER]), options.serviceRelayToken);
+      if (!serviceAllowed(method, path, relay)) {
         return deny(403, "forbidden: on this shared server a local request without a session may only use the service routes; sign in to change settings, people or access");
       }
       return { auth: { kind: "loopback", scopes: SERVICE_SCOPES, trust: "service" }, status: 401, error: "" };

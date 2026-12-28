@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import * as session from "@/lib/session";
 import type { Message } from "@/state/store";
 import { ApprovalCard } from "./ApprovalCard";
@@ -21,7 +21,6 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.restoreAllMocks();
-  setLocale("en");
 });
 
 const waiting = (persistedAuthor: boolean): Message => ({
@@ -34,11 +33,10 @@ const waiting = (persistedAuthor: boolean): Message => ({
   },
 });
 
-describe.each(["en", "pt-br"] as const)("%s wait details", (locale) => {
+describe("wait details", () => {
   it.each([
     ["renamed", false], ["missing", false], ["renamed", true], ["missing", true],
   ] as const)("opens after the bot is %s, with persisted author %s", async (change, persistedAuthor) => {
-    setLocale(locale);
     const message = waiting(persistedAuthor);
     await act(async () => root.render(createElement(ApprovalCard, { bot: { name: "Pepper" }, message, threadId: "t1" })));
     const bot = change === "renamed" ? { name: "Renamed Pepper" } : undefined;
@@ -47,8 +45,7 @@ describe.each(["en", "pt-br"] as const)("%s wait details", (locale) => {
     expect(details).toBeDefined();
     await act(async () => details!.click());
     const content = host.querySelector("pre")?.textContent;
-    const localizedName = persistedAuthor ? "Pepper" : bot?.name ?? "Alguém";
-    expect(content).toBe(locale === "en" ? message.card!.subtitle : `Depois da espera, ${localizedName} fará o seguinte: Deploy it.`);
+    expect(content).toBe(message.card!.subtitle);
     expect(message.card!.subtitle).toBe("Then Pepper will: Deploy it.");
   });
 });

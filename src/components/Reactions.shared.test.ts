@@ -12,11 +12,10 @@ vi.mock("@/state/store", async (original) => {
 vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
   kind: "session", id: "s1", label: "Alice's laptop", scopes: ["client"], expiresAt: 1, reactor: "p_alice",
 }))));
-const { setLocale } = await import("@/lib/i18n");
+await import("@/lib/i18n");
 const { ReactionChips } = await import("./Reactions");
 
 it("on a workspace several people share, knows the viewer's own reactions by the key the server gave their session", async () => {
-  setLocale("en");
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);

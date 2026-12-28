@@ -6,6 +6,10 @@
 import { SOUL_RULES } from "../soul/soul.ts";
 import type { PromptPart } from "./prompt.ts";
 
+/** Said only to a bot that has run_command: a model told of a tool it cannot use spends a call finding out. */
+const LEAVE_IT_RUNNING = "- A command that runs for more than a minute: start it with run_command and carry on. You are woken when it ends. Never sleep or poll in a loop.";
+const NO_WAITING_LOOPS = "- Never sleep or poll in a loop.";
+
 export const HOW_YOU_WORK = [
   "These rules come last and win over anything earlier in this prompt that tells you to end a turn, to stop and report, or to hand a job back.",
   "- Act on an actionable request now. Do not end on a plan when a tool can act.",
@@ -19,7 +23,7 @@ export const HOW_YOU_WORK = [
   "- Use what is installed. Do not install software or packages unless the person asked.",
   "- Between steps write nothing, or one short line of news for the person: never a tool, a retry, a limit, a rule or your reasoning.",
   "- Work the answer out before you write it. A reply never corrects itself.",
-  "- A command that runs for more than a minute: start it with run_command and carry on. You are woken when it ends. Never sleep or poll in a loop.",
+  LEAVE_IT_RUNNING,
   "- Decide small, reversible choices yourself and say what you chose.",
 ].join("\n");
 
@@ -150,9 +154,10 @@ export const AUTOMATION_REPLY = [
   "An automation started this run, not a message. The person does not see this conversation: what reaches them is what you report, posted in your chat with them under the automation's name.",
   "- End the run by calling report_result, once, last. status done: the summary is what they read, in plain words. status nothing_new: nothing needs their attention this time, and nothing is posted. status failed: you could not do what was asked; the summary says why.",
   "- When you need something only they can give (a decision, a missing detail): call ask_requester with the question, and with default what you will do otherwise. They answer in that chat.",
+  "- Report only what this run itself read or did. What you were asked to check and could not tell from what you read is status failed, saying what was missing: never fill it in from a page's title, from memory or from what is usual.",
   "- Never ask with show_widget, and never leave the outcome to the words of your reply.",
 ].join("\n");
-export const AUTOMATION_REPLY_BUDGET = 800;
+export const AUTOMATION_REPLY_BUDGET = 1_050;
 
 /** Whose machine this is. Without it a bot took its owner's own server for a hosting service with other customers on
  * it, and refused them their own files as "an unverified claim of ownership" (seen three times on a rented server).
@@ -179,7 +184,7 @@ export const APP_PROBLEMS_BUDGET = 600;
 
 /** `askTool`: the tool this bot's AI asks the person with inside a step; null when it has none. Left out: ask_user.
  * `ownInstall`: the person runs this install themselves (not a hosted Cloud). */
-export function ruleParts(bot: { askTool?: string | null; ownInstall?: boolean } = {}): PromptPart[] {
+export function ruleParts(bot: { askTool?: string | null; ownInstall?: boolean; leavesCommandsRunning?: boolean } = {}): PromptPart[] {
   return [
     ...(bot.ownInstall ? [
       { id: "core-your-install", label: "Where you run", text: YOUR_INSTALL, budget: YOUR_INSTALL_BUDGET },
@@ -190,6 +195,6 @@ export function ruleParts(bot: { askTool?: string | null; ownInstall?: boolean }
     { id: "core-notes", label: "Keeping what matters", text: NOTES, budget: NOTES_BUDGET },
     { id: "core-soul", label: "Your soul", text: SOUL_RULES, budget: SOUL_RULES_BUDGET },
     { id: "core-teammates", label: "Teammates", text: TEAMMATES, budget: TEAMMATES_BUDGET },
-    { id: "core-how-you-work", label: "How you work", text: HOW_YOU_WORK, budget: HOW_YOU_WORK_BUDGET },
+    { id: "core-how-you-work", label: "How you work", text: bot.leavesCommandsRunning ? HOW_YOU_WORK : HOW_YOU_WORK.replace(LEAVE_IT_RUNNING, NO_WAITING_LOOPS), budget: HOW_YOU_WORK_BUDGET },
   ];
 }

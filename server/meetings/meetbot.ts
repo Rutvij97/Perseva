@@ -494,17 +494,15 @@ export const ADAPTERS: Record<MeetbotPlatform, Adapter> = {
   },
 };
 
-export async function sendChat(page: CallPage, adapter: Adapter, text: string): Promise<boolean> {
+/** `opened`: runs once the chat is open and before anything is typed. */
+export async function sendChat(page: CallPage, adapter: Adapter, text: string, opened?: () => Promise<void>): Promise<boolean> {
   if (!(await page.exists(adapter.composer))) {
     if (!(await page.op({ op: "click", spec: adapter.chatToggle }))) await page.click(adapter.chatToggle);
     for (let i = 0; i < 20 && !(await page.exists(adapter.composer)); i++) await sleep(250);
   }
-  if (!(await page.type(adapter.composer, text))) return false;
-  await sleep(150);
-  await page.enter();
-  await sleep(400);
+  await opened?.(); if (!(await page.type(adapter.composer, text))) return false; await sleep(150); await page.enter(); await sleep(400);
   const left = await page.op({ op: "value", spec: adapter.composer });
-  return typeof left !== "string" || !left.includes(text.slice(0, 40));
+  return typeof left === "string" && !left.includes(text.slice(0, 40)); // a box that is gone proves nothing was posted
 }
 
 /** What the session needs from the outside world, so the order of its steps can be checked without a browser. */
@@ -553,19 +551,21 @@ export async function runSession(parts: SessionParts): Promise<EndReason> {
   await adapter.settle(page);
   emit("phase", { phase: "in_meeting" });
 
-  let consented = false;
+  const sent = new Set<string>([config.consent]);
+  const flat = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+  const selfNames = [config.name, teamsSafeName(config.name)].map(flat);
+  const mine = (from: string) => !from || /^you$/i.test(from.trim()) || selfNames.some((name) => flat(from).includes(name));
+  let consented = false; const chat = async () => (await page.op({ op: "chat" }).catch(() => [])) as Array<{ key?: string; from?: string; text?: string }>;
+  // An emptied box is not proof the line was posted: after typing it, the whole line is read back from the chat, new since the chat was opened to type it and under the recorder's own name. One found there is not sent again.
+  const before = new Set((await chat()).map((line) => line.key)), inChat = async (tries: number): Promise<boolean> => { for (let i = 0; i < tries; i++) { if ((await chat()).some((line) => !before.has(line.key) && mine(line.from ?? "") && flat(line.text ?? "").includes(flat(config.consent)))) return true; if (i + 1 < tries) await pause(250); } return false; };
   for (let attempt = 0; attempt < 4 && !consented; attempt++) {
-    consented = await sendChat(page, adapter, config.consent).catch(() => false);
+    consented = (attempt > 0 && await inChat(1)) || (await sendChat(page, adapter, config.consent, async () => { for (const line of await chat()) before.add(line.key); }).catch(() => false) && await inChat(12));
     if (!consented) await pause(3_000);
   }
   if (!consented) return "consent_failed";
   emit("consent", { text: config.consent });
   const capture = await parts.startCapture();
 
-  const sent = new Set<string>([config.consent]);
-  const flat = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
-  const selfNames = [config.name, teamsSafeName(config.name)].map(flat);
-  const mine = (from: string) => !from || /^you$/i.test(from.trim()) || selfNames.some((name) => flat(from).includes(name));
   /** A platform may show our own line under another sender label, trimmed or with its time: never read it as a question. */
   const ours = (text: string) => [...sent].some((line) => flat(text) === flat(line) || flat(text).includes(flat(line).slice(0, 60)));
   const seen = new Set<string>();

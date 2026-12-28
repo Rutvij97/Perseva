@@ -42,12 +42,12 @@ function guardDockerfile(): string {
 /**
  * Whether desktops on this host are kept off private addresses. On by default for a server install on Linux, where
  * the machine next to the desktop is the server itself; off in the desktop app, where a person may want a bot to open
- * a site running on their own computer or home network. OMB_LOCAL_VM_PRIVATE_NETWORK=block or =allow overrides.
+ * a site running on their own computer or home network. PSV_LOCAL_VM_PRIVATE_NETWORK=block or =allow overrides.
  */
 export function guardsPrivateNetwork(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): boolean {
-  if (env.OMB_LOCAL_VM_PRIVATE_NETWORK === "block") return true;
-  if (env.OMB_LOCAL_VM_PRIVATE_NETWORK === "allow") return false;
-  return platform === "linux" && env.OMB_DESKTOP_PARENT !== "1";
+  if (env.PSV_LOCAL_VM_PRIVATE_NETWORK === "block") return true;
+  if (env.PSV_LOCAL_VM_PRIVATE_NETWORK === "allow") return false;
+  return platform === "linux" && env.PSV_DESKTOP_PARENT !== "1";
 }
 
 let building: Promise<void> | null = null;

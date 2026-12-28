@@ -386,6 +386,20 @@ describe("dreaming in the upkeep loop", () => {
     expect(logged.some((line) => line.includes("dream failed") && line.includes("store unavailable"))).toBe(true);
   });
 
+  it("a dream held back is not that night's dream: it is dreamt once the hold ends", async () => {
+    const loop = upkeep();
+    dreamer = BOT.id;
+    let held: string | null = "Background work is paused: 82% of the plan is used.";
+    engine = { ...engine!, held: () => held };
+    await loop.tick();
+    expect(await loop.dream(BOT.id)).toMatchObject({ note: held, conversations: 0 });
+    expect(prompts).toHaveLength(0);
+    expect(loop.status(BOT.id).lastDream).toBeUndefined();
+    held = null;
+    await loop.tick();
+    expect(prompts).toHaveLength(1);
+  });
+
   it("dreams on its own once a night, only as the dreamer, after the tidy hour and while the bot is free", async () => {
     const loop = upkeep();
     await loop.tick();

@@ -21,7 +21,7 @@ let failNextEnqueue: "before-save" | "after-save" | null = null;
 beforeEach(async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  dir = mkdtempSync(join(tmpdir(), "omb-app-triggers-"));
+  dir = mkdtempSync(join(tmpdir(), "psv-app-triggers-"));
   broker = await startBrokerFake();
   owner = await broker.install();
   gmail = broker.account(owner.userId, "gmail", "sales");
@@ -78,6 +78,46 @@ describe("AppTriggerManager", () => {
     expect(trigger).toMatchObject({ remote: { state: "active" }, accountId: gmail, accountLabel: "sales", delivery: "poll", eventName: "New Gmail message" });
     const instance = broker.harness.composio.instances.get(trigger.remote.triggerId!);
     expect(instance?.trigger_config).toEqual({ query: "from:acme.com subject:(order)" });
+  });
+
+  it("starts confined and runs confined until its owner says otherwise", async () => {
+    const triggers = manager();
+    const trigger = await gmailTrigger(triggers);
+    expect(trigger.confined).toBe(true);
+    await broker.deliver(trigger.remote.triggerId!, { subject: "Order #1", sender: "j@acme.com" }, "msg_c1");
+    await drain(triggers);
+    expect(runsOf(trigger.id)[0]).toMatchObject({ eventSource: "app", confined: true });
+    expect((await triggers.update(trigger.id, { name: "Renamed" }))?.confined).toBe(true);
+    expect((await triggers.update(trigger.id, { confined: false }))?.confined).toBe(false);
+    const own = await triggers.create({ botId: "bot-1", name: "Invoices", prompt: "File the invoice.", app: "gmail", event: "GMAIL_NEW_GMAIL_MESSAGE", filter: { subject: "invoice" }, confined: false });
+    await broker.deliver(own.remote.triggerId!, { subject: "Invoice 7", sender: "j@acme.com" }, "msg_c2");
+    await drain(triggers);
+    expect(runsOf(own.id)).toHaveLength(1);
+    expect(runsOf(own.id)[0]).not.toHaveProperty("confined");
+  });
+
+  it("stops delivering once the bot loses the app, says why on the automation, and resumes when access returns", async () => {
+    let allowed = true;
+    const triggers = manager({ mayWatch: (botId, app) => { expect([botId, app]).toEqual(["bot-1", "gmail"]); return allowed; } });
+    const trigger = await gmailTrigger(triggers);
+    allowed = false;
+    await broker.deliver(trigger.remote.triggerId!, { subject: "Order #1", sender: "j@acme.com" }, "msg_a1");
+    await drain(triggers);
+    expect(runsOf(trigger.id)).toHaveLength(0);
+    expect(triggers.attempts().at(-1)).toMatchObject({ outcome: "skipped", reason: "its bot no longer has access to this app" });
+    expect(triggers.get(trigger.id)?.problem).toMatchObject({ kind: "error", text: expect.stringContaining("no longer has access to Gmail") });
+    await expect(triggers.runNow(trigger.id)).rejects.toMatchObject({ status: 403 });
+    expect(runsOf(trigger.id)).toHaveLength(0);
+    // A run that was already waiting is refused at its start too, and so is one whose automation is not on record.
+    expect(triggers.startRefusal(trigger.id)).toContain("no longer has access");
+    expect(triggers.startRefusal("not-on-record")).toContain("no longer on record");
+
+    allowed = true;
+    expect(triggers.startRefusal(trigger.id)).toBeUndefined();
+    await broker.deliver(trigger.remote.triggerId!, { subject: "Order #2", sender: "j@acme.com" }, "msg_a2");
+    await drain(triggers);
+    expect(runsOf(trigger.id)).toHaveLength(1);
+    expect(triggers.get(trigger.id)?.problem).toBeUndefined();
   });
 
   it("acks an event only after its run is saved: a failure before the save brings the same event back once", async () => {
@@ -407,7 +447,7 @@ describe("automations made before the owner kept the managed service out", () =>
   });
 
   it("the host reports the switch as off, for the app and for a bot's event list, and calls nothing", async () => {
-    vi.stubEnv("OMB_COMPOSIO_BROKER", "off");
+    vi.stubEnv("PSV_COMPOSIO_BROKER", "off");
     try {
       const { createAppTriggerHost } = await import("./app-trigger-host.ts");
       const fetches = vi.fn();

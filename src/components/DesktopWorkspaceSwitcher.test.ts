@@ -7,7 +7,7 @@ import { DesktopWorkspaceSwitcher, openServerMenu } from "./DesktopWorkspaceSwit
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it("names the saved-server switcher with the product word, not workspace", () => {
-  vi.stubGlobal("window", { ogb: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
+  vi.stubGlobal("window", { psv: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
   const html = renderToStaticMarkup(createElement(DesktopWorkspaceSwitcher));
   expect(html).toContain('aria-label="Switch server: Servers"');
   expect(html).toContain(">Servers<");
@@ -26,7 +26,7 @@ it("shows nothing in a plain browser, where there is no other place to switch to
 });
 
 it("is the tour's anchor, and opens main's menu of servers", async () => {
-  vi.stubGlobal("window", { ogb: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
+  vi.stubGlobal("window", { psv: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
   for (const props of [{}, { inline: true }, { compact: true }]) expect(renderToStaticMarkup(createElement(DesktopWorkspaceSwitcher, props))).toContain('data-tour="server-switcher"');
   const menu = vi.fn(() => Promise.resolve());
   await openServerMenu({ menu });
@@ -36,7 +36,7 @@ it("is the tour's anchor, and opens main's menu of servers", async () => {
 });
 
 it("draws Simple mode's switcher as a rounded pill that names the server in full, swapping to the laptop icon only when the row is too narrow", () => {
-  vi.stubGlobal("window", { ogb: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
+  vi.stubGlobal("window", { psv: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
   const pill = renderToStaticMarkup(createElement(DesktopWorkspaceSwitcher, { inline: true, pill: true }));
   expect(pill).toMatch(/aria-label="Switch server: Servers" aria-haspopup="menu" aria-expanded="false"[^>]*class="[^"]*\bh-8\b[^"]*\brounded-full\b[^"]*\bbg-raised\/50\b[^"]*\btext-\[13px\][^"]*\bfont-medium\b/);
   expect(pill).toContain('<span class="min-w-0 truncate @max-[124px]/sidebar-top:hidden">Servers</span>');

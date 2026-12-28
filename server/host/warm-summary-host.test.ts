@@ -4,7 +4,6 @@ import type { IdleCompactResult } from "../contracts.ts";
 import type { HandedState } from "../delta-context.ts";
 import type { Message } from "../store.ts";
 import { WARM_SUMMARY_IDLE_MS, WARM_SUMMARY_RETRY_MS, WARM_SUMMARY_SOON_MS } from "../warm-summary.ts";
-import { addServerLinePacks } from "../server-lines.ts";
 import { createWarmSummaryHost, keptAfterSummary, PRESENCE_HOLD_MS, summaryInstructions, type WarmSummaryHostDeps } from "./warm-summary-host.ts";
 
 let at = 0;
@@ -127,15 +126,6 @@ describe("warm summaries for a Claude conversation", () => {
     expect(f.task.handedMessages.claude).toEqual({ session: "fork-session", config: "cfg", through: f.messages[1]!.id, ids: [] });
     expect(f.appended).toEqual([expect.objectContaining({ kind: "activity", tool: { name: "summarized this conversation while it was idle; the latest messages carry on word for word", ok: true } })]);
     expect(f.book).toHaveBeenCalledWith({ threadId: "t1", botId: "b1", instanceId: "claude" }, expect.objectContaining({ ok: true, cacheRead: 150_000 }));
-  });
-
-  it("writes its line in the language of the conversation's person", async () => {
-    // A stand-in pack: the real translations are checked with the locale tests.
-    addServerLinePacks({ de: { "server.warmSummary.summarized": "in einer Pause zusammengefasst" } });
-    const f = setup({ language: (threadId) => (threadId === "t1" ? "de" : undefined) });
-    f.finishTurn();
-    await f.advance(WARM_SUMMARY_IDLE_MS);
-    expect(f.appended).toEqual([expect.objectContaining({ tool: { name: "in einer Pause zusammengefasst", ok: true } })]);
   });
 
   it("leaves a conversation that moved to another session meanwhile alone", async () => {

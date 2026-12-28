@@ -1,4 +1,5 @@
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
+import { earlierForms } from "../shared/earlier-names.ts";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, scrypt } from "node:crypto";
 import {
   chmodSync, closeSync, constants, cpSync, createReadStream, createWriteStream, existsSync,
@@ -26,7 +27,10 @@ export const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 ** 3;
 export const MAX_WORKSPACE_BACKUP_FILES = 100_000;
 export const MAX_WORKSPACE_BACKUP_UPLOAD_BYTES = MAX_WORKSPACE_BACKUP_BYTES + 256 * 1024 ** 2;
 const MAX_METADATA_BYTES = 16 * 1024 ** 2;
-const MAGIC = Buffer.from("OMB-WORKSPACE-1\n");
+const MAGIC = Buffer.from("PSV-WORKSPACE-1\n");
+/** A backup made before the format marker had this name opens the same; the marker is the same length. */
+const RETIRED_CLIENT_KEYS = ["perseva.remote-voice.v1"];
+const READABLE_MAGIC = [MAGIC, ...earlierForms("PSV-WORKSPACE-1\n").map((marker) => Buffer.from(marker))];
 const HEADER_BYTES = MAGIC.length + 16 + 12;
 const TAG_BYTES = 16;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -57,7 +61,7 @@ const EXCLUSION_NOTES = [
   "Saved credentials, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
   "Downloaded tools and caches (they can be installed again), and recorded browser step screenshots (export them from a conversation to keep them).",
   "Installed dependency folders (node_modules) and symbolic links inside conversation work folders; reinstall or recreate them in the project.",
-  "External project folders, CLI login homes, browser session homes, OS keychains, companion devices and other servers.",
+  "External project folders, CLI login homes, browser session homes, OS keychains, paired devices and other servers.",
   "VM/container disk layers and remote cloud data; durable files inside this workspace are included.",
   "Waits bots set up: they end within a week, so ask the bot again after restoring.",
 ];
@@ -381,6 +385,12 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
           if (chain.some((folder) => folder === target || folder.startsWith(`${target}${sep}`))) {
             throw userErrorThrown("serverError.backup.recursiveLink", { path });
           }
+          // A link is copied as what it points to, so what is left out under its own name is left out under the link's too.
+          if (excludedWorkspaceAuthPath(portableRel) || ephemeralWorkspaceTokenPath(portableRel) || liveDataEnginePath(portableRel)) continue;
+          if (portableRel.split("/").includes("node_modules")) {
+            skippedDependencies++;
+            continue;
+          }
           source = target;
           stat = lstatSync(source);
           copiedLinks++;
@@ -433,7 +443,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
     };
     writeJson(join(snapshot, "manifest.json"), manifest);
     validateManifest(privateJson(join(snapshot, "manifest.json")));
-    const path = join(job.directory, "workspace.ombbackup");
+    const path = join(job.directory, "workspace.psvbackup");
     const iv = randomBytes(12);
     const header = Buffer.concat([MAGIC, salt, iv]);
     const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -463,8 +473,12 @@ function validateManifest(value: unknown): Manifest {
     Object.keys(value.summary).some((key) => !["format", "version", "id", "createdAt", "appVersion", "files", "directories", "bytes", "bots", "groups", "threads", "messages", "exclusions", "warnings"].includes(key)) || !record(value.clientState) ||
     !Object.values(value.clientState).every((item) => typeof item === "string") || !Array.isArray(value.entries) ||
     value.entries.length > MAX_WORKSPACE_BACKUP_FILES) throw new Error("Invalid or unsupported workspace backup metadata.");
-  if (Object.keys(value.clientState).some((key) => !WORKSPACE_BACKUP_CLIENT_KEYS.includes(key as typeof WORKSPACE_BACKUP_CLIENT_KEYS[number])) ||
-    Buffer.byteLength(JSON.stringify(value.clientState)) > 2 * 1024 ** 2) throw new Error("Invalid or oversized workspace client preferences.");
+  // A backup made by an earlier build keeps its preferences under that build's keys, and may hold one since retired.
+  const preferences: Record<string, string> = Object.fromEntries(Object.entries(value.clientState as Record<string, string>).flatMap(([key, item]) =>
+    (RETIRED_CLIENT_KEYS.includes(key) ? [] : [[WORKSPACE_BACKUP_CLIENT_KEYS.find((now) => earlierForms(now).includes(key)) ?? key, item]])));
+  value.clientState = preferences;
+  if (Object.keys(preferences).some((key) => !WORKSPACE_BACKUP_CLIENT_KEYS.includes(key as typeof WORKSPACE_BACKUP_CLIENT_KEYS[number])) ||
+    Buffer.byteLength(JSON.stringify(preferences)) > 2 * 1024 ** 2) throw new Error("Invalid or oversized workspace client preferences.");
   for (const key of ["files", "directories", "bytes", "bots", "groups", "threads", "messages"] as const) {
     if (!Number.isSafeInteger(value.summary[key]) || (value.summary[key] as number) < 0) throw new Error("Invalid workspace backup summary.");
   }
@@ -505,7 +519,7 @@ async function decryptArchive(inputPath: string, plaintext: string, password: st
     if (!stat.isFile() || stat.size < HEADER_BYTES + TAG_BYTES || stat.size > MAX_WORKSPACE_BACKUP_UPLOAD_BYTES) throw new Error("Invalid or oversized workspace backup file.");
     const header = Buffer.alloc(HEADER_BYTES);
     const tag = Buffer.alloc(TAG_BYTES);
-    if (readSync(fd, header, 0, header.length, 0) !== header.length || !header.subarray(0, MAGIC.length).equals(MAGIC) ||
+    if (readSync(fd, header, 0, header.length, 0) !== header.length || !READABLE_MAGIC.some((magic) => header.subarray(0, MAGIC.length).equals(magic)) ||
       readSync(fd, tag, 0, tag.length, stat.size - TAG_BYTES) !== tag.length) throw new Error("This is not a supported encrypted workspace backup.");
     key = await passwordKey(password, header.subarray(MAGIC.length, MAGIC.length + 16));
     const decipher = createDecipheriv("aes-256-gcm", key, header.subarray(MAGIC.length + 16));
@@ -884,13 +898,13 @@ export function readLastWorkspaceRestore(dataDir: string): LastWorkspaceRestore 
 function finishRestore(dataDir: string, id: string, consumePending = true): LastWorkspaceRestore {
   const root = backupRoot(dataDir);
   const { summary, clientState } = readStagedWorkspaceBackup(dataDir, id);
-  const draftAttachments = clientState["omb-draft-attachments"];
+  const draftAttachments = clientState["psv-draft-attachments"];
   if (draftAttachments) {
     try {
       const value: unknown = JSON.parse(draftAttachments);
       const manifest = validateManifest(privateJson(join(jobPath(dataDir, id), "staged", "manifest.json")));
       restorePaths(manifest.sourceDataDir, resolve(dataDir)).fields(value);
-      clientState["omb-draft-attachments"] = JSON.stringify(value);
+      clientState["psv-draft-attachments"] = JSON.stringify(value);
     } catch {}
   }
   const leftBehind = join(jobPath(dataDir, id), "left-behind.json");

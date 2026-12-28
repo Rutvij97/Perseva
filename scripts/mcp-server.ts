@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Model Context Protocol (MCP) server for Perseva over JSON-RPC 2.0 stdio,
 // for external agents (Hermes, Claude Desktop, Cursor, etc.).
-import readline from "node:readline";
+import "../electron/earlier-settings.mjs"; import readline from "node:readline";
 import { allowedServerOrigin, EXAMPLE_ADDRESS } from "../electron/server-address.mjs";
 import { isRecord, projectMessage } from "./mcp-message-projection.ts";
 
@@ -30,11 +30,11 @@ export function validateBaseUrl(url: string): string {
 }
 
 const configuredUrl = process.env.PERSEVA_URL ||
-  (process.env.OMB_PORT ? `http://127.0.0.1:${process.env.OMB_PORT}` : undefined);
+  (process.env.PSV_PORT ? `http://127.0.0.1:${process.env.PSV_PORT}` : undefined);
 
-export const OMB_BASE_URL = validateBaseUrl(configuredUrl || "http://127.0.0.1:8799");
+export const PSV_BASE_URL = validateBaseUrl(configuredUrl || "http://127.0.0.1:8799");
 const DISCOVERY_URLS = configuredUrl
-  ? [OMB_BASE_URL]
+  ? [PSV_BASE_URL]
   : [8799, 18799, 28799].map((port) => `http://127.0.0.1:${port}`);
 let discoveredBaseUrl: string | undefined;
 
@@ -110,7 +110,7 @@ export async function probeBaseUrls(candidates: string[]): Promise<string> {
 export async function resolveBaseUrl(): Promise<string> {
   if (discoveredBaseUrl) return discoveredBaseUrl;
   if (process.env.PERSEVA_TOKEN?.trim() && !configuredUrl) {
-    throw new Error("Set PERSEVA_URL or OMB_PORT when using PERSEVA_TOKEN so credentials are never sent during port discovery");
+    throw new Error("Set PERSEVA_URL or PSV_PORT when using PERSEVA_TOKEN so credentials are never sent during port discovery");
   }
   discoveredBaseUrl = await probeBaseUrls(DISCOVERY_URLS);
   return discoveredBaseUrl;
@@ -805,7 +805,7 @@ export async function handleToolCall(
       if (res?.app !== "perseva") throw new Error("The configured endpoint is not a Perseva server");
       return {
         status: "connected",
-        endpoint: discoveredBaseUrl ?? OMB_BASE_URL,
+        endpoint: discoveredBaseUrl ?? PSV_BASE_URL,
         app: "perseva",
         packaged: Boolean(res.static),
       };

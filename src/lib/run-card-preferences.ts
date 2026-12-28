@@ -1,6 +1,6 @@
 import { localSwitch } from "./local-choice";
 
-export const RUN_CARD_KEY = "omb-show-run-card";
+export const RUN_CARD_KEY = "psv-show-run-card";
 
 const choice = localSwitch(RUN_CARD_KEY, true);
 

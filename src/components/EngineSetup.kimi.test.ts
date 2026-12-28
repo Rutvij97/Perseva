@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, type InstanceInfo, type useStore } from "@/state/store";
 import { EngineSetup } from "./EngineSetup";
 
@@ -16,19 +15,18 @@ const kimi = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
   install: { command: { darwin: CURL, linux: CURL }, signInCommand: "kimi login", platform: "linux", server: { package: "@moonshot-ai/kimi-code" } },
 });
 const signedOut = kimi({ state: "available", authenticated: false, version: "2.4.1" });
-const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => true), remoteClient: { active: false } };
+const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => true) };
 
 let host: HTMLDivElement;
 let root: Root;
-function render(engine: InstanceInfo, ogb: object | undefined, cloudHome = false): string {
-  vi.stubGlobal("ogb", ogb);
+function render(engine: InstanceInfo, psv: object | undefined, cloudHome = false): string {
+  vi.stubGlobal("psv", psv);
   const store = { state: { config: cloudHome ? { cloudHome: true } : {} }, dispatch: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;
 }
 
 beforeEach(() => {
-  setLocale("en");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

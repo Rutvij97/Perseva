@@ -4,18 +4,20 @@ const SECRET_KEY_PARTS = ["token", "secret", "password", "passwd", "apikey", "ap
 
 export function isSecretName(name: string): boolean {
   const lower = name.toLowerCase();
-  if (lower === "omb_gate_upstream" || lower === "omb_remote_mcp_server" || lower.startsWith("omb_remote_mcp_config_")) return true;
+  if (lower === "psv_gate_upstream" || lower === "psv_remote_mcp_server" || lower.startsWith("psv_remote_mcp_config_")) return true;
   if (SECRET_KEY_PARTS.some((part) => lower.includes(part))) return true;
   return /(^|[_.-])keys?$/.test(lower);
 }
 
 import { mask, redactSecretsInText } from "../shared/redact.ts";
 
-export { addHeldSecretScrubber, HELD_SECRET_MASK, mask, redactParams, redactSecretsInText, scrubHeldSecrets } from "../shared/redact.ts";
+export { addHeldSecretScrubber, HELD_SECRET_MASK, mask, partialSecretStart, redactParams, redactSecretsInText, scrubHeldSecrets, withoutPartialHeldSecret } from "../shared/redact.ts";
 
 export function redactSecrets(input: unknown, depth = 0): unknown {
   if (typeof input === "string") return redactSecretsInText(input);
-  if (depth > 12 || input === null || typeof input !== "object") return input;
+  if (input === null || typeof input !== "object") return input;
+  // Nothing reads this deep, and passed on as it is it would keep whatever it holds.
+  if (depth > 12) return "[too deep]";
 
   if (Array.isArray(input)) {
     return input.map((item) => {
@@ -27,10 +29,8 @@ export function redactSecrets(input: unknown, depth = 0): unknown {
         typeof (item as { value?: unknown }).value === "string"
       ) {
         const entry = item as { name: string; value: string };
-        // A non-secret name does not clear the value: it still gets the content pass.
-        return isSecretName(entry.name)
-          ? { ...entry, value: mask(entry.value) }
-          : { ...entry, value: redactSecretsInText(entry.value) };
+        // Its other fields get the ordinary pass. A non-secret name does not clear the value: it still gets the content pass.
+        return { ...(redactSecrets({ ...entry, value: "" }, depth + 1) as object), value: isSecretName(entry.name) ? mask(entry.value) : redactSecretsInText(entry.value) };
       }
       return redactSecrets(item, depth + 1);
     });

@@ -12,7 +12,7 @@ const environments = require("./environments.cjs");
 const localOrigin = require("./local-origin.cjs");
 
 const GROK = "grok-move-2026-11";
-const LOCAL = "http://127.0.0.1:18799", CLOUD = "https://omb-u-1.fly.dev", VPS = "https://bots.example.test";
+const LOCAL = "http://127.0.0.1:18799", CLOUD = "https://psv-u-1.fly.dev", VPS = "https://bots.example.test";
 
 test("the Grok Bot move is the one notice a page can record; what was seen survives a restart; a broken record never stops the app", () => {
   assert.deepEqual([...DESKTOP_NOTICES], [GROK]);
@@ -41,8 +41,8 @@ test("a write that fails leaves the last whole record on disk", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "desktop-prefs-"));
   try {
     const file = path.join(dir, "desktop-prefs.json");
-    createDesktopPrefs(jsonFile(file)).setLanguage("de");
-    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { seen: [], language: "de" });
+    createDesktopPrefs(jsonFile(file)).setRailHidden(true);
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { seen: [], railHidden: true });
     // As a full disk or a file-size limit does: the file is opened and emptied, then the write fails.
     const full = { ...fs, writeFileSync: target => { fs.writeFileSync(target, ""); throw Object.assign(new Error("file too large"), { code: "EFBIG" }); } };
     const launch = createDesktopPrefs({ ...jsonFile(file, full) });
@@ -51,7 +51,7 @@ test("a write that fails leaves the last whole record on disk", () => {
     assert.throws(() => jsonFile(file, full).write({ seen: [] }), /file too large/);
     assert.deepEqual(readdirSync(dir), ["desktop-prefs.json"], "no temporary file is left behind");
     const next = createDesktopPrefs(jsonFile(file));
-    assert.deepEqual([next.language(), next.seen()], ["de", []], "what was saved before the failed write survives, and what it failed to save is gone");
+    assert.deepEqual([next.railHidden(), next.seen()], [true, []], "what was saved before the failed write survives, and what it failed to save is gone");
     assert.deepEqual(createDesktopPrefs(jsonFile(path.join(dir, "missing.json"))).seen(), [], "no file yet");
     const notepad = path.join(dir, "config.json");
     fs.writeFileSync(notepad, `\uFEFF${JSON.stringify({ seen: [GROK] })}`);
@@ -60,24 +60,21 @@ test("a write that fails leaves the last whole record on disk", () => {
 });
 
 function desktopMain({ offered = true, page = event => event.page, record = null } = {}) {
-  const handlers = new Map(), listeners = new Map(), calls = [], told = [], languages = [];
+  const handlers = new Map(), calls = [];
   let saved = record;
   registerDesktopPrefs({
-    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler), on: (channel, listener) => listeners.set(channel, listener) },
+    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
     read: () => saved, write: value => { saved = structuredClone(value); }, page,
     cloudOffered: async () => { calls.push("offered"); return offered; },
-    languageChanged: (language, sender) => told.push([language, sender]),
-    onLanguage: language => languages.push(language),
     systemName: async () => "Ada Lovelace",
   });
   const ask = (channel, page, ...args) => handlers.get(channel)({ page, sender: `${page}-page` }, ...args);
-  const answer = channel => page => { const event = { page }; listeners.get(channel)(event); return event.returnValue; };
-  return { ask, language: answer("desktop-language:read"), told, languages, calls, channels: [...handlers.keys()], saved: () => saved };
+  return { ask, calls, channels: [...handlers.keys()], saved: () => saved };
 }
 
 test("every page of this desktop's window reads and records the same notices; nothing else is answered", async () => {
   const main = desktopMain();
-  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-language:set", "window-frame:state", "window-frame:set"]);
+  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "window-frame:state", "window-frame:set"]);
   for (const page of ["local", "cloud", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [], cloud: true });
   await main.ask("desktop-notices:seen", "server", GROK);
   assert.deepEqual(await main.ask("desktop-notices:state", "local"), { seen: [GROK], cloud: true });
@@ -91,91 +88,35 @@ test("a first run's default name for the profile goes to this computer's own pag
   for (const page of ["cloud", "server"]) assert.throws(() => main.ask("desktop-profile:system-name", page), /only available in this app's window/, page);
 });
 
-test("the app language picked on any page of the window is the one every page reads, and it outlives a restart", async () => {
-  const main = desktopMain();
-  for (const page of ["local", "cloud", "server", null]) assert.equal(main.language(page), null, `System until a pick: ${page}`);
-  assert.equal(await main.ask("desktop-language:set", "local", "en"), true);
-  for (const page of ["local", "cloud", "server"]) assert.equal(main.language(page), "en", page);
-  assert.deepEqual(main.told, [["en", "local-page"]], "the other pages hear it");
-  assert.equal(await main.ask("desktop-language:set", "server", "de"), true, "a team's or a saved server's page picks for this computer too");
-  assert.equal(await main.ask("desktop-language:set", "cloud", "de"), true);
-  assert.equal(main.language("local"), "de");
-  assert.deepEqual(main.told, [["en", "local-page"], ["de", "server-page"]], "told once per change");
-  assert.equal(await main.ask("desktop-language:set", "cloud", ""), true, "System is a pick too");
-  assert.equal(main.language("server"), "");
-  assert.equal(main.language(null), null, "a page outside this desktop's window is told nothing");
-  for (const bad of ["../../etc", "<b>", "x".repeat(40), 42, null, undefined, { toString: () => "en" }]) {
-    assert.equal(await main.ask("desktop-language:set", "local", bad), false, String(bad));
-  }
-  assert.throws(() => main.ask("desktop-language:set", null, "en"), /only available in this app's window/);
-  assert.equal(main.language("local"), "");
-  assert.equal(main.told.length, 3);
-
-  const restarted = desktopMain({ record: main.saved() });
-  assert.equal(restarted.language("cloud"), "");
-  await restarted.ask("desktop-language:set", "local", "pt-br");
-  assert.equal(desktopMain({ record: restarted.saved() }).language("server"), "pt-br");
-  for (const record of [{ language: "<script>" }, { language: 7 }, { language: "x".repeat(40) }]) {
-    assert.equal(createDesktopPrefs({ read: () => record, write: () => {} }).language(), null, JSON.stringify(record));
-  }
-  const broken = desktopMain({ page: () => { throw new Error("Object has been destroyed"); } });
-  assert.equal(broken.language("local"), null);
-});
-
-test("main's own words read this desktop's record from its userData folder, and follow the system's language until a pick", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "omb-desktop-text-"));
+test("main's own words come with this desktop's record, read from its userData folder; a language an older version saved is ignored", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "psv-desktop-text-"));
   try {
+    fs.writeFileSync(path.join(dir, "desktop-prefs.json"), JSON.stringify({ seen: [GROK], language: "pt-br", railHidden: true }));
     const app = { getPath: name => (name === "userData" ? dir : "/elsewhere"), isReady: () => true, getLocale: () => "pt-BR" };
     const text = createDesktopText(app);
-    assert.equal(text.prefs.language(), null);
-    assert.equal(text.language(), "pt-br", "the system's language");
-    text.prefs.setLanguage("en");
-    assert.deepEqual(JSON.parse(readFileSync(path.join(dir, "desktop-prefs.json"), "utf8")).language, "en");
-    assert.equal(createDesktopText(app).language(), "en", "a pick made before this launch");
-    assert.equal(createDesktopText({ ...app, isReady: () => false }, createDesktopPrefs({ read: () => null, write: () => {} })).language(), "en", "no system language before the app is ready");
+    assert.deepEqual([text.prefs.seen(), text.prefs.railHidden()], [[GROK], true]);
+    assert.equal(text.t("rail.remove"), "Remove from list");
+    assert.equal(text.intlTag(), "en");
+    assert.equal(createDesktopText({ ...app, getLocale: () => "en-GB" }).intlTag(), "en-GB");
+    assert.equal(createDesktopText({ ...app, isReady: () => false, getLocale: () => "en-GB" }).intlTag(), "en", "no system locale before the app is ready");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("main hears each new pick once, from any page of the window, to draw its menus, tray and dialogs in", async () => {
-  const main = desktopMain();
-  await main.ask("desktop-language:set", "local", "pt-br");
-  await main.ask("desktop-language:set", "server", "pt-br");
-  await main.ask("desktop-language:set", "cloud", "");
-  for (const bad of ["../en", 42, "x".repeat(40)]) await main.ask("desktop-language:set", "local", bad);
-  assert.deepEqual(main.languages, ["pt-br", ""]);
-  assert.deepEqual(main.told.map(([language]) => language), main.languages);
-});
-
-test("a page of the window says which language it shows, and main hears it only from this desktop's window", () => {
-  const shown = [];
-  const listeners = new Map();
-  registerDesktopPrefs({ ipcMain: { handle: () => {}, on: (channel, listener) => listeners.set(channel, listener) }, read: () => null, write: () => {},
-    page: event => event.page, cloudOffered: async () => true, onShown: (language, sender) => shown.push([language, sender]) });
-  const say = (page, language) => listeners.get("desktop-language:shown")({ page, sender: `${page}-page` }, language);
-  say("server", "pt-br"); say("local", "en"); say(null, "de");
-  for (const bad of ["", "../../etc", "x".repeat(40), 42, null, { toString: () => "en" }]) say("local", bad);
-  assert.deepEqual(shown, [["pt-br", "server-page"], ["en", "local-page"]]);
-  const broken = new Map();
-  registerDesktopPrefs({ ipcMain: { handle: () => {}, on: (channel, listener) => broken.set(channel, listener) }, read: () => null, write: () => {},
-    page: () => { throw new Error("Object has been destroyed"); }, cloudOffered: async () => true, onShown: () => { throw new Error("never"); } });
-  assert.doesNotThrow(() => broken.get("desktop-language:shown")({}, "en"));
-});
-
 const PRELOAD = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-function preload(origin, { activation = false, language = null } = {}) {
+function preload(origin, { activation = false } = {}) {
   let bridge;
-  const invoked = [], synced = [], sent = [], heard = new Map();
+  const invoked = [], synced = [];
   vm.runInNewContext(PRELOAD, {
-    process: { platform: "darwin", argv: [`--omb-local-origin=${LOCAL}`, "--omb-company-desktop=1"] },
+    process: { platform: "darwin", argv: [`--psv-local-origin=${LOCAL}`, "--psv-company-desktop=1"] },
     location: { origin }, navigator: { userActivation: { isActive: activation } }, TextEncoder, localStorage: { getItem: () => null },
     require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
-      ipcRenderer: { on(channel, handler) { heard.set(channel, handler); }, removeListener() {}, send(...args) { sent.push(args); },
-        sendSync: channel => { synced.push(channel); return channel === "desktop-language:read" ? language : undefined; },
+      ipcRenderer: { on() {}, removeListener() {}, send() {},
+        sendSync: channel => { synced.push(channel); return undefined; },
         invoke: (...args) => { invoked.push(args); return Promise.resolve(true); } } }),
   });
-  return { bridge, invoked, synced, sent, tell: (channel, ...args) => heard.get(channel)({}, ...args) };
+  return { bridge, invoked, synced };
 }
 
 test("the preload gives every page of the window the notices, and asks main for nothing until a page asks", async () => {
@@ -183,6 +124,7 @@ test("the preload gives every page of the window the notices, and asks main for 
     const page = preload(origin);
     assert.equal(typeof page.bridge.desktopNotices.state, "function", origin);
     assert.equal(page.bridge.cloudAccount, undefined, origin);
+    assert.equal(page.bridge.desktopLanguage, undefined, "the app has one language, so no page is offered a pick");
     assert.deepEqual(page.synced.filter(channel => channel.startsWith("desktop-")), [], "nothing is asked while the page loads");
     await page.bridge.desktopNotices.state(); await page.bridge.desktopNotices.seen({ toString: () => GROK });
     assert.deepEqual(page.invoked, [["desktop-notices:state"], ["desktop-notices:seen", GROK]]);
@@ -196,37 +138,6 @@ test("the preload gives every page of the window the notices, and asks main for 
   assert.ok(safe.includes('"desktopNotices"')); assert.ok(!safe.includes("Analytics"));
 });
 
-test("the preload gives every page of the window the app language this computer keeps", async () => {
-  for (const origin of [LOCAL, CLOUD, VPS]) {
-    const page = preload(origin, { language: "de" });
-    assert.deepEqual(Object.keys(page.bridge.desktopLanguage), ["choice", "set", "onChange", "shown"], origin);
-    const asked = () => page.synced.filter(channel => channel.startsWith("desktop-"));
-    assert.deepEqual(asked(), [], "nothing is asked until the language is");
-    assert.equal(page.bridge.desktopLanguage.choice(), "de", origin);
-    assert.equal(page.bridge.desktopLanguage.choice(), "de");
-    assert.deepEqual(asked(), ["desktop-language:read"], "asked once a page");
-    await page.bridge.desktopLanguage.set("en");
-    assert.equal(page.bridge.desktopLanguage.choice(), "en", "answered at once, before main replies");
-    assert.deepEqual(page.invoked, [["desktop-language:set", "en"]]);
-    const heard = [];
-    const stop = page.bridge.desktopLanguage.onChange(language => heard.push(language));
-    page.tell("desktop-language:changed", "ja");
-    page.tell("desktop-language:changed", 42);
-    assert.equal(page.bridge.desktopLanguage.choice(), "ja", "a pick made on another page");
-    assert.deepEqual(heard, ["ja"]);
-    stop();
-    page.tell("desktop-language:changed", "fr");
-    assert.deepEqual(heard, ["ja"]);
-    assert.equal(page.bridge.desktopLanguage.choice(), "fr");
-    page.bridge.desktopLanguage.shown("pt-br");
-    assert.deepEqual(page.sent.filter(([channel]) => channel.startsWith("desktop-language")), [["desktop-language:shown", "pt-br"]], "the language it shows, for main's own words");
-    assert.equal(page.bridge.desktopLanguage.choice(), "fr", "showing a language is not a pick");
-  }
-  assert.equal(preload(VPS, { language: 7 }).bridge.desktopLanguage.choice(), null);
-  const safe = PRELOAD.match(/const REMOTE_SAFE = new Set\(\[([^\]]*)\]\)/)[1];
-  assert.ok(safe.includes('"desktopLanguage"'));
-});
-
 test("production wiring: main answers this computer's page, My Cloud's own page and the active saved server's own page, and no other", async () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(main, /for \(const port of DESKTOP_PORTS\)/, "main tries the ports this module names, in order");
@@ -238,17 +149,14 @@ test("production wiring: main answers this computer's page, My Cloud's own page 
   const contents = { mainFrame: serverFrame };
   const calls = [];
   localOrigin.setLocalOrigin(LOCAL);
-  const sent = [], window = name => ({ isDestroyed: () => name === "closed", webContents: { send: (...message) => sent.push([name, ...message]) } });
-  const windows = [window("team"), window("home"), window("closed")];
   let switched = async id => { calls.push(["switch", id]); }, loads = true, broadcasts = 0;
   const context = vm.createContext({
     registerDesktopPrefs: value => { options = value; }, jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {}, 
-    nativeText: { prefs: { kept: true }, set: code => { calls.push(["language", code]); return code === "pt-br"; }, follow: code => { calls.push(["shown", code]); return code === "de"; } }, applyNativeLanguage: () => calls.push("relabel"), talk: { relabel: () => calls.push("talk relabel") },
+    nativeText: { prefs: { kept: true } },
     path: { join: (...parts) => parts.join("/") }, app: { getPath: () => "/user-data" }, desktopDataDir: () => "/home/.perseva",
     navigateMainWindow: async url => { calls.push(["navigate", url]); return loads; },
     senderIsLocal: localOrigin.isLocalSender, workspaceSenderAllowed: environments.workspaceSenderAllowed,
     mainWindow: { webContents: contents }, environmentsState: { environments: [{ id: "vps", name: "VPS", origin: VPS }], activeId: "vps" },
-    appWindows: () => windows, BrowserWindow: { getAllWindows: () => windows }, chromeRail: { send: (...told) => sent.push(["rail", ...told]) },
     rendererOrigin: () => LOCAL,
     cloudPageAsking: event => event.verifiedCloud ? "cloud" : null,
     serverReady: true, LOCAL_ID: "local", switchEnvironment: id => switched(id),
@@ -270,12 +178,6 @@ test("production wiring: main answers this computer's page, My Cloud's own page 
   const evil = { url: "https://evil.example.test/" };
   assert.equal(options.page({ sender: { mainFrame: evil }, senderFrame: evil }), null, "a page that is not the active server");
   assert.equal(await options.cloudOffered(), false);
-  options.languageChanged("en", windows[0].webContents);
-  assert.deepEqual(sent, [["home", "desktop-language:changed", "en"], ["rail", "desktop-language:changed", "en"]], "every other open window hears the pick, and the window's rail");
-  options.onLanguage("pt-br"); options.onLanguage("en");
-  assert.deepEqual(calls, [["language", "pt-br"], "relabel", "talk relabel", ["language", "en"]], "main draws its native surfaces again only when the words change");
-  options.onShown("de", {}); options.onShown("de", contents); options.onShown("en", contents);
-  assert.deepEqual(calls.slice(4), [["shown", "de"], "relabel", "talk relabel", ["shown", "en"]], "only the window's own page leads main's words, and only a change redraws them");
   const navigate = main.slice(main.indexOf("function navigateMainWindow(url, keepingRecovery = false) {"), main.indexOf("\n}\n", main.indexOf("function navigateMainWindow(url, keepingRecovery = false) {")) + 3);
   const load = vm.runInNewContext(`${navigate}; navigateMainWindow`, { homeWindow: { cancel: () => {} }, mainWindow: { isDestroyed: () => false, loadURL: async url => { if (url.endsWith("fail")) throw new Error("ERR_CONNECTION_REFUSED"); } } });
   assert.equal(await load(`${LOCAL}/ok`), true); assert.equal(await load(`${LOCAL}/fail`), false, "a failed load answers false, never throws");

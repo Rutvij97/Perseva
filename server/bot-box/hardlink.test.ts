@@ -7,10 +7,10 @@ import { bwrapArgs, planBox, type BoxPlan, type Mount } from "./plan.ts";
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
-const plan = (mounts: Mount[]): BoxPlan => ({ mounts, options: [], net: "shared", writable: [], botId: null });
+const plan = (mounts: Mount[]): BoxPlan => ({ mounts, options: [], net: "shared", writable: [], botId: null, env: {} });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "omb-hardlink-"));
+  const root = mkdtempSync(join(tmpdir(), "psv-hardlink-"));
   roots.push(root);
   const home = join(root, "home"), dataDir = join(home, "data");
   mkdirSync(dataDir, { recursive: true });

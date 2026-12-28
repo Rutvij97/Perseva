@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./Avatar", () => ({ PersevaAvatar: () => createElement("i", { "data-our-mark": "" }) }));
 
-import { setLocale } from "@/lib/i18n";
 import { GrokMovePopup, type GrokMovePopupAction } from "./GrokMovePopup";
 
 let root: Root;
@@ -15,7 +14,6 @@ const button = (label: string) => [...host.querySelectorAll("button")].find((nod
 const key = (name: string, init: KeyboardEventInit = {}) => act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init })); });
 
 beforeEach(async () => {
-  setLocale("en");
   onDone = vi.fn();
   host = document.createElement("div");
   document.body.append(host);

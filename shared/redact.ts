@@ -1,3 +1,5 @@
+import { CREDENTIAL_TOKEN_SOURCES } from "../electron/secret-patterns.mjs";
+
 // Keeping secrets out of text that crosses a trust boundary: the native
 // protocol log, tool titles, activity chips. The log keeps the shape (the
 // name, the length) and loses the values.
@@ -9,32 +11,7 @@ const REDACTION_MARKER = /^«redacted \d+ chars»$/;
 
 export const mask = (value: string) => (REDACTION_MARKER.test(value) ? value : `«redacted ${value.length} chars»`);
 
-// High precision on purpose: a generic "long hex/base64" heuristic would
-// rewrite real code in the transcript, so only shapes that are unmistakably
-// credentials match.
-
-const KEY_PREFIXES: RegExp[] = [
-  /\bom[dg]_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, // desktop device and model-only credentials
-  /\bsk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{16,}/g, // anthropic / openai
-  /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g, // stripe secret and restricted keys
-  /\bxai-[A-Za-z0-9_-]{20,}/g, // xai (grok)
-  /\bgsk_[A-Za-z0-9]{40,}/g, // groq
-  /\bcsk-[A-Za-z0-9]{32,}/g, // cerebras
-  /\bLLM\|\d{6,}\|[A-Za-z0-9_-]{16,}/g, // meta model api
-  /\bhf_[A-Za-z0-9]{30,}/g, // hugging face
-  /\bpypi-AgE[A-Za-z0-9_-]{82,}/g, // pypi and testpypi api tokens (macaroons)
-  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}/g, // github classic
-  /\bgithub_pat_[A-Za-z0-9_]{20,}/g, // github fine-grained
-  /\bgl(?:pat|dt|rtr?)-[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)*/g, // gitlab personal, deploy and runner tokens (routable ones carry .-parts)
-  /\bxox[abposr]-[A-Za-z0-9-]{20,}/g, // slack
-  /\bxapp-\d-[A-Za-z0-9-]{20,}/g, // slack app-level (socket mode) tokens
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, // aws access key id, long-term (AKIA) or temporary STS (ASIA)
-  /\bAIza[0-9A-Za-z_-]{30,}/g, // google api key
-  /\bnpm_[A-Za-z0-9]{20,}/g, // npm
-  /\bwhsec_[A-Za-z0-9_-]{20,}/g, // webhook secrets, alone or in an automation's address
-  /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, // sendgrid api keys
-  /\bbak_[A-Za-z0-9_-]{20,}/g, // Bot API keys
-];
+const KEY_PREFIXES: RegExp[] = CREDENTIAL_TOKEN_SOURCES.map((source) => new RegExp(source, "g"));
 const KEY_PREFIX_TESTS = KEY_PREFIXES.map((re) => new RegExp(re.source));
 /** Three dotted parts, taken from the start of the first part's run: a pattern free to start at every `eyJ` inside a
  * long run read the rest of that run again for each. */
@@ -69,10 +46,10 @@ function maskSignedTokens(text: string): string {
 }
 const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
-/** Only shapes that are unmistakably a credential (a provider's key prefix, a private key block), never a name or a
+/** Only shapes that are unmistakably a credential (a provider's key prefix, a private key block, a Basic sign-in header), never a name or a
  * placeholder: text holding one is a credential store, not instructions. */
 export function holdsCredential(text: string): boolean {
-  return PRIVATE_KEY_BLOCK.test(text) || KEY_PREFIX_TESTS.some((re) => re.test(text)) || signedTokens(text).length > 0;
+  return PRIVATE_KEY_BLOCK.test(text) || KEY_PREFIX_TESTS.some((re) => re.test(text)) || signedTokens(text).length > 0 || text.search(BASIC_AUTH) >= 0;
 }
 const BEARER = /(\bBearer\s+)([A-Za-z0-9._~+/=-]{12,})/g;
 /** `Authorization: Basic dXNlcjpwYXNz`: the base64 is `user:password` in the clear. Only after an
@@ -126,10 +103,33 @@ export const HELD_SECRET_MASK = "••••••";
 
 const heldSecretScrubbers = new Set<(text: string) => string>();
 
-/** Register a scrubber for held secret values; returns its removal. */
-export function addHeldSecretScrubber(scrub: (text: string) => string): () => void {
+const heldSecretTails = new Set<(text: string) => number>();
+
+/** Register a scrubber for held secret values; returns its removal. `tail` says where, at the end of text that is still
+ * arriving, a held value that has only partly arrived begins (partialSecretStart over the values held). */
+export function addHeldSecretScrubber(scrub: (text: string) => string, tail?: (text: string) => number): () => void {
   heldSecretScrubbers.add(scrub);
-  return () => { heldSecretScrubbers.delete(scrub); };
+  if (tail) heldSecretTails.add(tail);
+  return () => { heldSecretScrubbers.delete(scrub); if (tail) heldSecretTails.delete(tail); };
+}
+
+/** Where the longest ending of `text` that is the beginning, and not the whole, of one of `forms` starts; text.length when none is. */
+export function partialSecretStart(text: string, forms: Iterable<string>): number {
+  let longest = 0;
+  for (const form of forms) {
+    for (let size = Math.min(form.length - 1, text.length); size > longest; size--) {
+      if (text.endsWith(form.slice(0, size))) { longest = size; break; }
+    }
+  }
+  return text.length - longest;
+}
+
+/** Text that is still arriving, without an ending that may be the first part of a held secret: a value is masked only once
+ * it is whole, so its first words must not be acted on (spoken, shown) before the rest has come. */
+export function withoutPartialHeldSecret(text: string): string {
+  let start = text.length;
+  for (const tail of heldSecretTails) start = Math.min(start, tail(text));
+  return text.slice(0, start);
 }
 
 export function scrubHeldSecrets(text: string): string {

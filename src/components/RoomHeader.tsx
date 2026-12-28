@@ -129,7 +129,6 @@ export function RoomHeader({
   members,
   simple,
   setupPending,
-  remoteClient,
   findOpen,
   onToggleFind,
   onToggleFolder,
@@ -140,7 +139,6 @@ export function RoomHeader({
   members: Bot[];
   simple: boolean;
   setupPending: boolean;
-  remoteClient: boolean;
   findOpen: boolean;
   onToggleFind: () => void;
   onToggleFolder: () => void;
@@ -243,9 +241,9 @@ export function RoomHeader({
           {!setupPending && <ConversationTurnLimit group={group} />}
           <RoomHeaderCallButton group={group} members={members} />
           <GroupUsageChip usage={group.usage} />
-          {!remoteClient && !setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={onToggleFolder} />}
-          {!remoteClient && !setupPending && !group.dm && <DefaultResponderSelect group={group} members={members} />}
-          {group.dm || remoteClient ? (
+          {!setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={onToggleFolder} />}
+          {!setupPending && !group.dm && <DefaultResponderSelect group={group} members={members} />}
+          {group.dm ? (
             faces
           ) : (
             <button

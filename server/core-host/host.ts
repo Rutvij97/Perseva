@@ -10,27 +10,25 @@ import { editItems, openGoal, pauseGoal, resumeGoal, setWaiting, stopGoal, type 
 import { afterTurn, continuationText, goalPart } from "../../core/goals/loop.ts";
 import { openGoalStore } from "../../core/goals/store.ts";
 import { afterTurn as memoryAfterTurn, shortTermPart } from "../../core/memory/short-term.ts";
-import type { MemorySource } from "../../core/memory/recall.ts";
 import { thingFiles, thingsIn } from "../../core/memory/things.ts";
 import { openShortTermStore } from "../../core/memory/store.ts";
-import type { ClockPort, FsPort } from "../../core/ports.ts";
 import { readState } from "../../core/state-file.ts";
 import { questionResultText, REPEAT_WINDOW_MS, routeQuestion, type AnswerStatus, type Destination } from "../../core/questions/route.ts";
 import { GOAL_TOOL_NAMES, runGoalTool, type ToolResult } from "../../core/tools/goal.ts";
 import { NOTE_TOOL, runNoteTool } from "../../core/tools/note.ts";
 import { runSoulTool, SOUL_TOOL } from "../../core/tools/soul.ts";
 import { runThingTool, THING_TOOL } from "../../core/tools/thing.ts";
-import { bringsInOutsideText, type SoulMode } from "../../core/soul/soul.ts";
+import { bringsInOutsideText } from "../../core/soul/soul.ts";
 import type { BackgroundGate } from "./background.ts";
-import { createJobs, nodeJobPorts, type JobPorts } from "./jobs.ts";
+import { createJobs, nodeJobPorts } from "./jobs.ts";
 import { DELEGATED_TOOL_NAMES, runDelegatedTool, type TypedOutcome } from "../../core/delegation/outcome.ts";
 import { createThingKeeper } from "./thing-keeper.ts";
-import { createTurnRecall } from "./turn-recall.ts";
+import { createTurnRecall, KEPT_IS_NOT_ORDERS } from "./turn-recall.ts";
 import { JOB_TOOLS, jobFiles, offerText, wakeText, type Job } from "../../core/jobs/job.ts";
 import { arrivals, arrivalText, mayContinue } from "../../core/turn/arrival.ts";
 import { settle, type TurnOutcome } from "../../core/turn/outcome.ts";
 import { announcesLaterWork, arrangesLaterWork, CARRY_ON_NUDGE, leavesBotToIt, PROMISE_MAX_CHARS, PROMISE_NUDGE } from "../../core/turn/promise.ts";
-import { createGovernor, type AdmissionToken, type GovernorCaps } from "../../core/usage/governor.ts";
+import { createGovernor, type AdmissionToken } from "../../core/usage/governor.ts";
 import { nodeFs, systemClock } from "./ports.ts";
 
 /** The ids of the server's parts that change from turn to turn. */
@@ -48,108 +46,8 @@ export const UNREPORTED_TURN_UNITS = 20_000;
 /** Conversations whose event log is kept open in memory. The least recently used one with no turn running is closed. */
 export const OPEN_LOGS_MAX = 200;
 
-export interface HostSection {
-  id: string;
-  label: string;
-  text: string;
-  bytes: number;
-}
-
-export interface HostPrompt {
-  text: string;
-  sections: HostSection[];
-  stable: string;
-  volatile: string;
-}
-
-/** What the host needs from a runtime event; the server's bus's events fit it. */
-export type HostEvent = { threadId: string; turnId?: string; itemId?: string } & (
-  | { type: "turn.started" }
-  | { type: "item.started"; itemType: string; title?: string }
-  | { type: "item.completed"; itemType: string; ok?: boolean; text?: string }
-  | { type: "turn.completed"; ok: boolean; stopReason?: string | null; usage?: { input: number; output: number; cachedInput?: number } }
-  | { type: "thread.token-usage.updated"; contextTokens?: number; contextWindow?: number }
-  | { type: "context.compacted" }
-  | { type: "request.opened"; requestType: "permission" | "question"; requestId?: string }
-  | { type: "request.resolved"; behavior: "allow" | "deny" | "answer"; source: "user" | "auto" | "timeout" | "system" | "unavailable" | "peer"; requestId?: string }
-);
-
-/** A question delegated work parked for its requester. Every field is a typed fact from the coordinator. */
-export interface DelegatedQuestionFacts {
-  assignmentId: string;
-  botId: string;
-  question: string;
-  oneWay: boolean;
-  requesterDecides: boolean;
-  personThreadId?: string;
-}
-
-export interface CoreHostDeps {
-  dataDir: string;
-  knows(botId: string): boolean;
-  startTurn(botId: string, text: string, opts: { threadId: string; cardContinuation: true }): Promise<unknown>;
-  canStart(botId: string, threadId: string): boolean;
-  caps(): GovernorCaps;
-  /** The bot's long-term memory files, for recall. Absent: nothing is recalled. */
-  /** What a bot's memory files hold, for a turn in the conversation named: on a team, that conversation's own layer
-   * and the team's. With no conversation named, the bot's own files. */
-  memorySources?(botId: string, threadId?: string): MemorySource[];
-  recalls?(): boolean; // whether a turn is given what those files say about its message (absent: it is); the bot's tools read them either way
-  /** Writes one of the bot's memory files where the server's memory store keeps them, journaled so the person can undo
-   * it. Throws with words for the bot when refused. Absent: the bot cannot keep things. */
-  writeMemory?(botId: string, threadId: string, path: string, text: string): void;
-  /** The bot's soul where the server's profile store keeps it. Absent: the bot has no soul tool. */
-  soul?: {
-    read(botId: string): string;
-    mode(botId: string): SoulMode;
-    /** Writes it with its history and its undo; "pending" when the person is asked first, always so with `ask`. Throws
-     * with words for the bot. */
-    apply(botId: string, threadId: string, text: string, reason: string, ask: boolean): "applied" | "pending" | "trying";
-  };
-  /** Whether the turn now running in a conversation is doing work someone handed over. Absent: none is. */
-  handed?(threadId: string): boolean;
-  /** Whether this bot has handed work out from this conversation whose result will come back and start it again. */
-  awaitsTeammates?(botId: string, threadId: string): boolean;
-  /** The tool a bot's AI asks the person with inside a step; null when it has none. Absent: ask_user. */
-  askTool?(botId: string): string | null;
-  /** The person runs this install themselves (not a hosted Cloud): a bot is then told whose machine it is on. */
-  ownInstall?(): boolean;
-  /** Commands a bot leaves running after a step. Absent: bots have none. */
-  jobs?: {
-    /** Whether a command this bot's engine starts outlives the step and can be watched from this computer. */
-    supported(botId: string): boolean;
-    /** The folder a conversation works in; null when it has none. */
-    folder(botId: string, threadId: string): string | null;
-    ports?: JobPorts;
-  };
-  /** How long a question waits for the person; absent or 0 waits for as long as the turn lives. */
-  questionWaitMs?(): number;
-  /** Ends an engine's wait on a question with words for the bot. The question stays answerable by the person, late. */
-  expireQuestion?(threadId: string, requestId: string, text: string): Promise<unknown>;
-  /** Shows the goal's card as the goal stands now; the card is where the person reads why a goal paused. */
-  show?(goal: Goal): void;
-  engineOf?(botId: string, threadId: string): { name: string; model: string };
-  /** Whether the host may start a step of its own in this conversation to hold the bot to a promise. Absent: it may.
-   * A conversation someone outside was given is never continued on the host's say. */
-  mayNudge?(botId: string, threadId: string): boolean;
-  /** Why the app itself stopped a turn, in its own words, when it did: a call that kept failing the same way, a
-   * connection being changed. Nothing when the person pressed Stop, or the turn was not stopped by the app. */
-  stoppedBecause?(threadId: string, turnId: string): string | undefined;
-  /** A turn ended in a failure that was not a usage limit: a place to count it, for whoever keeps the app working. */
-  failed?(failure: { botId: string; threadId: string; kind: string; detail: string }): void;
-  /** The used part, 0 to 1, of the provider allowance of a bot's engine, when the provider reports one. With it, a
-   * goal's own steps stop at nine tenths and work nobody is waiting for at seven, so the person's own turns keep the rest. */
-  allowanceUsed?(botId: string): number | undefined;
-  /** Whether the owner has this bot's memory switched on. Absent: it is. */
-  memoryOn?(botId: string): boolean;
-  /** Minutes east of UTC where the owner's day starts at midnight: a daily budget is the owner's day, not UTC's. */
-  dayOffsetMinutes?(): number;
-  fs?: FsPort;
-  clock?: ClockPort;
-  newId?: () => string;
-  schedule?(run: () => void, ms: number): void;
-  log?(line: string): void;
-}
+import type { CoreHostDeps, DelegatedQuestionFacts, HostEvent, HostPrompt, HostSection } from "./host-types.ts";
+export type { CoreHostDeps, DelegatedQuestionFacts, HostEvent, HostPrompt, HostSection } from "./host-types.ts";
 
 interface LiveTurn {
   turnId: string;
@@ -311,6 +209,9 @@ export function createCoreHost(deps: CoreHostDeps) {
     show(goal);
   }
 
+  /** The turn whose failure paused each conversation's goal: another AI that takes the conversation over resumes it. */
+  const failedStep = new Map<string, string>();
+
   function pause(goal: Goal, reason: PauseReason, detail: string, why: PauseWhy): void {
     const result = pauseGoal(goal, reason, detail, clock.now(), why);
     if (result.ok) save(result.goal);
@@ -376,14 +277,30 @@ export function createCoreHost(deps: CoreHostDeps) {
     pending.delete(threadId);
     starting.set(threadId, token);
     const news = takeNews(threadId);
-    deps.startTurn(botId, news.text ? `${news.text}\n\n${continuationText(current)}` : continuationText(current), { threadId, cardContinuation: true }).catch((error: unknown) => {
-      starting.delete(threadId);
-      governor.cancel(token);
+    begin(botId, threadId, token, news.text ? `${news.text}\n\n${continuationText(current)}` : continuationText(current), (said) => {
       putBack(threadId, news);
       const latest = goals.current(threadId);
-      const said = error instanceof Error ? error.message : String(error);
       if (latest && latest.id === goal.id) pause(latest, "engine", `The next step could not start: ${said}`, { code: "start-failed", error: said });
     });
+  }
+
+  /**
+   * Starts a step the host admitted. A start can fail twice over: refused at once, or accepted and failed while it
+   * was being set up. Either way `failed` hears it once, and only while the step is still the one starting: once it
+   * is a live turn, its own end is what the host hears.
+   */
+  function begin(botId: string, threadId: string, token: AdmissionToken, text: string, failed: (said: string) => void): void {
+    const fail = (said: string): void => {
+      if (starting.get(threadId) !== token) return;
+      starting.delete(threadId);
+      governor.cancel(token);
+      failed(said);
+    };
+    deps.startTurn(botId, text, { threadId, cardContinuation: true, onDispatchError: fail }).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
+  }
+
+  function scheduledTurn(threadId: string): boolean {
+    try { return deps.scheduled?.(threadId) === true; } catch { return false; }
   }
 
   function allowance(botId: string): { allowanceUsed?: number } {
@@ -417,6 +334,7 @@ export function createCoreHost(deps: CoreHostDeps) {
       return pause(goal, "person", "The turn was stopped. Resume to continue.", { code: "turn-stopped" });
     }
     if (outcome.kind === "failed") {
+      failedStep.set(threadId, turn.turnId);
       if (outcome.failure === "limit" || stopReason === "quota") return pause(goal, "limit", "The engine reached its usage limit. Resume when it has reset.", { code: "limit" });
       return pause(goal, "engine", `The last step failed: ${outcome.detail}`, { code: "step-failed", ...(stopReason ? { error: stopReason } : {}) });
     }
@@ -430,6 +348,8 @@ export function createCoreHost(deps: CoreHostDeps) {
     if (running.length) return save(setWaiting(step.goal, { kind: "job", ref: running[0]!.id }, clock.now()));
     // A teammate's result starts the bot again by itself: a step of the host's meanwhile could only say "still waiting".
     if (deps.awaitsTeammates?.(turn.botId, threadId)) return save(setWaiting(step.goal, { kind: "teammate", ref: threadId }, clock.now()));
+    // So does the answer to a card the step left open: a step beside it would work on without what it asked for.
+    if (deps.awaitsCard?.(turn.botId, threadId)) return save(setWaiting(step.goal, { kind: "sign-in", ref: threadId }, clock.now()));
     continueGoal(step.goal);
   }
 
@@ -471,11 +391,9 @@ export function createCoreHost(deps: CoreHostDeps) {
     if (news.loaded.length) arrivalSteps.set(threadId, (arrivalSteps.get(threadId) ?? 0) + 1);
     pending.delete(threadId);
     starting.set(threadId, token);
-    deps.startTurn(botId, news.text, { threadId, cardContinuation: true }).catch((error: unknown) => {
-      starting.delete(threadId);
-      governor.cancel(token);
+    begin(botId, threadId, token, news.text, (said) => {
       putBack(threadId, news);
-      log(`core host: the turn for work that ended on ${threadId} could not start: ${error instanceof Error ? error.message : String(error)}`);
+      log(`core host: the turn for work that ended on ${threadId} could not start: ${said}`);
     });
   }
 
@@ -537,11 +455,7 @@ export function createCoreHost(deps: CoreHostDeps) {
     }
     pending.delete(threadId);
     starting.set(threadId, token);
-    deps.startTurn(botId, words, { threadId, cardContinuation: true }).catch((error: unknown) => {
-      if (starting.get(threadId) === token) starting.delete(threadId);
-      governor.cancel(token);
-      log(`core host: a promise on ${threadId} could not be followed up: ${error instanceof Error ? error.message : String(error)}`);
-    });
+    begin(botId, threadId, token, words, (said) => log(`core host: a promise on ${threadId} could not be followed up: ${said}`));
   }
 
   /** One step of settling a turn. A step that fails (a full disk, a ledger that cannot be written) is logged and the rest
@@ -625,6 +539,28 @@ export function createCoreHost(deps: CoreHostDeps) {
     goals,
     governor,
 
+    /** Whether this bot's engine and computer let a command outlive the step that started it. */
+    leavesCommands: (botId: string): boolean => Boolean(deps.jobs?.supported(botId)),
+
+    /** Whether the conversation's work goes on by itself from here: a step is due or starting, or its goal is active or waits on something other than the person. */
+    continues(threadId: string): boolean {
+      if (pending.has(threadId) || starting.has(threadId)) return true;
+      const goal = goals.current(threadId);
+      return goal?.status === "active" || (goal?.status === "waiting" && goal.waitingOn?.kind !== "person" && goal.waitingOn?.kind !== "approval" && goal.waitingOn?.kind !== "sign-in");
+    },
+
+    /** The person deleted these conversations: their logs, the notes kept in them and their goals go too. */
+    forget(gone: (conversationId: string) => boolean): void {
+      for (const admitted of [pending, starting]) for (const [id, token] of admitted) if (gone(id)) { governor.cancel(token); admitted.delete(id); }
+      for (const [id, opened] of logs) if (gone(id)) { opened.release(writer); logs.delete(id); }
+      for (const held of [live, typed, reported, wakes, arrived, arrivalSteps, context, composedFor, botOf, failedStep]) for (const id of held.keys()) if (gone(id)) held.delete(id);
+      turnRecall.forgetWhere(gone);
+      memory.forget(gone);
+      goals.forget(gone);
+      const folder = join(root, "conversations");
+      attempt("removing deleted conversations' folders", "", () => { for (const name of fs.names(folder)) if (gone(name)) fs.removeFolder(join(folder, name)); });
+    },
+
     /** After a restart: nothing runs unattended, and turns cut short are settled as failed by restart. */
     recover(): Goal[] {
       const paused = goals.pauseForRestart(clock.now());
@@ -670,9 +606,11 @@ export function createCoreHost(deps: CoreHostDeps) {
       const said = new Set<string>();
       const whose = turn?.botId ?? botOf.get(threadId) ?? ""; if (turn) { if (leavesBotToIt(turn.message)) leftToIt.add(threadId); else leftToIt.delete(threadId); }
       const leavesCommandsRunning = Boolean(deps.jobs?.supported(whose) && deps.jobs.folder(whose, threadId));
-      const stable: PromptPart[] = withoutRepeats([...unique.filter((part) => !part.volatile).map((part) => longCommandsPart(part, leavesCommandsRunning)), ...ruleParts({ ...(deps.askTool ? { askTool: deps.askTool(whose) } : {}), ownInstall: deps.ownInstall?.() === true })], said);
+      const stable: PromptPart[] = withoutRepeats([...unique.filter((part) => !part.volatile).map((part) => longCommandsPart(part, leavesCommandsRunning)), ...ruleParts({ leavesCommandsRunning, ...(deps.askTool ? { askTool: deps.askTool(whose) } : {}), ownInstall: deps.ownInstall?.() === true })], said);
       const openQuestions = eventLog(threadId).state().openQuestions.length;
-      const shortTerm = memory.get(threadId, clock.now());
+      const noted = memory.get(threadId, clock.now()), unforgotten = (note: { text: string }) => !deps.forgotten?.(note.text);
+      // What the person asked to have forgotten is not read back from a note the bot kept here either.
+      const shortTerm = { ...noted, decisions: noted.decisions.filter(unforgotten), ...(noted.state && !unforgotten(noted.state) ? { state: undefined } : {}) };
       const goal = goals.current(threadId);
       // The engine reports its whole context; the slab measures what varies, so what every call carries comes off.
       const varyingTokens = varyingOf(turn?.botId ?? botOf.get(threadId) ?? "", threadId);
@@ -684,15 +622,16 @@ export function createCoreHost(deps: CoreHostDeps) {
           botId: turn.botId, sources: deps.memorySources(turn.botId, threadId), message: turn.message,
           ...(goal ? { goal: `${goal.objective} ${doing?.text ?? ""}` } : {}),
           notes: [...shortTerm.decisions.map((note) => note.text), ...(shortTerm.state ? [shortTerm.state.text] : [])],
-          slab, delivered: turnRecall.held(threadId, turn.fresh), now: clock.now(),
+          slab, delivered: turnRecall.held(threadId, turn.fresh), now: clock.now(), ...(deps.forgotten ? { forgotten: deps.forgotten } : {}),
         });
         turnRecall.offer(threadId, got.delivered);
         recalled = got.text;
       }
+      const working = shortTermPart(shortTerm, { openQuestions });
       const volatile: PromptPart[] = [
         ...withoutRepeats(unique.filter((part) => part.volatile), said),
-        { id: "core-recall", label: "Recalled from memory", text: recalled },
-        { id: "core-memory", label: "Working memory", text: shortTermPart(shortTerm, { openQuestions }) },
+        { id: "core-recall", label: "Recalled from memory", text: recalled && `${recalled}\n${KEPT_IS_NOT_ORDERS}` },
+        { id: "core-memory", label: "Working memory", text: working && !recalled ? `${working}\n${KEPT_IS_NOT_ORDERS}` : working },
         { id: "core-goal", label: "Goal", text: goalPart(goal) },
       ];
       const composed = compose({ stable, volatile });
@@ -710,7 +649,7 @@ export function createCoreHost(deps: CoreHostDeps) {
      * harness's own rules. What a turn adds of its own (recall, working memory, the goal) is not here. */
     preview(sections: readonly { id: string; label: string; text: string }[], botId: string, threadId: string): HostSection[] {
       const leavesCommandsRunning = Boolean(deps.jobs?.supported(botId) && deps.jobs.folder(botId, threadId));
-      const parts = withoutRepeats([...sections.map((section) => longCommandsPart({ id: section.id, label: section.label || section.id, text: section.text }, leavesCommandsRunning)), ...ruleParts({ ...(deps.askTool ? { askTool: deps.askTool(botId) } : {}), ownInstall: deps.ownInstall?.() === true })]);
+      const parts = withoutRepeats([...sections.map((section) => longCommandsPart({ id: section.id, label: section.label || section.id, text: section.text }, leavesCommandsRunning)), ...ruleParts({ leavesCommandsRunning, ...(deps.askTool ? { askTool: deps.askTool(botId) } : {}), ownInstall: deps.ownInstall?.() === true })]);
       return parts.filter((part) => part.text.trim()).map((part) => ({ id: part.id, label: part.label, text: part.text, bytes: Buffer.byteLength(part.text, "utf8") }));
     },
 
@@ -742,7 +681,7 @@ export function createCoreHost(deps: CoreHostDeps) {
         if (result.outcome && turn) { typed.set(threadId, { turnId: turn.turnId, outcome: result.outcome }); reported.set(threadId, result.outcome); }
         return { text: result.text, ...(result.isError ? { isError: true } : {}) };
       }
-      if (name === NOTE_TOOL.name) return runNoteTool(input, { store: memory, conversationId: threadId, now: clock.now() });
+      if (name === NOTE_TOOL.name) return runNoteTool(input, { store: memory, conversationId: threadId, now: clock.now(), outside: live.get(threadId)?.readOutside === true });
       if (name === THING_TOOL.name && deps.memoryOn && !deps.memoryOn(botId)) return { text: "Memory is switched off for this bot, so nothing was kept.", isError: true };
       if (name === THING_TOOL.name && deps.memorySources && deps.writeMemory) {
         const write = deps.writeMemory, sources = deps.memorySources(botId, threadId);
@@ -750,6 +689,7 @@ export function createCoreHost(deps: CoreHostDeps) {
           known: thingsIn(sources), files: thingFiles(sources),
           today: today(),
           write: (path, text) => write(botId, threadId, path, text),
+          outside: live.get(threadId)?.readOutside === true,
         });
       }
       if (name === SOUL_TOOL.name && deps.soul) {
@@ -806,15 +746,16 @@ export function createCoreHost(deps: CoreHostDeps) {
       botOf.set(event.threadId, botId);
       try {
         if (event.type === "turn.started" && event.turnId) {
-          const token = starting.get(event.threadId);
+          const started = starting.get(event.threadId);
           starting.delete(event.threadId);
+          const token = started ?? (scheduledTurn(event.threadId) ? governor.observe({ purpose: "routine", botId, conversationId: event.threadId }) : undefined);
           turnRecall.started(event.threadId);
           // A turn the host did not start has begun: the person wrote again. A reminder of a promise still waiting to
           // go out would only talk over what they have now asked for.
           const waiting = pending.get(event.threadId);
-          if (!token && waiting?.purpose === "promise_nudge") { pending.delete(event.threadId); governor.cancel(waiting); }
-          if (!token) arrivalSteps.delete(event.threadId);
-          const back = goals.current(event.threadId); if (back?.waitingOn?.kind === "teammate") save(setWaiting(back, undefined, clock.now()));
+          if (!started && waiting?.purpose === "promise_nudge") { pending.delete(event.threadId); governor.cancel(waiting); }
+          if (!started) arrivalSteps.delete(event.threadId);
+          const back = goals.current(event.threadId); if (back?.waitingOn?.kind === "teammate" || back?.waitingOn?.kind === "sign-in") save(setWaiting(back, undefined, clock.now()));
           reported.delete(event.threadId);
           live.set(event.threadId, { turnId: event.turnId, botId, toolsStarted: 0, toolsFinished: 0, readOutside: false, reply: createHash("sha256"), replied: false, itemsChanged: false, continuation: token?.purpose === "goal_continuation", asks: new Map(), expired: new Set(), said: 0, tail: "", arranged: false, ...(token ? { token } : {}) });
           eventLog(event.threadId).append(writer, { type: "turn.started", turnId: event.turnId, purpose: token?.purpose ?? "person_turn" });
@@ -829,8 +770,10 @@ export function createCoreHost(deps: CoreHostDeps) {
           }
           return;
         }
-        if (event.type === "context.compacted") {
-          // The engine folded its history into a summary: what was recalled before is no longer in its view.
+        if (event.type === "session.started" && !event.rebuilt) return;
+        if (event.type === "context.compacted" || event.type === "session.started") {
+          // The engine folded its history into a summary, or lost its session and began another from a replay of the
+          // conversation: what was recalled before is no longer in its view.
           turnRecall.forget(event.threadId);
           context.delete(event.threadId);
           return;
@@ -872,6 +815,7 @@ export function createCoreHost(deps: CoreHostDeps) {
         admit: () => governor.admit({ purpose, botId, conversationId: "background", ...allowance(botId) }),
         record: (token, usage) => void attempt("recording background use", "background", () => void governor.record(token, usage, deps.engineOf?.(botId, "background") ?? { name: "unknown", model: "unknown" })),
         cancel: (token) => governor.cancel(token),
+        limitMet: () => governor.noteLimitError(),
       };
     },
 
@@ -962,6 +906,17 @@ export function createCoreHost(deps: CoreHostDeps) {
 
     /** The person's Pause, Resume and Stop, and their own edits to the list. Answers with the goal as it then stands:
      * a resume the usage governor refuses leaves it paused, with the governor's reason. */
+    /** The conversation was moved to another AI after its own met a usage limit or was signed out, and the step that
+     * failed on it paused the goal: the goal goes on from its next open item there. False when no goal here was paused
+     * by such a step, and the person's message is then sent again. */
+    resumeOnOtherAi(threadId: string, turnId: string): boolean {
+      const goal = goals.current(threadId);
+      // Only the pause that turn made: one from an earlier step is the person's to lift, and their new message is sent.
+      if (goal?.status !== "paused" || failedStep.get(threadId) !== turnId) return false;
+      failedStep.delete(threadId);
+      return this.person(goal.id, "resume").ok;
+    },
+
     person(goalId: string, action: "pause" | "resume" | "stop" | { add?: string[]; cancel?: string[] }): GoalResult | { ok: false; error: "unknown-goal"; message: string } {
       const goal = goals.get(goalId);
       if (!goal) return { ok: false, error: "unknown-goal", message: "There is no such goal." };
@@ -982,7 +937,7 @@ export function createCoreHost(deps: CoreHostDeps) {
       if (action === "resume") {
         let resumed = goals.get(goalId) ?? result.goal;
         // The command it waited on ended while it was paused: there is nothing left to wait for.
-        if ((resumed.waitingOn?.kind === "job" && !jobs?.running(goal.conversationId).length) || (resumed.waitingOn?.kind === "teammate" && !deps.awaitsTeammates?.(resumed.botId, goal.conversationId))) {
+        if ((resumed.waitingOn?.kind === "job" && !jobs?.running(goal.conversationId).length) || (resumed.waitingOn?.kind === "teammate" && !deps.awaitsTeammates?.(resumed.botId, goal.conversationId)) || (resumed.waitingOn?.kind === "sign-in" && !deps.awaitsCard?.(resumed.botId, goal.conversationId))) {
           resumed = setWaiting(resumed, undefined, now);
           save(resumed);
         }

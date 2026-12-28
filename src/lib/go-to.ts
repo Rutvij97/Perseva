@@ -33,8 +33,6 @@ export interface GoToContext {
   projects: boolean;
   /** False for someone who is known not to run this home: pages that show only its owner anything are not offered. */
   admin?: boolean;
-  /** A window onto another computer's app shows only a few settings pages. */
-  remote: boolean;
   /** Desktop extras the page can reach (its own workspaces, its organization). */
   desktop: { workspaces: boolean; organization: boolean };
   dispatch: (action: Action) => void;
@@ -76,7 +74,6 @@ function places(query: string, context: GoToContext): Scored[] {
 function settingsPages(query: string, context: GoToContext): Scored[] {
   return SECTIONS
     .filter((entry) => !SETTINGS_ASKS_FIRST.includes(entry.id))
-    .filter((entry) => !context.remote || entry.id === "companion" || entry.id === "appearance")
     .filter((entry) => entry.id !== "desktopWorkspaces" || context.desktop.workspaces)
     .filter((entry) => entry.id !== "organization" || context.desktop.organization)
     .filter((entry) => context.advanced || !SIMPLE_HIDDEN_SECTIONS.includes(entry.id))

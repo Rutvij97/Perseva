@@ -4,7 +4,7 @@ import { localStore } from "@/lib/local-choice";
 import type { PersevaColor } from "@/lib/mascot";
 
 /** Shared by every festival; the stored key keeps its Halloween name so a saved choice still applies. */
-export const DRESS_UP_KEY = "omb-halloween-dress";
+export const DRESS_UP_KEY = "psv-halloween-dress";
 
 let sessionChoice: boolean | undefined;
 const listeners = new Set<() => void>();

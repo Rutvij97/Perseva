@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CoreCapsConfig } from "../../server/core-host/caps.ts";
 import { createHarnessSettingsRoutes } from "../../server/core-host/settings-routes.ts";
-import { setLocale } from "@/lib/i18n";
 
 const fx = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/state/store", async (original) => {
@@ -58,7 +57,6 @@ async function type(name: string, text: string) {
 }
 
 beforeEach(() => {
-  setLocale("en");
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -161,14 +159,5 @@ describe("Settings → Harness", () => {
     await type("workUnitsPerDay", "7");
     expect(host.querySelector("[data-harness-failed]")?.textContent).toBe("Could not save: Only the owner can see or change the harness settings.");
     expect(world.saves).toEqual([]);
-  });
-
-  it("is worded from the language packs", async () => {
-    backend();
-    setLocale("de");
-    await page();
-    expect(host.textContent).toContain("Unbeaufsichtigte Arbeit pro Tag");
-    expect(host.textContent).toContain("Heute verbraucht: 1.250.000 von 30.000.000");
-    expect(host.textContent).toContain("Ein Ziel läuft bis zu 60 Schritte oder 6 Stunden");
   });
 });

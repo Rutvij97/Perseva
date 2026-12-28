@@ -35,7 +35,7 @@ const mode = async file => process.platform === "win32" ? 0o600 : (await fs.stat
 const exists = file => fs.access(file).then(() => true, () => false);
 
 async function fixture(t, { catalog = standard(), relayOk = true } = {}) {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), "omb-org-library-"));
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "psv-org-library-"));
   t.after(() => fs.rm(home, { recursive: true, force: true }));
   const dataDir = path.join(home, "org-library");
   const f = {
@@ -466,7 +466,7 @@ function desktop(t, { capability = 1, pointer = true, catalog = standard(), sess
     throw new Error(`Unexpected fixture route ${route}`);
   };
   return f.setup = (async () => {
-    const home = await fs.mkdtemp(path.join(os.tmpdir(), "omb-org-library-client-"));
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), "psv-org-library-client-"));
     t.after(() => fs.rm(home, { recursive: true, force: true }));
     f.dataDir = path.join(home, "org-library");
     const libraryRecord = { value: null };

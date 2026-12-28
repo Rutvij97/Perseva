@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { jobFiles, jobLine, type Job } from "../core/jobs/job.ts";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { nodeJobPorts } from "./core-host/jobs.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ledgerDay } from "./testing/ledger-day.ts";
@@ -22,7 +22,7 @@ async function world() {
     const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json() as any };
   };
-  const control = (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
+  const control = (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>;
   const { bot } = (await api("POST", "/api/bots", { name: "Builder" })).body;
   const jobs = (): Job[] => {
     try { return JSON.parse(readFileSync(join(dataDir, "core", "jobs.json"), "utf8")).jobs; } catch { return []; }

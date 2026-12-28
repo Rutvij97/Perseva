@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { createDoneNotice } from "./done-notice.ts";
 
-const notice = (state: { awaiting?: Set<string>; queued?: Set<string> } = {}) => createDoneNotice({
+const notice = (state: { awaiting?: Set<string>; queued?: Set<string>; goals?: Set<string> } = {}) => createDoneNotice({
   awaitingTeammates: (threadId) => state.awaiting?.has(threadId) ?? false,
   queuedFollowUp: (_botId, threadId) => state.queued?.has(threadId) ?? false,
+  goalContinues: (threadId) => state.goals?.has(threadId) ?? false,
 });
 const turn = (patch: Partial<Parameters<ReturnType<typeof notice>["atTurnEnd"]>[0]> = {}) =>
   ({ botId: "pen", threadId: "t", review: false, ok: true, routine: false, ...patch });
@@ -58,5 +59,28 @@ describe("when a turn's end is news", () => {
 
   it("leaves routine runs to their own rules", () => {
     expect(notice({ awaiting: new Set(["t"]), queued: new Set(["t"]) }).atTurnEnd(turn({ routine: true }))).toBe("notify");
+  });
+
+  it("sends one done for a goal of many steps: at the step after which the goal rests", () => {
+    const goals = new Set(["t"]);
+    const done = notice({ goals });
+    expect([done.atTurnEnd(turn()), done.atTurnEnd(turn()), done.atTurnEnd(turn())]).toEqual(["hold", "hold", "hold"]);
+    goals.clear();
+    expect(done.atTurnEnd(turn())).toBe("notify");
+    expect(done.goalRested("t")).toBe(false);
+  });
+
+  it("owes the done of a goal that rests with no turn ending, once, and not after the person wrote again", () => {
+    const goals = new Set(["t"]);
+    const done = notice({ goals });
+    expect(done.atTurnEnd(turn())).toBe("hold");
+    expect([done.goalRested("t"), done.goalRested("t")]).toEqual([true, false]);
+    expect(done.atTurnEnd(turn())).toBe("hold");
+    done.personTurnStarted("t");
+    expect(done.goalRested("t")).toBe(false);
+  });
+
+  it("notifies a goal step that failed", () => {
+    expect(notice({ goals: new Set(["t"]) }).atTurnEnd(turn({ ok: false }))).toBe("notify");
   });
 });

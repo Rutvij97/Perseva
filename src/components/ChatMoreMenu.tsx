@@ -36,7 +36,6 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const showThreads = useShowThreads();
   const findOpen = useChatFindOpen(bot.threadId);
   const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | null>(null);
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const usage = usageSummary(bot, state.instances);
   const hasMessages = messages.length > 0;
   const contextAction = useContextAction();
@@ -49,7 +48,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
     ? state.instances.find((candidate) => candidate.instanceId === selection.instanceId)?.models.options.find((option) => option.id === selection.model)?.label ?? selection.model
     : "";
   // On a phone the header drops the model chip; it lives here.
-  const phoneScreen: SidebarMenuItem[] = phoneHeader && !remoteClient ? [{
+  const phoneScreen: SidebarMenuItem[] = phoneHeader ? [{
       key: "model",
       label: t("model.simple.model"),
       icon: <Cpu size={16} />,
@@ -134,7 +133,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       trailing: <span title={usage.detail} data-testid="usage-chip" className={cn("tabular-nums text-[12px]", usage.tone === "danger" ? "text-danger" : usage.tone === "warning" ? "text-warning" : "text-ink-secondary")}>{usage.short}</span>,
       onSelect: () => advanced ? openBotSettings(dispatch, "usage") : dispatch({ type: "toggleAppSettings", open: true, section: "usage" }),
     } satisfies SidebarMenuItem] : []),
-    ...(remoteClient ? [] : [{
+    {
       key: "activity",
       label: t("activity.panel.title"),
       icon: <ListChecks size={16} />,
@@ -151,7 +150,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       // Simple mode keeps Activity and Inspector together, as the panel's menu draws them.
       separatorBefore: advanced,
       onSelect: () => dispatch({ type: "toggleInspector" }),
-    } satisfies SidebarMenuItem])]),
+    } satisfies SidebarMenuItem]),
   ];
   return { items, on: findOpen || state.inspectorOpen || state.activityOpen };
 }

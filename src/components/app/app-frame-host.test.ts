@@ -95,6 +95,25 @@ describe("the bridge on the desktop", () => {
     host.destroy();
   });
 
+  it("removes a frame that loads a second document, and answers nothing from it afterwards", () => {
+    const replaced = vi.fn();
+    const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: { theme: "dark" }, hostVersion: "9.9.9", adapter: adapter(), replaced });
+    const view = host.iframe.contentWindow!;
+    const posted = vi.spyOn(view, "postMessage");
+    const request = { jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "x", version: "1" }, appCapabilities: {} } };
+    host.iframe.dispatchEvent(new Event("load"));
+    expect(host.iframe.isConnected).toBe(true);
+    expect(replaced).not.toHaveBeenCalled();
+    // the frame navigated itself, or was moved and reloaded: the same window now holds another document
+    host.iframe.dispatchEvent(new Event("load"));
+    expect(host.iframe.isConnected).toBe(false);
+    expect(replaced).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new MessageEvent("message", { data: request, source: view as unknown as MessageEventSource }));
+    expect(posted).not.toHaveBeenCalled();
+    host.iframe.dispatchEvent(new Event("load"));
+    expect(replaced).toHaveBeenCalledTimes(1);
+  });
+
   it("sizes the frame from size-changed, and asks the View before tearing down", async () => {
     const calls = adapter();
     const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: { containerDimensions: { width: 600, maxHeight: 500 } }, hostVersion: "1", adapter: calls });
@@ -122,7 +141,7 @@ describe("a row leaving the page", () => {
   afterEach(() => {
     if (original) proto.moveBefore = original;
     else delete proto.moveBefore;
-    document.getElementById("omb-app-frames-leaving")?.remove();
+    document.getElementById("psv-app-frames-leaving")?.remove();
   });
 
   function initialized() {
@@ -152,7 +171,7 @@ describe("a row leaving the page", () => {
     const iframe = host.iframe;
     const width = iframe.style.width;
     host.retire();
-    const place = document.getElementById("omb-app-frames-leaving")!;
+    const place = document.getElementById("psv-app-frames-leaving")!;
     expect(moves).toEqual([{ place, node: iframe }]);
     expect(iframe.style.width).not.toBe(width);
     expect(place.getAttribute("aria-hidden")).toBe("true");
@@ -190,7 +209,7 @@ describe("a row leaving the page", () => {
     host.retire();
     expect(teardownRequest()).toBeTruthy();
     expect(host.iframe.isConnected).toBe(false);
-    expect(document.getElementById("omb-app-frames-leaving")).toBeNull();
+    expect(document.getElementById("psv-app-frames-leaving")).toBeNull();
   });
 });
 

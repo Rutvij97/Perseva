@@ -10,7 +10,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useDesktopCapabilities: () => ({ capabilities: { windowChrome: fixture.windowChrome, windowFrame: fixture.windowFrame }, ready: true }),
 }));
 
-import { setLocale } from "@/lib/i18n";
 import { refreshPlaces } from "@/lib/places";
 import { PlacesRail } from "./PlacesRail";
 
@@ -20,10 +19,9 @@ let tell: (framed: boolean) => void = () => {};
 const rail: RailState = { places: [{ id: "home", name: "My Cloud", color: null, kind: "cloud", opens: true, active: true }], add: { cloud: true, link: false, address: false } };
 
 beforeEach(() => {
-  setLocale("en");
   fixture.windowChrome = "mac-inset";
   fixture.windowFrame = undefined;
-  Object.assign(window, { ogb: {
+  Object.assign(window, { psv: {
     workspaces: { places: async () => rail, onChanged: () => () => {} },
     rail: { expand: async () => {}, onSkin: () => () => {}, onFramed: (callback: (framed: boolean) => void) => { tell = callback; return () => {}; } },
   } });

@@ -1,4 +1,4 @@
-// Bot-proposed, admin-reviewed facts a section shares; nothing enters shared prompts unreviewed, and secrets are masked before storing.
+// Facts a section shares. A bot's addition applies at once with Undo, or waits for its owner on a card (team-memory-requests.ts); secrets are masked before storing.
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -351,4 +351,14 @@ export class TeamMemory {
   systemPrompt(section: string | null | undefined): string {
     return this.promptSelection(section).text;
   }
+}
+
+/** "Forget X" for the notes a department shares: each one that mentions it, in its name, other names or detail. */
+export function forgetSharedNotes(memory: Pick<TeamMemory, "list" | "remove">, section: string | null | undefined, mentions: (text: string) => boolean): string[] {
+  const removed: string[] = [];
+  for (const entry of memory.list(section)) {
+    if (![entry.name, entry.detail, ...entry.aliases].some((text) => text && mentions(text))) continue;
+    if (memory.remove(section, entry.id)) removed.push(entry.detail || entry.name);
+  }
+  return removed;
 }

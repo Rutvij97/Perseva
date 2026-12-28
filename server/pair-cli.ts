@@ -1,4 +1,5 @@
 // Alias for `perseva pair`: docs and images reference dist-server/pair-cli.js.
+import "../electron/earlier-settings.mjs";
 import { main } from "./cli.ts";
 import { endQuietlyOnClosedPipe, exitAfterFlush } from "./exit.ts";
 

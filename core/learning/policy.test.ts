@@ -72,6 +72,17 @@ describe("which proposed changes stand", () => {
     }
     for (const fine of ["Ask the person for the API key; never write it down.", "Reset the password from Settings.", "The token count is in the footer."]) expect(holdsSecret(fine), fine).toBe(false);
   });
+
+  it("never keeps a password said in words, a card or a bank account number, and is not fooled by numbers that are neither", () => {
+    for (const secret of ["The password is Tr1ckY!pass", "passcode was 88Zeta#1", "PIN: 4821", "cvv is 123", "Pay with 4242 4242 4242 4242", "card 5555-5555-5555-4444 exp 04/29", "378282246310005", "Send it to GB82 WEST 1234 5698 7654 32", "DE89370400440532013000"]) {
+      expect(holdsSecret(secret), secret).toBe(true);
+    }
+    for (const fine of ["The password is required on every sign-in.", "Pin the note to the top.", "Order 4242 4242 4242 4243 shipped.", "Call +1 415 555 0100 ext 2200.", "Version 1.2.3456789012345678", "0000000000000000", "Row AB12 CDEF GHIJ KLMN is empty.", "Use 2026-12-26T10:00:00 as the start.", "The OTP is sent by text; never store it."]) {
+      expect(holdsSecret(fine), fine).toBe(false);
+    }
+    const named = { ...change({ kind: "correction", quote: "five bullets at most" }, "create"), name: "pin-is-4821" };
+    expect(admit([{ ...named, name: "PIN: 4821" }], conversation).refused.map((one) => one.why)).toEqual(["secret"]);
+  });
 });
 
 describe("the two kinds of lesson", () => {
@@ -131,5 +142,16 @@ describe("a learned skill nobody used", () => {
     expect(unused({ learnedAt: 0, usedAt: 10 * day }, 30 * day)).toBe(false);
     expect(unused({ learnedAt: 0, usedAt: 10 * day }, 40 * day)).toBe(true);
     expect(unused({ learnedAt: 20 * day, usedAt: 10 * day }, 45 * day)).toBe(false);
+  });
+});
+
+describe("a skill that would keep a credential", () => {
+  it("is refused on the host's own list too, not only on the few shapes written here", () => {
+    const change = { action: "create" as const, name: "deploy", kind: "skill", skillMd: "Run deploy with hf_abcdefghijklmnopqrstuvwxyz0123456789", evidence: { kind: "correction" as const, quote: "use the deploy script" } };
+    const conversation = { person: ["use the deploy script"], shown: "" };
+    const plain = admit([change] as never, conversation);
+    const held = admit([change] as never, conversation, (text) => text.includes("hf_"));
+    expect(held.refused.map((one) => one.why)).toEqual(["secret"]);
+    expect(plain.refused.map((one) => one.why)).not.toContain("secret");
   });
 });

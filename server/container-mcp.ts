@@ -14,10 +14,10 @@ if (!container || !/^[a-zA-Z0-9_.-]+$/.test(container) || !socket?.startsWith("/
 }
 
 // The who-is-driving pair rides in env, not argv, which `ps` shows to everyone; the token guards a loopback endpoint.
-const controlUrl = process.env.OMB_CONTROL_URL ?? "";
-const controlToken = process.env.OMB_CONTROL_TOKEN ?? "";
-const saved = process.env.OMB_DRIVER_SAVED ?? "";
-const asleep = process.env.OMB_DRIVER_ASLEEP === "1";
+const controlUrl = process.env.PSV_CONTROL_URL ?? "";
+const controlToken = process.env.PSV_CONTROL_TOKEN ?? "";
+const saved = process.env.PSV_DRIVER_SAVED ?? "";
+const asleep = process.env.PSV_DRIVER_ASLEEP === "1";
 
 runMcpBridge({
   command: runtime,

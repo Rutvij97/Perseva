@@ -2,7 +2,7 @@
 // Probed 2026-07-24, v1 2026-10-13: POST /sandboxes/{id}/commands runs shell synchronously (~0.2s); create answers 202
 // and is ready in ~2s; stop→archived ~5s, resume→idle ~8s; disk persists, tmux does not. Stream tokens rotate on every
 // state change and the dedicated IP across archive/resume, so never persist either.
-import { createHash } from "node:crypto";
+import { namedNow } from "./boat-name.ts"; import { createHash } from "node:crypto";
 import { MAX_FRAME_BYTES, readUpTo } from "./read-up-to.ts";
 
 import { DATA_DIR, type AppConfig } from "./config.ts";
@@ -69,8 +69,8 @@ const BOAT_DELETE_OPERATION_POLL_DELAYS_MS = [0, 100, 250, 500, 1_000, 2_000] as
 const BOAT_INVENTORY_PAGE_SIZE = 200;
 // Bounded: a broken or adversarial cursor must not hold Settings open.
 const MAX_BOAT_INVENTORY_PAGES = 10;
-const LEGACY_MANAGED_BOAT_NAME = /^ogb-[a-z0-9]{1,8}-[a-f0-9]{6}$/;
-const SCOPED_MANAGED_BOAT_NAME = /^ogb-[a-f0-9]{12}-[a-z0-9]{1,8}-[a-f0-9]{6}$/;
+const LEGACY_MANAGED_BOAT_NAME = /^psv-[a-z0-9]{1,8}-[a-f0-9]{6}$/;
+const SCOPED_MANAGED_BOAT_NAME = /^psv-[a-f0-9]{12}-[a-z0-9]{1,8}-[a-f0-9]{6}$/;
 const BOAT_ID = /^bx_[23456789abcdefghjkmnpqrstuvwxyz]{8}$/;
 /** Sandbox.state in v1, plus Perseva's own `removing` for a sandbox whose deletion is under way. */
 const BOAT_STATES = new Set([
@@ -86,7 +86,7 @@ function scopedBoatPrefix(): string {
     .update(loadEnvironmentId(DATA_DIR))
     .digest("hex")
     .slice(0, 12);
-  scopedBoatPrefixCache = `ogb-${scope}-`;
+  scopedBoatPrefixCache = `psv-${scope}-`;
   return scopedBoatPrefixCache;
 }
 
@@ -338,7 +338,7 @@ function boatBotNameParts(botId: string): { prefix: string; hash: string } {
 
 function legacyBoatNameFor(botId: string): string {
   const { prefix, hash } = boatBotNameParts(botId);
-  return `ogb-${prefix}-${hash}`;
+  return `psv-${prefix}-${hash}`;
 }
 
 export async function boatNameFor(botId: string) {
@@ -347,7 +347,7 @@ export async function boatNameFor(botId: string) {
 }
 
 export async function boatNameMatchesBot(botId: string, name: string): Promise<boolean> {
-  return name === await boatNameFor(botId) || name === legacyBoatNameFor(botId);
+  return [await boatNameFor(botId), legacyBoatNameFor(botId)].includes(namedNow(name));
 }
 
 export async function runCommand(cfg: AppConfig, boxId: string, command: string, { timeoutMs = 120_000, signal }: { timeoutMs?: number; signal?: AbortSignal } = {}) {
@@ -457,7 +457,7 @@ async function listBoatPages(
       const credentialRejected = listed.status === 401 || listed.status === 403;
       return { ok: false, problem: boatInventoryProblem(listed.status, listed.body, usesIncludedBoat(cfg)), credentialRejected };
     }
-    boats.push(...listed.body.sandboxes);
+    boats.push(...listed.body.sandboxes.map((sandbox: any) => (typeof sandbox?.name === "string" ? { ...sandbox, name: namedNow(sandbox.name) } : sandbox)));
 
     const next = listed.body?.pageInfo?.nextCursor;
     if (next === undefined || next === null || next === "") return { ok: true, boats };
@@ -699,7 +699,7 @@ export async function inspectBoatIdentity(cfg: AppConfig, boxId: string): Promis
   if (!inspected.ok) {
     return { available: false, identity: null, problem: boatInventoryProblem(inspected.status, inspected.body, usesIncludedBoat(cfg)) };
   }
-  const name = typeof candidate?.name === "string" ? candidate.name : "";
+  const name = typeof candidate?.name === "string" ? namedNow(candidate.name) : "";
   if (returnedId !== boxId || name.length === 0 || name.length > 100 || /[\r\n]/.test(name)) {
     return { available: false, identity: null, problem: "boat.dev returned an invalid cloud computer identity" };
   }
@@ -1188,7 +1188,7 @@ export async function execOnBoat(cfg: AppConfig, botId: string, command: string)
 
 // Base64 over command stdout is not reliable for full-size frames (probed 2026-08-12: corrupted length), so frames come over HTTP.
 // X11 captures leave the pointer out by default, hence scrot --pointer and ffmpeg -draw_mouse.
-const PANEL_PATH = "/tmp/ogb-panel.jpg";
+const PANEL_PATH = "/tmp/psv-panel.jpg";
 export const PANEL_FRAME_WIDTH = 1920;
 export const PANEL_FRAME_QUALITY = 85;
 // ffmpeg's -q:v runs 2 (best) to 31; 3 lands near JPEG quality 85.

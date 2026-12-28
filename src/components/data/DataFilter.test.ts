@@ -3,7 +3,6 @@ import { createElement, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { DataFilter, type DataFilterValue } from "./DataFilter";
 
 const columns = [{ name: "id", type: "BIGINT" }, { name: "display.name", type: "VARCHAR" }, { name: "created", type: "TIMESTAMP" }, { name: "active", type: "BOOLEAN" }];
@@ -23,7 +22,6 @@ const type = (label: string, text: string) => {
 };
 const key = (name: string) => flushSync(() => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
 beforeEach(() => {
-  setLocale("en");
   changed.mockReset();
   host = document.createElement("div");
   document.body.append(host);

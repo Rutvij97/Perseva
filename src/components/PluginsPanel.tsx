@@ -84,12 +84,9 @@ export function connectorSetupNotice(state: {
   configured: boolean;
   stale: boolean;
   setup: ConnectorSetup | undefined;
-  remoteClient: boolean;
 }): { key: LocaleKey; tone: "info" | "warning" } | null {
   if (state.configured || state.stale) return null;
-  if (state.setup === "needs-setup") {
-    return { key: state.remoteClient ? "connectors.setupNeededRemote" : "connectors.setupNeeded", tone: "info" };
-  }
+  if (state.setup === "needs-setup") return { key: "connectors.setupNeeded", tone: "info" };
   return { key: "connectors.notConfigured", tone: "warning" };
 }
 
@@ -112,7 +109,6 @@ export function botsUsingService(bots: Bot[], instances: InstanceInfo[], slug: s
 
 export function PluginsPanel() {
   const { state, dispatch } = useStore();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const dialogRef = useRef<HTMLDivElement>(null);
   const surface = state.pluginsSurface;
   const [cards, setCards] = useState<ToolkitCard[] | null>(null);
@@ -417,7 +413,7 @@ export function PluginsPanel() {
   const connectedCount = Object.values(status).filter(hasActiveConnection).length + connectedHosted.length + ownServers.filter(mcpServerConnected).length + Number(emailConnected === true) + Number(xConnected === true) + Number(postizConnected === true);
   const connectedEmptyCopy = connectedInventoryCopy(inventoryPhase);
   const close = () => dispatch({ type: "togglePlugins", open: false });
-  const setupNotice = connectorSetupNotice({ configured, stale, setup, remoteClient });
+  const setupNotice = connectorSetupNotice({ configured, stale, setup });
   const chooseFilter = (next: AppsFilter) => {
     setCategory(null);
     if (next === "mcp") {
@@ -609,7 +605,6 @@ export function PluginsPanel() {
                 className={cn(
                   "font-medium underline underline-offset-2",
                   setupNotice.tone === "info" && "text-ink",
-                  remoteClient && "hidden",
                 )}
                 onClick={() => { close(); dispatch(openKeySettings("composio")); }}
               >
@@ -617,7 +612,7 @@ export function PluginsPanel() {
               </button>
             </div>
           )}
-          {configured && !remoteClient && source === "curated" && mode === "self-hosted" && filter !== "mcp" && (
+          {configured && source === "curated" && mode === "self-hosted" && filter !== "mcp" && (
             <div className="mb-3 text-[12px] text-ink-secondary">
               {t("connectors.featuredBefore")}{" "}
               <button
@@ -736,6 +731,7 @@ export function PluginsPanel() {
             app={cards?.find((card) => card.slug === appGrants.changing)?.label ?? appGrants.changing}
             slug={appGrants.changing}
             bots={appGrants.bots}
+            departments={appGrants.departments}
             onDone={appGrants.done}
             onDismiss={appGrants.dismiss}
           />
@@ -749,7 +745,7 @@ export function PluginsPanel() {
     if (!sectioned || shown.length === 0) return null;
     const action = suggestions.pick === "available"
       ? { label: t(picking ? "apps.suggested.picking" : "apps.suggested.show"), onClick: pick }
-      : suggestions.pick === "needs-key" && !remoteClient
+      : suggestions.pick === "needs-key"
         ? { label: t("apps.suggested.addKey"), onClick: () => { close(); dispatch(openKeySettings("jev")); } }
         : undefined;
     return (

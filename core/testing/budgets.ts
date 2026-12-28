@@ -23,6 +23,7 @@ export const NEW_BOT_PART_BUDGETS: Readonly<Record<string, number>> = {
   "Team memory": 340,
   "How to reply": 3_450,
   "Where you run": YOUR_INSTALL_BUDGET + 30,
+  "This running Perseva": 900,
   "When Perseva does not work": APP_PROBLEMS_BUDGET + 30,
   "Goals and tasks": 980,
   "Asking": 730,
@@ -42,8 +43,9 @@ export const NEW_BOT_PART_BUDGETS: Readonly<Record<string, number>> = {
 /** The whole prompt of a new bot on the harness. It was 29,100 until the part that says whose machine the bot is on
  * was added (about 520 characters with its heading; measured and kept), and 29,650 until
  * the part that has a bot report the app's own faults first (about 560; kept on one real-engine check on a person's
- * server, where a bot told a screen did not work had reported nothing). */
-export const NEW_BOT_PROMPT_BUDGET = 30_210;
+ * server, where a bot told a screen did not work had reported nothing), and 30,210 until the part that tells a bot which
+ * running Perseva it is inside, so it does not stop it or take its port (about 440; asked for by the owner). */
+export const NEW_BOT_PROMPT_BUDGET = 30_660;
 
 /** The parts of a composed prompt, by heading, with the characters each takes (its heading included). */
 export function partSizes(prompt: string): { heading: string; chars: number }[] {

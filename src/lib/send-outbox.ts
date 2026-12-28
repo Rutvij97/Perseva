@@ -4,7 +4,7 @@
 import type { Attachment } from "@/lib/composer-attachments";
 import type { FailedComposerSend } from "@/lib/drafts";
 
-const KEY = "omb-sends-in-flight";
+const KEY = "psv-sends-in-flight";
 const MOST = 20;
 const TOO_OLD_MS = 24 * 60 * 60_000;
 
@@ -55,8 +55,8 @@ export function settleArrivedSends(messages: ReadonlyArray<{ id?: string; sendId
 }
 
 /** The sends a reload cut off in this conversation, oldest first. One the conversation already shows went through and
- * is forgotten, as is one older than a day or from before the oldest message loaded here, where it cannot be told. One
- * this page started, or was already handed, is still its own to settle. Each handed back stays on record until it
+ * is forgotten, as is one older than a day. One from before the oldest message loaded here cannot be told yet: it is
+ * neither handed back nor forgotten, and waits for the older messages or the day's end. One this page started, or was already handed, is still its own to settle. Each handed back stays on record until it
  * arrives or `settleSendInFlight` is called for it (sent again and failed, or thrown away), so a second reload loses
  * nothing; `take` says which the caller can put back now, and the others wait for the next time. */
 export function interruptedSends(
@@ -70,9 +70,10 @@ export function interruptedSends(
   if (mine.length === 0) return [];
   const arrived = new Set(loaded.messages.filter(serverCopy).map((message) => message.sendId));
   const oldestLoaded = loaded.hasMore === true ? loaded.messages[0]?.at : undefined;
-  const gone = mine.filter((one) => arrived.has(one.sendId) || now - one.at > TOO_OLD_MS || (oldestLoaded !== undefined && oldestLoaded > one.at));
+  const gone = mine.filter((one) => arrived.has(one.sendId) || now - one.at > TOO_OLD_MS);
   if (gone.length) write(store, sends.filter((one) => !gone.includes(one)));
-  const open = mine.filter((one) => !gone.includes(one)), handed = open.filter((one, at) => take(one, at === open.length - 1));
+  const open = mine.filter((one) => !gone.includes(one) && !(oldestLoaded !== undefined && oldestLoaded > one.at));
+  const handed = open.filter((one, at) => take(one, at === open.length - 1));
   for (const one of handed) startedHere.add(one.sendId);
   return handed;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { TOOL_OUTPUT_PREVIEW } from "./host/message-pages.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -12,7 +12,7 @@ describe.skipIf(process.platform === "win32")("a tool step's output on the live 
     ]) });
     const stream = await openSse(`${fixture.info.url}/api/events`);
     try {
-      const control = (args: string[]) => runControlOmb([...args, "--url", fixture.info.url]) as Promise<any>;
+      const control = (args: string[]) => runControlPsv([...args, "--url", fixture.info.url]) as Promise<any>;
       const created = await control(["new-bot", "--name", "Live output fixture"]);
       const target = ["--bot", created.bot.id, "--task", created.bot.activeTaskId];
       await control(["send", ...target, "--text", "Run the two commands"]);

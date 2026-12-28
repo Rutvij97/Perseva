@@ -27,7 +27,15 @@ async function serve() {
   let told = 0;
   const rooms: Array<{ id: string; name: string; memberIds: string[]; dm?: boolean }> = [];
   const busy = new Set<string>(), discarded: string[] = [];
+  const working = new Set<string>(), refused = new Map<string, string>();
   const routes = [createWorkProjectRoutes({
+    huddle: {
+      blocked: (groupId) => working.has(groupId),
+      setMembers: (groupId, memberIds) => {
+        if (refused.has(groupId)) throw Object.assign(new Error(refused.get(groupId)), { status: 400 });
+        rooms.find((room) => room.id === groupId)!.memberIds = memberIds;
+      },
+    },
     projects, groups: () => rooms, botExists: (id) => id.startsWith("bot-"), threadExists: (_botId, threadId) => threads.has(threadId), told: () => { told++; },
     threadBusy: (_botId, threadId) => busy.has(threadId), discardConversation: (_botId, threadId) => { discarded.push(threadId); threads.delete(threadId); },
     startConversation: (botId, input) => { const threadId = `thread-${opened.length + 1}`; opened.push({ botId, ...input }); threads.add(threadId); return { threadId }; },
@@ -44,7 +52,7 @@ async function serve() {
     const response = await fetch(base + path, { method, ...(body === undefined ? {} : { body: body instanceof Uint8Array ? body : JSON.stringify(body), headers: { "content-type": body instanceof Uint8Array ? "application/octet-stream" : "application/json" } }) });
     return { status: response.status, headers: response.headers, body: response.headers.get("content-type")?.includes("json") ? await response.json() as any : await response.text() };
   };
-  return { call, projects, opened, threads, busy, discarded, rooms, told: () => told };
+  return { call, projects, opened, threads, busy, discarded, rooms, working, refused, told: () => told };
 }
 
 it("is admin-only on every path and method: a chat-only session reads and changes nothing of a project", () => {
@@ -133,6 +141,41 @@ describe("the project routes", () => {
     expect((await call("PUT", `/api/work-projects/${blog.id}/huddle`, { groupId: "group-1" })).status).toBe(200);
     expect((await call("PUT", `/api/work-projects/${blog.id}/huddle`, { groupId: "group-2" })).status).toBe(409);
     expect((await call("GET", `/api/work-projects/${blog.id}`)).body.project.huddleGroupId).toBe("group-1");
+  });
+
+  it("puts a bot in or out of the project and its Huddle in one save, or changes neither", async () => {
+    const { call, rooms, working, refused } = await serve();
+    rooms.push({ id: "group-1", name: "Shop Huddle", memberIds: ["bot-1", "bot-2"] });
+    const shop = (await call("POST", "/api/work-projects", { name: "Shop", botIds: ["bot-1", "bot-2"] })).body.project;
+    expect((await call("PUT", `/api/work-projects/${shop.id}/huddle`, { groupId: "group-1" })).status).toBe(200);
+    const bots = async () => (await call("GET", `/api/work-projects/${shop.id}`)).body.project.botIds as string[];
+
+    // While the Huddle works nobody moves: the bot stays in both, never out of the project and still in its Huddle.
+    working.add("group-1");
+    expect((await call("DELETE", `/api/work-projects/${shop.id}/bots/bot-2`)).status).toBe(409);
+    expect((await call("PUT", `/api/work-projects/${shop.id}/bots/bot-3`, {})).status).toBe(409);
+    expect([await bots(), rooms[0]!.memberIds]).toEqual([["bot-1", "bot-2"], ["bot-1", "bot-2"]]);
+    // A note is no move, and saves.
+    expect((await call("PUT", `/api/work-projects/${shop.id}/bots/bot-2`, { note: "writes the copy" })).status).toBe(200);
+    working.clear();
+
+    expect((await call("PUT", `/api/work-projects/${shop.id}/bots/bot-3`, {})).status).toBe(200);
+    expect([await bots(), rooms[0]!.memberIds]).toEqual([["bot-1", "bot-2", "bot-3"], ["bot-1", "bot-2", "bot-3"]]);
+    expect((await call("DELETE", `/api/work-projects/${shop.id}/bots/bot-2`)).status).toBe(200);
+    expect([await bots(), rooms[0]!.memberIds]).toEqual([["bot-1", "bot-3"], ["bot-1", "bot-3"]]);
+
+    // A list the room refuses leaves the project as it was, its note included.
+    refused.set("group-1", "pause this room's team-goal routine first");
+    const kept = await call("DELETE", `/api/work-projects/${shop.id}/bots/bot-3`);
+    expect([kept.status, kept.body.error]).toEqual([400, "pause this room's team-goal routine first"]);
+    expect([await bots(), rooms[0]!.memberIds]).toEqual([["bot-1", "bot-3"], ["bot-1", "bot-3"]]);
+    refused.clear();
+
+    // The last bot out: a Huddle cannot be empty, so it leaves the project as a group chat of its own.
+    expect((await call("DELETE", `/api/work-projects/${shop.id}/bots/bot-3`)).status).toBe(200);
+    const last = await call("DELETE", `/api/work-projects/${shop.id}/bots/bot-1`);
+    expect([last.status, last.body.project.botIds, last.body.project.huddleGroupId]).toEqual([200, [], undefined]);
+    expect(rooms[0]!.memberIds).toEqual(["bot-1"]);
   });
 
   it("give every group chat that never had a project one of its own when projects are listed, once", async () => {

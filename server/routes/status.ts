@@ -158,10 +158,12 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
       if (body?.key !== undefined && typeof body.key !== "string") {
         return json(res, 400, { error: "key must be a string" });
       }
-      const key = typeof body?.key === "string" ? body.key.trim() : saved?.key?.trim() || "";
+      const typed = typeof body?.key === "string" ? body.key.trim() : "";
+      const key = typeof body?.key === "string" ? typed : saved?.key?.trim() || "";
       if (!key) return json(res, 400, { error: "No key to test. Paste one or save one first." });
       if (key.length > 512) return json(res, 400, { error: "That does not look like an API key." });
-      const url = typeof body?.url === "string" && body.url.trim() ? body.url.trim() : (saved && "url" in saved ? saved.url : undefined);
+      // The saved key is only ever sent to its saved address: an address in the request goes with a key typed in the same request.
+      const url = typed && typeof body?.url === "string" && body.url.trim() ? body.url.trim() : (saved && "url" in saved ? saved.url : undefined);
       res.setHeader("cache-control", "no-store");
       const verdict = await checkProviderKey({ provider: kind, key, url });
       if (kind !== "anthropic") {

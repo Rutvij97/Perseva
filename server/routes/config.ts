@@ -40,6 +40,7 @@ import type { SharedComputerControl } from "../shared-computer-control.ts";
 import type { SharedComputers } from "../shared-computers.ts";
 import { parseSkillMd } from "../skills.ts";
 import type { Store } from "../store.ts";
+import { customImageKeyFollows } from "../image-generation.ts";
 import * as tts from "../tts/index.ts";
 import * as vps from "../vps-computer.ts";
 import { refusalBody, userError, userErrorFields } from "../user-errors.ts";
@@ -110,6 +111,15 @@ export interface ConfigRouteDeps {
   postiz?: Pick<Postiz, "configCheck" | "configSaved">;
 }
 
+/** The sign-in lists as one comparable value, whatever order they were written in. */
+function signInKey(lists: unknown): string {
+  const of = (key: "admins" | "members") => {
+    const list = (lists as Record<string, unknown> | undefined)?.[key];
+    return Array.isArray(list) ? list.map(String).sort() : [];
+  };
+  return JSON.stringify([of("admins"), of("members")]);
+}
+
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
     store, cfg, registry, sessions, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
@@ -146,6 +156,9 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           patch.onboarding = { ...patch.onboarding, hintsSeen: [...new Set([...patch.onboarding.hintsSeen.filter((hint) => !TEAM_PERSONAL_HINTS.has(hint)), ...kept])] };
         }
       }
+
+      if (patch.imageGen?.customUrl !== undefined && patch.imageGen.customApiKey === undefined && cfg.imageGen?.customApiKey
+        && !customImageKeyFollows(cfg.imageGen.customUrl, patch.imageGen.customUrl)) patch.imageGen.customApiKey = "";
 
       // Saved, it would be overruled by the environment at once: say so instead of answering 200 with nothing changed.
       const signInPinned = signInEnvRefusal(patch.signIn);
@@ -188,6 +201,10 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       }
       if (changingVoiceProvider && patch.tts?.model === undefined) patch.tts = { ...patch.tts, model: "" };
       if (providerConfigBusy.get()) return json(res, 409, { error: "provider settings are already being updated" });
+      // The page sends the whole list: one built on a list someone has changed since would undo that change, a removal included.
+      if (patch.signIn !== undefined && body.expectedSignIn !== undefined && signInKey(body.expectedSignIn) !== signInKey(cfg.signIn)) {
+        return json(res, 409, { error: "The list of people changed in another window. Review the refreshed list and try again." });
+      }
       if (patch.browserProfiles !== undefined && body.expectedBrowserProfiles !== undefined) {
         const current = (cfg.browserProfiles ?? []).map(({ id, name, browser }) => ({ id, name, ...(browser ? { browser } : {}) }));
         if (JSON.stringify(body.expectedBrowserProfiles) !== JSON.stringify(current)) {

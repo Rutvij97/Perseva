@@ -7,6 +7,7 @@
 // override follows Gemini CLI's gitService, the sanitized GIT_* env list and
 // the exclude categories follow Roo-Code's checkpoint service, and the
 // snapshot-before-every-turn cadence follows Cline.
+import { earlierForms } from "../shared/earlier-names.ts";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -242,7 +243,7 @@ function serialize<T>(key: string, fn: () => Promise<T>): Promise<T> {
 }
 
 // A pin keeps a running turn's pre-turn commit reachable until release(): a collection after a sibling's snapshot would discard it.
-const LIVE_REFS = "refs/omb-live/";
+const LIVE_REFS = "refs/psv-live/";
 function liveRef(pin: string): string {
   return LIVE_REFS + createHash("sha256").update(pin).digest("hex").slice(0, 16);
 }
@@ -252,7 +253,7 @@ const sweptShadows = new Set<string>();
 const droppedPins = new Set<string>();
 async function sweepLiveRefs(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<void> {
   if (sweptShadows.has(shadow)) return;
-  const stale = (await runGit(["for-each-ref", "--format=%(refname)", LIVE_REFS], cwd, env, signal)).split("\n").filter(Boolean);
+  const stale = (await runGit(["for-each-ref", "--format=%(refname)", LIVE_REFS, ...earlierForms(LIVE_REFS)], cwd, env, signal)).split("\n").filter(Boolean);
   for (const ref of stale) await runGit(["update-ref", "-d", ref], cwd, env, signal);
   if (stale.length > 0) droppedPins.add(shadow);
   sweptShadows.add(shadow);

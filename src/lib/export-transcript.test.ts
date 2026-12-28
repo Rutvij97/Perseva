@@ -33,6 +33,15 @@ describe("export-transcript", () => {
     expect(markdown).toContain("No messages in this conversation yet.");
   });
 
+  it("leaves the hidden marker under a quote out of the export", () => {
+    const text = "> Quoted message\n> the plan is ready\n<!--psv-citation-v1:eyJib3RJZCI6ImJvdC0xIn0-->\nAgreed, go ahead.";
+    const out = formatTranscriptMarkdown({ title: "Chat", botName: "Rio", messages: [{ id: "m1", role: "user", kind: "text", text, at: 1 }] });
+    expect(out).toContain("> the plan is ready");
+    expect(out).toContain("Agreed, go ahead.");
+    expect(out).not.toContain("psv-citation");
+    expect(out).not.toContain("eyJib3RJZCI6ImJvdC0xIn0");
+  });
+
   it("formats 1:1 conversation with user and bot turns", () => {
     const messages: Message[] = [
       {

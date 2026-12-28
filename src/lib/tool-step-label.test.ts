@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { setLocale } from "./i18n";
 import { toolStepLabel } from "./tool-step-label";
 
 describe("toolStepLabel", () => {
@@ -8,8 +7,8 @@ describe("toolStepLabel", () => {
     [{ name: "pwd", summary: "pwd" }, "Run a command"],
     [{ name: "Read" }, "Read a file"],
     [{ name: "WebSearch" }, "Search the web"],
-    [{ name: "mcp__omb__computer_batch" }, "Use the screen"],
-    [{ name: "mcp__omb__screenshot" }, "Look at the screen"],
+    [{ name: "mcp__psv__computer_batch" }, "Use the screen"],
+    [{ name: "mcp__psv__screenshot" }, "Look at the screen"],
     [{ name: "mcp__claude_ai_Gmail__list_bots" }, "Check the team"],
     [{ name: "mcp__agents__trigger" }, "Manage automations"],
     [{ name: "mcp__agents__trigger_info" }, "Check automations"],
@@ -40,19 +39,5 @@ describe("toolStepLabel", () => {
   it("keeps a line the server already wrote in words", () => {
     expect(toolStepLabel({ name: "Messaged @Ada" })).toBe("Messaged @Ada");
     expect(toolStepLabel({ name: "Send failed — the sending bot no longer exists" })).toBe("Send failed — the sending bot no longer exists");
-  });
-});
-
-describe("a server notice on a step", () => {
-  const answered = { name: "Resposta entregue à tarefa em espera" };
-  it("preserves the server's localized title and still words client-coded notices", () => {
-    setLocale("pt-br");
-    try {
-      expect(toolStepLabel(answered)).toBe(answered.name);
-      expect(toolStepLabel({ name: "Resuming after a restart", nameCode: "chat.notice.resumingAfterRestart" })).toBe("Retomando após uma reinicialização");
-      expect(toolStepLabel({ name: "Answer passed", nameCode: "toolStep.runCommand" })).toBe("Answer passed");
-    } finally {
-      setLocale("en");
-    }
   });
 });

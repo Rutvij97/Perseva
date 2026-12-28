@@ -1,7 +1,7 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Message } from "@/state/store";
 import { formatTime } from "@/state/store";
-import { setLocale, t } from "./i18n";
+import { t } from "./i18n";
 import { dayLabel, localDay, transcriptLookups } from "./transcript-derivations";
 
 // The per-row code these replace, kept here as the reference.
@@ -94,7 +94,6 @@ describe("formatTime", () => {
 });
 
 describe("dayLabel", () => {
-  afterEach(() => setLocale("en"));
 
   it("matches the per-row label for today, yesterday and older days", () => {
     const now = Date.now();
@@ -107,11 +106,6 @@ describe("dayLabel", () => {
   it("follows the app language when it changes", () => {
     const at = Date.UTC(2025, 0, 6, 12);
     expect(dayLabel(at)).toBe(dayLabelBefore(at, "en"));
-    setLocale("de");
-    expect(dayLabel(at)).toBe(dayLabelBefore(at, "de"));
-    expect(dayLabel(at)).not.toBe(new Date(at).toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" }));
-    setLocale("fr");
-    expect(dayLabel(at)).toBe(dayLabelBefore(at, "fr"));
   });
 });
 

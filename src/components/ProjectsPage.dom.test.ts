@@ -198,18 +198,17 @@ describe("one project", () => {
     expect(dispatch.mock.calls.some(([action]) => action.type === "switchTask"), "the late answer pulls nobody back").toBe(false);
   });
 
-  it("puts a bot added to the project into its Huddle too, and takes one removed out of it", async () => {
-    // The Huddle is given the bots the server says the project now has, not what this page had drawn.
+  it("saves a bot put in or taken out once, and leaves the Huddle to that same save on the server", async () => {
     server.answer = (path, method) => ({ project: project({ huddleGroupId: "g1", botIds: path.endsWith("/forge") && method === "PUT" ? ["nova", "atlas", "forge", "scout"] : ["nova"] }) });
     await open(project({ huddleGroupId: "g1" }), [huddle]);
     await click('[data-project-tab="bots"]');
     await click("[data-project-manage]");
     await click('[data-project-add-bot="forge"]');
     expect(wrote()).toContainEqual({ path: "/api/work-projects/project-0001/bots/forge", method: "PUT", body: {} });
-    expect(dispatch).toHaveBeenLastCalledWith({ type: "patchGroup", groupId: "g1", patch: { memberIds: ["nova", "atlas", "forge", "scout"] } });
     await click('[data-project-remove-bot="atlas"]');
     expect(wrote()).toContainEqual({ path: "/api/work-projects/project-0001/bots/atlas", method: "DELETE" });
-    expect(dispatch).toHaveBeenLastCalledWith({ type: "patchGroup", groupId: "g1", patch: { memberIds: ["nova"] } });
+    // No second write of the page's own: one the room refused left the bot in the Huddle.
+    expect(dispatch.mock.calls.filter(([action]) => (action as { type?: string }).type === "patchGroup")).toEqual([]);
   });
 
   it("shows its files and instructions under their own tabs, and beside the chats where the window is wide", async () => {

@@ -2,7 +2,6 @@ import { createElement, isValidElement, type EffectCallback, type ReactElement, 
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_ONBOARDING, LOCAL_VIEWER, WELCOME_VERSION, type WelcomeViewer } from "@/lib/onboarding";
-import { setLocale } from "@/lib/i18n";
 import { WELCOME_DRAFT_KEY } from "@/lib/welcome-draft";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[] }));
@@ -56,9 +55,9 @@ function storage() {
 }
 
 const fresh = { onboarding: EMPTY_ONBOARDING };
-const LOCAL_PAGE = { ogb: { platform: "darwin", remoteClient: { active: false }, workspaces: {} } };
+const LOCAL_PAGE = { psv: { platform: "darwin", app: { version: "1.0.0", ownPage: true }, workspaces: {} } };
 // A hosted workspace the desktop app opened: preload exposes only its remote-safe subset, still truthy.
-const REMOTE_PAGE = { ogb: { platform: "darwin", workspaces: {}, getCapabilities: () => ({}) } };
+const REMOTE_PAGE = { psv: { platform: "darwin", workspaces: {}, getCapabilities: () => ({}) } };
 beforeEach(() => {
   fixture.values = [];
   fixture.index = 0;
@@ -69,7 +68,6 @@ beforeEach(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", storage());
   vi.stubGlobal("fetch", vi.fn());
-  setLocale("en");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -148,7 +146,7 @@ describe("who gets the welcome flow", () => {
     await flush();
     expect(store.api).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
-    expect(localStorage.getItem("omb.onboarding.sharedWorkspaceHint")).toBe("1");
+    expect(localStorage.getItem("psv.onboarding.sharedWorkspaceHint")).toBe("1");
     fixture.values = [];
     expect(render(() => SharedWorkspaceHint({ replay: false, onClose: vi.fn() })).html).toBe("");
     fixture.values = [];
@@ -187,11 +185,8 @@ describe("who gets the welcome flow", () => {
     expect(admin.props.hosted).toBe(true);
   });
 
-  it("shows nothing to a remote client member or while a browser's session is unknown", () => {
+  it("shows nothing while a browser's session is unknown", () => {
     expect(gate(null).tree).toBeNull();
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    expect(gate({ hosted: true, canSave: false }).tree).toBeNull();
-    expect(gate(LOCAL_VIEWER).tree).toBeNull();
   });
 
   it("stays closed after the admin finished it", () => {

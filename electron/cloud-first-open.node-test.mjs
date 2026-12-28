@@ -3,11 +3,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import nativeText from "./native-text.cjs";
 import { createHomeWindow, createReadyClock, FRESH_MS, HOME_SCREEN_PATH, NAME_RETRY_MS, NAME_WAIT_MS, nameNotFound, RETRY_MS } from "./home-window.mjs";
 
-const CLOUD = "https://omb-u-new1.fly.dev";
-const TEAM = "https://omb-u-acme.fly.dev";
+const CLOUD = "https://psv-u-new1.fly.dev";
+const TEAM = "https://psv-u-acme.fly.dev";
 const LOCAL = "http://127.0.0.1:8799";
 const SCREEN = `${LOCAL}${HOME_SCREEN_PATH}`;
 const ACCOUNT = { id: "acct-1", email: "person@example.test" };
@@ -150,12 +149,10 @@ test("nothing to open (no Cloud, or not signed in): asking says so, as before, a
   assert.deepEqual([w.home.view(), w.went, w.fetched, w.home.asking()], [{ screen: "plan", machine: "stopped" }, [[SCREEN, null]], [], true]);
 });
 
-test("nothing to open is said in the app's language, and in English exactly as before", async () => {
+test("nothing to open is said in the words main is given", async () => {
   const signedOut = { status: "signed-out" };
   await assert.rejects(world({ state: signedOut }).home.openCloud(), { message: "My Cloud is not ready to connect yet." });
-  const { t } = nativeText.createNativeText({ saved: "pt-br" });
-  await assert.rejects(world({ state: signedOut, t }).home.openCloud(), { message: t("native.cloud.notReady") });
-  assert.equal(t("native.cloud.notReady"), "Ainda não é possível se conectar ao Cloud.");
+  await assert.rejects(world({ state: signedOut, t: key => `<${key}>` }).home.openCloud(), { message: "<native.cloud.notReady>" });
 });
 
 test("going somewhere else from the setup screen lets My Cloud go: the Server menu's choice stands when it becomes ready", async () => {
@@ -180,7 +177,7 @@ test("a brand-new Cloud whose name isn't found yet keeps the setup screen and op
   await w.home.openCloud();
   assert.deepEqual(w.home.view(), { screen: "setup", step: "checking" }, "not the offline screen, not \"choose it again\"");
   assert.deepEqual(w.went, [[SCREEN, null]]);
-  assert.deepEqual(w.resolved, [["omb-u-new1.fly.dev", "disallowed"]], "Electron's own resolver, past its cache");
+  assert.deepEqual(w.resolved, [["psv-u-new1.fly.dev", "disallowed"]], "Electron's own resolver, past its cache");
   w.url = SCREEN;
   assert.deepEqual(w.timers.map((timer) => timer.ms), [NAME_RETRY_MS[0]]);
   for (const ms of NAME_RETRY_MS.slice(0, 3)) {

@@ -3,8 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/app-links", async (original) => ({ ...await original<typeof import("@/lib/app-links")>(), ORGANIZATION_PORTAL_ORIGIN: "https://admin.example.test" }));
 import type { ManagedDesktopBridge, ManagedDesktopState } from "../../electron/managed-desktop.mjs";
-import { setLocale, t } from "@/lib/i18n";
-import { locales } from "@/locales";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], updating: false,
   store: { bots: [] as unknown[], instances: [] as unknown[], dispatch: (() => {}) as (action: unknown) => void, flushBotPatches: (async () => null) as (botId: string) => Promise<unknown> } }));
@@ -70,11 +68,10 @@ beforeEach(() => {
     disconnect: vi.fn().mockResolvedValue({ status: "signed-out" }),
     onState: vi.fn(callback => { push = callback; return unsubscribe; }),
   };
-  vi.stubGlobal("window", { ogb: { organization: bridge } });
+  vi.stubGlobal("window", { psv: { organization: bridge } });
   vi.stubGlobal("fetch", vi.fn());
-  setLocale("en");
 });
-afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
+afterEach(() => { vi.unstubAllGlobals(); });
 async function ready(state: ManagedDesktopState = { status: "signed-out" }) {
   vi.mocked(bridge.state).mockResolvedValueOnce(state);
   render(); const cleanup = fixture.effects[0](); await flush(); return cleanup;
@@ -88,13 +85,6 @@ describe("optional desktop Organisation settings", () => {
     expect(bridge.settingsOpened).toHaveBeenCalledExactlyOnceWith();
     expect(bridge.begin).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("does not acknowledge local Settings from a companion renderer", async () => {
-    vi.stubGlobal("window", { ogb: { organization: bridge, remoteClient: { active: true } } });
-    render(); fixture.effects[0](); await flush();
-    expect(bridge.settingsOpened).not.toHaveBeenCalled();
-    expect(bridge.state).not.toHaveBeenCalled();
   });
 
   it("keeps the panel usable if its native destination acknowledgment fails", async () => {
@@ -237,24 +227,6 @@ describe("optional desktop Organisation settings", () => {
     expect(render().html).not.toContain("ABCDE-FGHIJ");
   });
 
-  it.each(["ja", "zz"])("shows safe errors and a usable empty-model state in %s", async (locale) => {
-    // Test fallback with a genuinely incomplete pack, not a shipped translation.
-    locales.zz = {};
-    try {
-      setLocale(locale);
-      await ready({ ...connected, providers: [] });
-      expect(render().html).toContain(t("organization.noModels"));
-      vi.mocked(bridge.refresh).mockRejectedValueOnce(new Error("Private /path token-secret"));
-      button(t("organization.refresh")).props.onClick!(); await flush();
-      expect(render().html).toContain(t("organization.actionFailed"));
-      expect(render().html).not.toContain("token-secret");
-      expect(render().html).not.toContain("organization.noModels");
-    } finally {
-      delete locales.zz;
-      setLocale("en");
-    }
-  });
-
   it("keeps an action error across same-status heartbeats and clears it after a real status change", async () => {
     await ready(connected);
     vi.mocked(bridge.refresh).mockRejectedValueOnce(new Error("Fixture refresh failure"));
@@ -278,8 +250,8 @@ describe("optional desktop Organisation settings", () => {
     expect(render().html).toContain("Sign in with your organization");
   });
 
-  it.each([{}, { ogb: { remoteClient: { active: true } } }])("has no sign-in controls without the local desktop bridge", (windowState) => {
-    vi.stubGlobal("window", windowState);
+  it("has no sign-in controls without the local desktop bridge", () => {
+    vi.stubGlobal("window", {});
     expect(render().html).toContain("desktop app on this computer");
     expect(render().html).not.toContain("Sign in with your organization");
     expect(bridge.state).not.toHaveBeenCalled();

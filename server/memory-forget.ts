@@ -1,11 +1,12 @@
 // "Forget X" reaches every note a bot keeps: MEMORY.md, its topic notes and their archive, and the daily logs, where what
-// the bot said about it earlier would otherwise be read back. About me is forgotten by the caller.
+// the bot said about it earlier would otherwise be read back. About me and the department's shared notes are forgotten
+// by the caller.
 import { join } from "node:path";
 
 import type { AboutMe } from "./about-me.ts";
 import { parseMemoryEntries, passageMatcher } from "./memory-entries.ts";
 import { clearForgotten, rememberForgotten } from "./profile-learned.ts";
-import { isMemorySeed, listMemoryTopics, readMemoryText, rewriteMemoryLogs, updateMemory, workspaceDir, writeMemoryFile, writeMemoryTopic, type MemoryUpdate, type MemoryUpdateResult } from "./workspace.ts";
+import { isMemorySeed, listMemoryTopics, readMemoryText, removeMemoryTopic, rewriteMemoryLogs, updateMemory, workspaceDir, writeMemoryFile, writeMemoryTopic, type MemoryUpdate, type MemoryUpdateResult } from "./workspace.ts";
 
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
 
@@ -18,7 +19,8 @@ export function withoutMentions(text: string, mentions: (text: string) => boolea
   const removed: string[] = [];
   for (const entry of parseMemoryEntries(text)) {
     for (let line = entry.line; line < entry.end; line += 1) entryLines.add(line);
-    if (!mentions(entry.body)) continue;
+    // The detail (a code, an address) is often on the lines under the dated one: they are the entry too.
+    if (!mentions(entry.body) && !lines.slice(entry.line + 1, entry.end).some((line) => line.trim() !== "" && mentions(line.trim()))) continue;
     for (let line = entry.line; line < entry.end; line += 1) drop.add(line);
     removed.push(entry.body);
   }
@@ -35,6 +37,16 @@ export function withoutMentions(text: string, mentions: (text: string) => boolea
     removed.push(bare);
   });
   return { text: lines.filter((_, index) => !drop.has(index)).join("\n"), removed };
+}
+
+/** Nothing left but the topic's header, headings and blank lines. */
+function emptied(text: string): boolean {
+  const lines = text.split("\n");
+  let frontmatter = lines[0]?.trim() === "---";
+  return lines.every((line, index) => {
+    if (index > 0 && frontmatter && line.trim() === "---") { frontmatter = false; return true; }
+    return frontmatter || !line.trim() || line.trim().startsWith("#");
+  });
 }
 
 function readNote(botId: string, relative: string): string | null {
@@ -61,7 +73,8 @@ export function forgetInNotes(botId: string, mentions: (text: string) => boolean
     if (text === null) continue;
     const kept = withoutMentions(text, mentions);
     if (!kept.removed.length) continue;
-    writeMemoryTopic(botId, topic.name, kept.text);
+    // A topic with nothing left would still name what was forgotten, in its title and in the list every session reads.
+    if (emptied(kept.text)) removeMemoryTopic(botId, topic.name); else writeMemoryTopic(botId, topic.name, kept.text);
     removed.push(...kept.removed);
   }
   rewriteMemoryLogs(botId, (text) => withoutLogLines(text, mentions, removed));
@@ -84,13 +97,7 @@ export function withoutLogLines(text: string, mentions: (text: string) => boolea
   return text.split("\n").filter((line) => !line.trim() || !(mentions(line) || values.some((value) => line.includes(value)))).join("\n");
 }
 
-/** The person's own words started this turn: not another person's, not another bot's, not a room's. */
-export function ownersOwnAsk(path: ReadonlyArray<{ role: string; kind?: string; sender?: unknown; peerAsk?: unknown }>): boolean {
-  const asked = path.findLast((message) => message.role === "user" && message.kind === "text");
-  return Boolean(asked) && !asked!.sender && !asked!.peerAsk;
-}
-
-export type BotMemoryResult = MemoryUpdateResult | { ok: true; forgotten: string[]; aboutMe: string[] }
+export type BotMemoryResult = MemoryUpdateResult | { ok: true; forgotten: string[]; aboutMe: string[]; team: string[] }
   | { ok: true; preference: "saved" | "known"; person?: string };
 
 /** The longest preference one line of About me holds: one standing wish, not instructions. */
@@ -104,13 +111,19 @@ export interface PreferenceTarget {
   save(text: string): number;
 }
 
+/** What the bot's department shares with every bot in it. */
+export interface SharedNotes {
+  /** Removes each shared note that mentions the passage; the notes removed, as they read. */
+  forget(mentions: (text: string) => boolean): string[];
+}
+
 /** memory_update from a bot's turn. forget takes the passage in oldText; `aboutMe` is null when this conversation may not
- * change the person's About me. prefer saves one standing preference into the About me of the person who began this
+ * change the person's About me, and with it the department's shared notes stay as they are. prefer saves one standing preference into the About me of the person who began this
  * work, which every bot reads, so nothing has to be passed on to each bot; `prefer` is null when no one person began it. */
 export function botMemoryUpdate(
   layer: string,
   body: { action?: unknown; text?: unknown; oldText?: unknown; until?: unknown },
-  opts: { source: string; aboutMe: Pick<AboutMe, "forget"> | null; prefer?: PreferenceTarget | null },
+  opts: { source: string; aboutMe: Pick<AboutMe, "forget"> | null; prefer?: PreferenceTarget | null; team?: SharedNotes | null },
 ): BotMemoryResult {
   if (body.action === "prefer") {
     const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
@@ -129,12 +142,13 @@ export function botMemoryUpdate(
     const mentions = passageMatcher(passage);
     if (!mentions) return { ok: false, code: "invalid", error: "forget needs old_text: a few words that name what to forget, at least three letters." };
     const forgotten = forgetInNotes(layer, mentions);
-    if (!opts.aboutMe) return { ok: true, forgotten, aboutMe: [] };
+    if (!opts.aboutMe) return { ok: true, forgotten, aboutMe: [], team: [] };
     const aboutMe = opts.aboutMe.forget(layer, mentions);
+    const team = opts.team?.forget(mentions) ?? [];
     rememberForgotten(passage, mentions);
     // Its value too, so a line that carries the code without naming it is neither recalled nor learned again.
     for (const value of valuesOf([...forgotten, ...aboutMe])) { const carries = passageMatcher(value); if (carries) rememberForgotten(value, carries); }
-    return { ok: true, forgotten, aboutMe };
+    return { ok: true, forgotten, aboutMe, team };
   }
   if (body.action === "append" && typeof body.text === "string") clearForgotten(body.text);
   return updateMemory(layer, { action: body.action, text: body.text, oldText: body.oldText, ...(body.until !== undefined ? { until: body.until } : {}) } as MemoryUpdate, { source: opts.source });

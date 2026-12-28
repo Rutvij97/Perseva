@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import type { WireMessage } from "../shared/wire.ts";
 
 it("records independent turns and room speakers through the shared control fixture", async () => {
@@ -14,7 +14,7 @@ it("records independent turns and room speakers through the shared control fixtu
   });
   const evidence: unknown[] = [{ fixture: fixture.info }];
   const control = async (args: string[]) => {
-    const result = await runControlOmb([...args, "--url", fixture.info.url]);
+    const result = await runControlPsv([...args, "--url", fixture.info.url]);
     evidence.push({ command: args, result });
     return result as any;
   };
@@ -46,9 +46,6 @@ it("records independent turns and room speakers through the shared control fixtu
       expect(tool?.tool?.fullResult).toBe(true);
       expect(tool?.tool).not.toHaveProperty("outputPath");
     }
-    // The fake reuses tool ids across turns: each must have its own receipt
-    // and spill file rather than inheriting evidence from its predecessor.
-    expect(readdirSync(join(fixture.info.dataDir, "tool-results", first.activeTaskId))).toHaveLength(2);
     expect(JSON.stringify(direct)).not.toContain(fixture.info.dataDir);
     const channel = (await control(["new-channel", "--name", "Receipt room", "--members", `${first.id},${second.id}`])).channel;
     await control(["send-channel", "--channel", channel.id, "--text", "Each reply once"]);

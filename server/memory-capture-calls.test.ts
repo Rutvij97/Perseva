@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DATA_DIR } from "./config.ts";
-import { CaptureBuffer, captureItemLimit, capturePrompt, MAX_CANDIDATES, parseCandidates, TRIVIAL_BYTES, worthCapturing, type CaptureTurn } from "./memory-capture.ts";
+import { CAPTURE_HOLD_MAX_MS, CaptureBuffer, captureItemLimit, capturePrompt, MAX_CANDIDATES, parseCandidates, TRIVIAL_BYTES, worthCapturing, type CaptureTurn } from "./memory-capture.ts";
 import { flushMemoryJournal, readMemoryJournal } from "./memory-journal.ts";
 import { ORGANIZE_MARKER } from "./memory-organize.ts";
 import { CAPTURE_MAX_TURNS, createMemoryUpkeep, MODEL_TIMEOUT_MS, type UpkeepBot } from "./memory-upkeep.ts";
@@ -85,6 +85,38 @@ describe("an exchange too short to hold a fact", () => {
 describe("the capture buffer", () => {
   afterEach(() => vi.useRealTimers());
 
+  it("reads a run of long turns once: a turn in progress is not quiet, and its end starts the quiet time again", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const flushed: number[] = [];
+    const buffer = new CaptureBuffer({ quietMs: () => 120_000, maxTurns: 6, onFlush: (batch) => flushed.push(batch.turns.length) });
+    for (let turn = 0; turn < 5; turn += 1) {
+      buffer.working("t1", true);
+      vi.advanceTimersByTime(150_000);
+      buffer.working("t1", false);
+      buffer.add("a", "t1", { person: "x", bot: "y" });
+      vi.advanceTimersByTime(20_000);
+    }
+    expect(flushed).toEqual([]);
+    // A turn that failed adds nothing, and what waited is still read once the chat is quiet.
+    buffer.working("t1", true);
+    vi.advanceTimersByTime(150_000);
+    buffer.working("t1", false);
+    vi.advanceTimersByTime(120_000);
+    expect(flushed).toEqual([5]);
+  });
+
+  it("does not wait on a turn for ever: half an hour into one, what came before it is read", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const flushed: number[] = [];
+    const buffer = new CaptureBuffer({ quietMs: () => 120_000, maxTurns: 6, onFlush: (batch) => flushed.push(batch.turns.length) });
+    buffer.add("a", "t1", { person: "x", bot: "y" });
+    buffer.working("t1", true);
+    vi.advanceTimersByTime(CAPTURE_HOLD_MAX_MS - 1);
+    expect(flushed).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(flushed).toEqual([1]);
+  });
+
   it("flushes a bot's other chats that would go quiet within the gather window with the one that did", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const flushed: string[] = [];
@@ -117,11 +149,13 @@ describe("capture calls", () => {
   let aboutMe: string[];
   let closed: Set<string>;
   let transcript: Map<string, CaptureTurn>;
+  let heldBack: string | null;
 
   const loop = () => createMemoryUpkeep({
     bots: () => bots,
     bot: (id) => bots.find((bot) => bot.id === id),
     engine: (botId) => ({
+      held: () => heldBack,
       generateText: async (prompt) => {
         if (prompt.includes(ORGANIZE_MARKER)) {
           organizes += 1;
@@ -180,8 +214,46 @@ describe("capture calls", () => {
     aboutMe = [];
     closed = new Set();
     transcript = new Map();
+    heldBack = null;
   });
   afterEach(() => vi.useRealTimers());
+
+  it("keeps a chat whose call was held back and reads it once the hold ends, where it used to be lost", async () => {
+    heldBack = "Background work is paused: 82% of the plan is used.";
+    const upkeep = loop();
+    const reads = () => captures.filter((call) => call.prompt.includes(note(1)));
+    await expect(upkeep.capture({ botId: LEAD.id, threadId: "t1", turns: [{ person: note(1), bot: ACK }] })).resolves.toMatchObject({ added: 0, note: heldBack });
+    await upkeep.tick();
+    await upkeep.idle();
+    expect(reads()).toHaveLength(0);
+    heldBack = null;
+    answer = () => JSON.stringify([{ text: "The person keeps bees on the roof", kind: "fact", evidence: "the person keeps bees on the roof" }]);
+    await upkeep.tick();
+    await upkeep.idle();
+    expect(reads()).toHaveLength(1);
+    expect(memory(LEAD.id)).toContain("The person keeps bees on the roof");
+    await upkeep.tick();
+    await upkeep.idle();
+    expect(reads()).toHaveLength(1);
+  });
+
+  it("makes a capture call that ran out of time once more, and no third time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    answer = () => new Promise<string>(() => {});
+    const upkeep = loop();
+    const reads = () => captures.filter((call) => call.prompt.includes(note(2)));
+    const first = upkeep.capture({ botId: LEAD.id, threadId: "t2", turns: [{ person: note(2), bot: ACK }] });
+    await vi.advanceTimersByTimeAsync(MODEL_TIMEOUT_MS + 1);
+    await expect(first).resolves.toMatchObject({ note: "The capture call did not answer in time; it is made once more." });
+    for (let round = 0; round < 3; round += 1) {
+      const tick = upkeep.tick();
+      await vi.advanceTimersByTimeAsync(3 * MODEL_TIMEOUT_MS);
+      await tick;
+      await vi.advanceTimersByTimeAsync(3 * MODEL_TIMEOUT_MS);
+    }
+    expect(reads()).toHaveLength(2);
+    expect(upkeep.status(LEAD.id).lastCapture?.note).toBe("The capture call did not answer in time.");
+  });
 
   it("reads six chats of one bot that go quiet together in one call, where each used to cost its own", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -473,7 +545,7 @@ describe("capture calls", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(captures.map((call) => call.botId)).toEqual([LEAD.id]);
     await vi.advanceTimersByTimeAsync(MODEL_TIMEOUT_MS);
-    expect((await stuck).note).toBe("The capture call did not answer in time.");
+    expect((await stuck).note).toBe("The capture call did not answer in time; it is made once more.");
     expect(await next).toMatchObject({ added: 1 });
     expect(captures.map((call) => call.botId)).toEqual([LEAD.id, HELPER.id]);
     expect(memory(HELPER.id)).toContain("The person keeps bees");

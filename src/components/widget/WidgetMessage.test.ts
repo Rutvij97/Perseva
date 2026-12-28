@@ -85,7 +85,7 @@ beforeEach(() => {
   flushBotPatches.mockImplementation(async () => null);
   openExternal.mockClear();
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("ogb", { openExternal });
+  vi.stubGlobal("psv", { openExternal });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -645,7 +645,7 @@ describe("pressing", () => {
     flushBotPatches.mockImplementationOnce(() => new Promise((resolve) => { saved = () => resolve(null); }));
     mount(row(sample("pullRequests")));
     await press(find<HTMLButtonElement>('[role="listitem"] > button')!);
-    expect(flushBotPatches).toHaveBeenCalledWith("scout");
+    expect(flushBotPatches).toHaveBeenCalledWith("scout", true);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("sending");
     await act(async () => { saved(); });

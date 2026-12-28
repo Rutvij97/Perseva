@@ -31,7 +31,7 @@ describe("shared computer authority and lifecycle", () => {
     broker.close();
   });
   it("chromeLender names the newest computer that lends Chrome, and whether it is online", () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-chrome-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-chrome-"));
     let live = true;
     const broker = new SharedComputers(() => live, new LentComputers(join(dir, "lent.json")));
     const a = { ...registration(), name: "A", platform: "darwin" as const, chrome: true };
@@ -467,7 +467,7 @@ describe("MCP servers a lent computer runs for this server", () => {
   });
 
   it("finds the computer an MCP server runs on by its installs, online or as last known, and never another person's", () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-lent-mcp-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-lent-mcp-"));
     let live = true;
     const broker = new SharedComputers(() => live, new LentComputers(join(dir, "lent.json")));
     const computer = lender(); broker.register(computer, alice, secret);

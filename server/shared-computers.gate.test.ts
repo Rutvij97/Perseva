@@ -68,7 +68,7 @@ beforeAll(async () => {
   PORT = base;
   WEBHOOK_PORT = base + 1;
   BASE = `http://127.0.0.1:${PORT}`;
-  home = mkdtempSync(join(tmpdir(), "omb-shared-computer-gate-"));
+  home = mkdtempSync(join(tmpdir(), "psv-shared-computer-gate-"));
   mkdirSync(join(home, ".perseva"), { recursive: true });
   // No `features` block at all: the shipped default.
   writeFileSync(join(home, ".perseva", "config.json"), JSON.stringify({
@@ -81,9 +81,9 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
-      OMB_WEBHOOK_PORT: String(WEBHOOK_PORT),
-      OMB_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+      PSV_PORT: String(PORT),
+      PSV_WEBHOOK_PORT: String(WEBHOOK_PORT),
+      PSV_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -107,12 +107,12 @@ async function paired(scopes: string[]): Promise<{ token: string; id: string }> 
   const opened = await api("POST", "/api/auth/pairing", { label: `Desktop ${scopes.join("+")}`, scopes });
   expect(opened.status).toBe(200);
   const pair = (await api("POST", "/api/auth/pair", { code: opened.body.code })).body as { token: string; session: { id: string } };
-  expect(pair.token).toMatch(/^omb_sess_/);
+  expect(pair.token).toMatch(/^psv_sess_/);
   return { token: pair.token, id: pair.session.id };
 }
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const registration = async () => ({ id: randomUUID(), name: "Fixture Mac", environmentId: (await api("GET", "/.well-known/perseva/environment")).body.environmentId, folders: [], terminal: false, computer: true });
-const connectAs = async (token: string) => api("POST", "/api/shared-computers/connect", await registration(), { ...bearer(token), "x-omb-computer-secret": "a".repeat(64) });
+const connectAs = async (token: string) => api("POST", "/api/shared-computers/connect", await registration(), { ...bearer(token), "x-psv-computer-secret": "a".repeat(64) });
 
 /** The desktop's own lending, signed in to this server with `token` as its pairing. */
 function desktop(token: string) {

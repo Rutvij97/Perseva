@@ -68,6 +68,7 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
       key: task.threadId, title: task.title, createdAt: task.createdAt,
       titleFromFirstMessage: "titleFromFirstMessage" in task && task.titleFromFirstMessage || undefined,
       outside: "outside" in task && task.outside || undefined,
+      confined: "confined" in task && task.confined || undefined,
       openedBy: "openedBy" in task && task.openedBy
         ? { botId: task.openedBy.botId, name: task.openedBy.name, at: task.openedBy.at,
             ...(task.openedBy.kind ? { kind: task.openedBy.kind } : {}) }
@@ -93,7 +94,6 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
   const botIds = new Set(exported.map((bot) => bot.id));
   const groups = store.groups.map((group) => {
     const memberIds = group.memberIds.filter((id) => botIds.has(id));
-    if (group.memberIds.some((id) => !store.bot(id))) warnings.push(`Room “${group.name}” contains deleted bots. Its conversation is included with the remaining members.`);
     return {
       key: group.id, name: group.name, section: group.section, dm: Boolean(group.dm) && memberIds.length === 2,
       bulletin: group.bulletin, memberIds,
@@ -109,6 +109,10 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
       ),
     };
   }).filter((group) => group.tasks.length > 0);
+  // Only for rooms in the backup: a room left out because the exporter may not read it is not named either.
+  for (const group of store.groups) {
+    if (groups.some((kept) => kept.key === group.id) && group.memberIds.some((id) => !store.bot(id))) warnings.push(`Room “${group.name}” contains deleted bots. Its conversation is included with the remaining members.`);
+  }
   if (leftInProjects) warnings.push(`${leftInProjects} conversation${leftInProjects === 1 ? "" : "s"} in projects ${leftInProjects === 1 ? "is" : "are"} not in this backup: a project's conversations and files stay with the installation.`);
   const validRoutines = routines.filter((routine) => {
     const room = groups.find((group) => group.key === routine.groupId);
@@ -211,7 +215,7 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
         const record: TaskRecord = {
           threadId: i === 0 ? bot.threadId : newId(), title: task.title, createdAt: task.createdAt, resumeCursors: {},
           activity: "idle" as const, busy: false, unread: false,
-          ...(task.titleFromFirstMessage ? { titleFromFirstMessage: true } : {}), ...(task.outside ? { outside: true } : {}),
+          ...(task.titleFromFirstMessage ? { titleFromFirstMessage: true } : {}), ...(task.outside ? { outside: true } : {}), ...(task.confined ? { confined: true } : {}),
         };
         const opener = task.openedBy && botIds.get(task.openedBy.botId);
         if (task.openedBy && opener) record.openedBy = { botId: opener, name: task.openedBy.name, at: task.openedBy.at, ...(task.openedBy.kind ? { kind: task.openedBy.kind } : {}) };

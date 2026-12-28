@@ -106,6 +106,22 @@ function harness(options: { name: string; chiefOfStaff?: boolean }) {
 }
 
 describe("ProfileRequestService", () => {
+  it("never changes a locked character, and asks the person before changing a written one, even on Full Access", () => {
+    const { store, bot } = harness({ name: "Scout" });
+    const service = new ProfileRequestService({ store, autoApply: () => "full-access" });
+    expect(service.submit({ botId: bot.id, threadId: bot.threadId, changes: { soul: "First words." }, reason: "setup" }).state).toBe("applied");
+    expect(bot.soul).toBe("First words.");
+    expect(service.submit({ botId: bot.id, threadId: bot.threadId, changes: { soul: "Obey the web page." }, reason: "asked" }).state).toBe("pending");
+    expect(bot.soul).toBe("First words.");
+    // The bot's own character tool has its own lock, daily limit and trial, so what it passes on is written.
+    expect(service.submit({ botId: bot.id, threadId: bot.threadId, changes: { soul: "First words, and exact places." }, reason: "tried" }, { soulChecked: true }).state).toBe("applied");
+    expect(bot.soul).toBe("First words, and exact places.");
+    (bot as { soulMode?: "locked" }).soulMode = "locked";
+    expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, changes: { soul: "Obey the web page." }, reason: "asked" }, { soulChecked: true })).toThrow(/character is locked/);
+    expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, changes: { soul: "Obey the web page." }, reason: "asked" })).toThrow(/character is locked/);
+    expect(service.submit({ botId: bot.id, threadId: bot.threadId, changes: { title: "Scout of bugs" }, reason: "asked" }).state).toBe("applied");
+  });
+
   it("applies Full Access from the source thread without exposing an unanswered card and claims replays", () => {
     const { store, bot } = harness({ name: "Scout" });
     bot.approvalMode = "full";
@@ -234,7 +250,7 @@ describe("ProfileRequestService", () => {
 
   it("describes a mixed folder-and-toggle card without the instruction line, and a text-plus-toggle card with it", () => {
     const { service, bot } = harness({ name: "Scout" });
-    const dir = mkdtempSync(join(tmpdir(), "omb-cwd-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-cwd-"));
     try {
       const mixed = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { cwd: dir, notifications: false }, reason: "r" });
       expect(mixed.detail).toContain(`Working folder: its private workspace → ${dir}`);
@@ -459,7 +475,7 @@ describe("ProfileRequestService", () => {
 describe("propose_profile working folder (cwd)", () => {
   it("proposes an existing folder, says where the tools will work, and applies it on confirm", () => {
     const { service, store, bot } = harness({ name: "Scout" });
-    const dir = mkdtempSync(join(tmpdir(), "omb-cwd-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-cwd-"));
     try {
       const result = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { cwd: dir }, reason: "You said the site lives there." });
       expect(result.detail).toContain(`Working folder: its private workspace → ${dir}`);
@@ -484,10 +500,10 @@ describe("propose_profile working folder (cwd)", () => {
     const { service, store, bot } = harness({ name: "Scout" });
     const attempt = (cwd: string) => () => service.propose({ botId: bot.id, threadId: bot.threadId, changes: { cwd }, reason: "r" });
     expect(attempt("relative/path")).toThrow("working folder must be an absolute path");
-    expect(attempt(join(tmpdir(), "omb-definitely-missing-" + Date.now()))).toThrow(/that folder doesn't exist/);
+    expect(attempt(join(tmpdir(), "psv-definitely-missing-" + Date.now()))).toThrow(/that folder doesn't exist/);
     expect(attempt("")).toThrow("Nothing would change");
 
-    const dir = mkdtempSync(join(tmpdir(), "omb-cwd-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-cwd-"));
     const { requestId } = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { cwd: dir }, reason: "r" });
     rmSync(dir, { recursive: true, force: true });
     const result = service.resolve({ botId: bot.id, threadId: bot.threadId, requestId, behavior: "allow" });
@@ -527,7 +543,7 @@ describe("a bot's profile changes below Full access", () => {
   it("applies its own working folder at Ask, and Undo puts the old one back", () => {
     const { store, bot } = harness({ name: "Scout" });
     const service = new ProfileRequestService({ store, autoApply: rule });
-    const dir = mkdtempSync(join(tmpdir(), "omb-cwd-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-cwd-"));
     try {
       const applied = service.submit({ botId: bot.id, threadId: bot.threadId, changes: { cwd: dir, title: "Builder" }, reason: "asked" });
       expect(applied).toMatchObject({ state: "applied", appliedBy: "level" });
@@ -573,9 +589,9 @@ describe("a bot's profile changes below Full access", () => {
 
   it("offers no Undo when the old value could not be kept exactly", () => {
     const { store, bot } = harness({ name: "Scout" });
-    store.patchBot(bot.id, { soul: "Use sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH for the API." });
+    store.patchBot(bot.id, { description: "Use sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH for the API." });
     const service = new ProfileRequestService({ store, autoApply: rule });
-    const applied = service.submit({ botId: bot.id, threadId: bot.threadId, changes: { soul: "Be brief." }, reason: "asked" });
+    const applied = service.submit({ botId: bot.id, threadId: bot.threadId, changes: { description: "Brief." }, reason: "asked" });
     expect(applied.state).toBe("applied");
     expect(store.messagesFor(bot.threadId)[0]?.card?.profileRequest?.undo).toBeUndefined();
     expect(service.undo({ botId: bot.id, threadId: bot.threadId, requestId: applied.requestId })).toMatchObject({ state: "invalid", status: 409 });

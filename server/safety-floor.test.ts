@@ -151,6 +151,16 @@ const BLOCKED: Case[] = [
   ["if true; then rm -rf /; fi", "delete-root"],
   ["echo $(rm -rf /)", "delete-root"],
   ["echo `rm -rf ~`", "delete-home"],
+  // a variable's default runs the substitution it holds
+  ["echo ${x:-$(rm -rf ~)}", "delete-home"],
+  ['echo "${x:-$(rm -rf /)}"', "delete-root"],
+  ["echo ${x:=`rm -rf ~`}", "delete-home"],
+  ["echo ${a:-${b:-$(rm -rf /)}}", "delete-root"],
+  // an unquoted heredoc delimiter leaves `$(…)` and backticks in the body live
+  ["cat <<EOF\n$(rm -rf ~)\nEOF", "delete-home"],
+  ["cat <<EOF\nnotes: `rm -rf /`\nEOF", "delete-root"],
+  ["cat <<-EOF > out.txt\n\tDate: $(date)\n\t$(rm -rf /)\n\tEOF", "delete-root"],
+  ["cat <<EOF\n${x:-$(rm -rf ~)}\nEOF\necho done", "delete-home"],
   ["rm -rf \\\n  /", "delete-root"],
   // formatting or overwriting a disk
   ["mkfs.ext4 /dev/sda1", "format-disk"],
@@ -373,6 +383,14 @@ const ALLOWED: Array<[command: string, on?: Platform | "posix"]> = [
   ["ls -la # then rm -rf /"],
   ["cat <<'EOF' > cleanup-notes.md\nNever run:\nrm -rf /\nEOF"],
   ["cat <<EOF\nrm -rf ~\nmkfs.ext4 /dev/sda1\nEOF\necho written"],
+  ["echo ${name:-$(whoami)} ${HOME:?}"],
+  ["echo ${note:-'$(rm -rf ~)'}"],
+  // a substitution in the body is read like any other, and what is quoted or escaped stays text
+  ["cat <<EOF > report.txt\nDate: $(date)\nHost: `hostname`\nEOF"],
+  ["cat <<'EOF'\n$(rm -rf ~)\nEOF"],
+  ["cat <<\\EOF\n$(rm -rf ~)\nEOF"],
+  ["cat <<\"EOF\"\n`rm -rf /`\nEOF"],
+  ["cat <<EOF\nprice: \\$(rm -rf ~)\nEOF"],
   ["git commit -m \"$(cat <<'EOF'\nfix: don't run rm -rf / in the installer\n\nIt was wrong; dd of=/dev/sda was worse.\nEOF\n)\"", "posix"],
   ['echo "a \\" ; rm -rf / ; \\" b"'],
   ['echo "${X:-"}"}; rm -rf /"'],
@@ -721,7 +739,7 @@ describe("floorVerdict", () => {
     expect(floorVerdict("rm -rf /tmp", "linux", "/tmp")).toBeNull();
     expect(floorVerdict("rm -rf /tmp/sandbox-home", "linux", "/tmp/sandbox-home")).toBeNull();
     expect(floorVerdict("rm -rf /private/tmp", "darwin", "/private/tmp")).toBeNull();
-    expect(floorVerdict("rm -rf /var/folders/ab/cd/T/omb-home", "darwin", "/var/folders/ab/cd/T/omb-home")).toBeNull();
+    expect(floorVerdict("rm -rf /var/folders/ab/cd/T/psv-home", "darwin", "/var/folders/ab/cd/T/psv-home")).toBeNull();
     expect(floorVerdict("rd /s /q C:\\Users\\ci\\AppData\\Local\\Temp\\home", "win32", "C:\\Users\\ci\\AppData\\Local\\Temp\\home")).toBeNull();
     // the command that says "home" still means it
     expect(floorVerdict("rm -rf ~", "linux", "/tmp")?.rule).toBe("delete-home");

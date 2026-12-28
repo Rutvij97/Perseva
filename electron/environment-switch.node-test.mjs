@@ -7,7 +7,7 @@ import { DataDirLeaseError } from "./data-dir-lease.mjs";
 import { reviveAfterFailedSwitch, switchLocalEnvironment, validateTargetDir } from "./environment-switch.mjs";
 
 function realDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omb-switch-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-switch-"));
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 

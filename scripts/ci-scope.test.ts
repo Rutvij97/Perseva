@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function fixture(source = "src/page.ts") {
-  const directory = mkdtempSync(join(tmpdir(), "omb-ci-scope-"));
+  const directory = mkdtempSync(join(tmpdir(), "psv-ci-scope-"));
   temporaryDirectories.push(directory);
   const git = (...args: string[]) => execFileSync("git", args, { cwd: directory, encoding: "utf8" }).trim();
   git("init", "--quiet");
@@ -99,19 +99,13 @@ describe("CI path scope", () => {
   });
 
   it("runs a test under scripts/ wherever the suite runs, without the build", () => {
-    expect(selectCiScope(["scripts/generate-locale.test.mjs", "scripts/testing/control-omb-ui.e2e.test.ts"]))
+    expect(selectCiScope(["scripts/server-locale-plugin.test.ts", "scripts/testing/control-psv-ui.e2e.test.ts"]))
       .toEqual({ areas: ["script-tests"], checks: ["browser-identity", "host-tests", "linux-tests", "ui-smoke"] });
   });
 
   it("runs the build, the Linux shards and the renderer smoke for a renderer change", () => {
     expect(selectCiScope(["src/App.tsx", "public/icon.svg", "src/locales/en.json", "docs/guide.md"]))
       .toEqual({ areas: ["docs", "web"], checks: ["build", "docs-tests", "linux-tests", "ui-smoke"] });
-  });
-
-  it("runs the locale tests alone for translations, their tests and their hashes", () => {
-    expect(selectCiScope(["src/locales/de.json", "src/locales/source-hashes.json", "src/locales/words.test.ts"]))
-      .toEqual({ areas: ["locales"], checks: ["build", "locale-tests"] });
-    expect(selectCiScope(["src/locales/index.ts"]).areas).toEqual(["web"]);
   });
 
   it.each([
@@ -147,8 +141,8 @@ describe("CI path scope", () => {
   });
 
   it("selects every area's checks for a change across areas", () => {
-    expect(selectCiScope(["src/App.tsx", "src/locales/de.json", "cloudflare/control-plane/src/index.ts"]))
-      .toEqual({ areas: ["control-plane", "locales", "web"], checks: ["build", "control-plane", "linux-tests", "locale-tests", "ui-smoke"] });
+    expect(selectCiScope(["src/App.tsx", "docs/guide.md", "cloudflare/control-plane/src/index.ts"]))
+      .toEqual({ areas: ["control-plane", "docs", "web"], checks: ["build", "control-plane", "docs-tests", "linux-tests", "ui-smoke"] });
   });
 
   it("keeps filenames containing newlines as one path that can affect anything", () => {
@@ -182,71 +176,12 @@ describe("CI outputs", () => {
     expect(ciOutputs(selectCiScope(["server/index.ts"]), PR)).toEqual({ jobs: SERVER_JOBS, vitest_os: PR, packaged_server_os: PR, vitest_matrix: vitestMatrix(PR) });
   });
 
-  it("runs the locale tests in their own shards, with the Electron node tests, when no full Linux run covers them", () => {
-    const out = ciOutputs(selectCiScope(["src/locales/de.json"]), PR);
-    expect(out.jobs).toEqual(["build", "vitest"]);
-    expect(VITEST_SUBSETS["locale-tests"].files).toEqual([
-      "src/",
-      "electron/cua-launch.test.mjs",
-      "electron/cua-watch-restart.test.mjs",
-      "electron/cua-windows-isolation.test.mjs",
-      "electron/menu.test.mjs",
-      "electron/updater.test.mjs",
-      "scripts/generate-locale.test.mjs",
-      "scripts/testing/bot-tools-ui.e2e.test.ts",
-      "scripts/testing/key-readback.e2e.test.ts",
-      "scripts/testing/secret-card-descriptions.test.ts",
-      "server/core-host/portal-page.test.ts",
-      "electron/edition.test.mjs",
-      "server/host/brief-words.test.ts",
-      "server/core-host/card.test.ts",
-      "server/parked-cards.e2e.test.ts",
-      "server/shared-computers.e2e.test.ts",
-      "server/shared-computers.gate.test.ts",
-      "scripts/server-locale-plugin.test.ts",
-      "server/server-lines.test.ts",
-      "server/host/devs-reports.test.ts",
-      "server/automation-reports.test.ts",
-      "server/incidents.test.ts",
-      "server/routine-run-card.test.ts",
-      "server/host/chief-notices-retry.test.ts",
-      "server/connector-card-text.test.ts",
-      "server/host/secret-cards.test.ts",
-      "server/notify.test.ts",
-      "server/room-lines.test.ts",
-      "server/post-to-room.test.ts",
-      "server/teammate-lines.test.ts",
-      "server/chat-notices.test.ts",
-      "server/recall-disclosure.test.ts",
-      "server/routine-cron-text.test.ts",
-      "server/routine-requests.test.ts",
-      "server/cloud-send-arrived.test.ts",
-      "server/own-home.e2e.test.ts",
-      "server/places-elsewhere.e2e.test.ts",
-      "server/two-places.e2e.test.ts",
-      "scripts/ci-workflow.test.ts",
-      "scripts/pre-push-check.test.ts",
-      "server/host/wait-words.test.ts",
-      "server/email/host.test.ts",
-      "server/host/outside-lineage.test.ts",
-      "server/memory-move.test.ts",
-      "server/skill-switch.test.ts",
-    ]);
-    expect(out.vitest_matrix.include).toEqual([1, 2].map((shard) => ({
-      os: "ubuntu-latest", part: `locale tests ${shard}/2`, shard, shards: 2,
-      files: VITEST_SUBSETS["locale-tests"].files.join(" "), e2e: "all", node_tests: shard === 1, workers: 4,
-    })));
-    expect(ciOutputs(selectCiScope(["src/locales/de.json", "src/App.tsx"]), PR).vitest_matrix).toEqual(vitestMatrix(["ubuntu-latest"]));
-  });
-
   it("runs the docs tests in one job for docs, and skips the build", () => {
     const out = ciOutputs(selectCiScope(["docs/cloud-pro.md"]), PR);
     expect(out).toMatchObject({ jobs: ["vitest"] });
     expect(out.vitest_matrix.include).toEqual([{
       os: "ubuntu-latest", part: "docs tests", shard: 1, shards: 1, files: VITEST_SUBSETS["docs-tests"].files.join(" "), e2e: "all", node_tests: false, workers: 4,
     }]);
-    expect(ciOutputs(selectCiScope(["docs/cloud-pro.md", "src/locales/de.json"]), PR).vitest_matrix.include.map((entry: { part: string }) => entry.part))
-      .toEqual(["locale tests 1/2", "locale tests 2/2", "docs tests"]);
   });
 
   it("skips the build and every job when nothing is selected, keeping a full matrix for the skipped vitest job", () => {
@@ -335,7 +270,7 @@ describe("the Linux work in the static job, on a Boat VM", () => {
     writeFileSync(eventPath, JSON.stringify({ pull_request: { base: { sha: base }, head: { sha: git("rev-parse", "HEAD") } } }));
     const result = spawnSync(process.execPath, [script], {
       cwd: directory, encoding: "utf8", timeout: 5_000,
-      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: eventPath, GITHUB_OUTPUT: outputPath, OMB_CI_LINUX_IN_STATIC: "true" },
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: eventPath, GITHUB_OUTPUT: outputPath, PSV_CI_LINUX_IN_STATIC: "true" },
     });
     expect(result.status, result.stderr).toBe(0);
     expect(outputs(readFileSync(outputPath, "utf8"))).toEqual(moveLinuxIntoStatic(ciOutputs(selectCiScope(["src/App.tsx"]), LINUX)));
@@ -366,7 +301,7 @@ describe("Windows on a pull request", () => {
 
   it.each([
     "server/index.ts", "src/components/WindowFrame.tsx", "server/darwin.ts", "server/twin.ts", "scripts/verify-sidebar.ts",
-    "scripts/testing/rail-preview.tsx", "scripts/control-omb.ts", ".github/workflows/boat.yml", "tsconfig.json", "server/delta-context.e2e.test.ts",
+    "scripts/testing/rail-preview.tsx", "scripts/control-psv.ts", ".github/workflows/boat.yml", "tsconfig.json", "server/delta-context.e2e.test.ts",
   ])("waits for main for %s alone", (file) => {
     expect(reason([file])).toBeNull();
   });
@@ -447,31 +382,10 @@ describe("the repository's import graph", () => {
       .flatMap((directory) => codeFiles(join(ROOT, directory)))
       .filter((file) => !TEST_FILE.test(relative(ROOT, file).split("\\").join("/")));
     expect(runtime.length).toBeGreaterThan(500);
-    // The language packs the server reads its lines from stay locale changes (SRC_OUTSIDE_RENDERER says why).
+    // The app's words are left out (SRC_OUTSIDE_RENDERER says why).
     const loaded = importClosure([...runtime, join(ROOT, "src/components/app/app-frame-host.ts")])
       .filter((file) => file.startsWith("src/") && !/^src\/locales\/[^/]+\.json$/.test(file));
     expect(loaded.sort()).toEqual([...SRC_OUTSIDE_RENDERER].sort());
-  });
-
-  it("runs every test outside the renderer that reads a translation other than English with the locale tests", () => {
-    const files = ["server", "shared", "electron", "companion", "enterprise", "scripts", "cloudflare"]
-      .flatMap((directory) => codeFiles(join(ROOT, directory)))
-      // The selection names the catalogs without reading them.
-      .filter((file) => !/[/\\]ci-scope\.(?:mjs|test\.ts)$/.test(file));
-    const mentionsTranslations = (file: string) => {
-      const text = readFileSync(file, "utf8");
-      // A browser extension's own _locales folder is not one of ours.
-      return [...text.matchAll(/(?<!_)locales/g)].some((match) => !/^locales\W{1,6}en\.json/.test(text.slice(match.index, match.index + 24)));
-    };
-    const readers = new Set(files.filter(mentionsTranslations));
-    const affected = files
-      .filter((file) => /\.test\.[cm]?[jt]s$/.test(file))
-      .filter((file) => importClosure([file]).some((loaded) => /^src\/locales\/(?!en\.json$)/.test(loaded) || readers.has(join(ROOT, loaded))))
-      .map((file) => relative(ROOT, file).split("\\").join("/"));
-    expect(affected).toContain("scripts/generate-locale.test.mjs");
-    expect(affected).toContain("server/host/brief-words.test.ts");
-    // The Electron node tests, which compare their own copy of some strings with every catalog, run on the locale tests' first shard.
-    expect(affected.filter((file) => !VITEST_SUBSETS["locale-tests"].files.some((filter) => file.includes(filter)))).toEqual([]);
   });
 
   it("never loads a test file from other code, so a test under scripts/ affects only the jobs that run it", () => {
@@ -526,8 +440,8 @@ describe("CI scope CLI", () => {
     expect(stderr).toBe("");
   });
 
-  it("runs a renderer pull request's tests on Linux, and a translation pull request's locale tests", () => {
-    for (const [source, jobs, oses] of [["src/App.tsx", ["build", "vitest", "ui-smoke"], ["ubuntu-latest"]], ["src/locales/de.json", ["build", "vitest"], []]] as const) {
+  it("runs a renderer pull request's tests on Linux", () => {
+    for (const [source, jobs, oses] of [["src/App.tsx", ["build", "vitest", "ui-smoke"], ["ubuntu-latest"]], ["src/locales/en.json", ["build", "vitest", "ui-smoke"], ["ubuntu-latest"]]] as const) {
       const { directory, git, base } = fixture(source);
       writeFileSync(join(directory, source), "changed\n");
       git("commit", "--quiet", "-am", "change");
@@ -610,7 +524,7 @@ describe("version-only package.json", () => {
 
   it("never narrows a push the way it narrows a pull request", () => {
     const show = () => pkg("0.1.100");
-    for (const file of ["src/locales/de.json", "src/App.tsx", "cloudflare/control-plane/src/index.ts", "server/index.ts"]) {
+    for (const file of ["src/locales/en.json", "src/App.tsx", "cloudflare/control-plane/src/index.ts", "server/index.ts"]) {
       expect(selectPushScope([file], show), file).toEqual({ runtime: true });
     }
     expect(selectPushScope([], show)).toEqual({ runtime: true });

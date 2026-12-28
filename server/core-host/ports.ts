@@ -1,5 +1,5 @@
 // Copyright (c) 2026 the Perseva authors.
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 
 import type { ClockPort, FsPort } from "../../core/ports.ts";
@@ -27,6 +27,17 @@ export const nodeFs: FsPort = {
   appendText(path, content) {
     ensureDir(path);
     appendFileSync(path, content, { mode: OWNER_ONLY });
+  },
+  names(dir) {
+    try {
+      return readdirSync(dir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+  },
+  removeFolder(path) {
+    rmSync(path, { recursive: true, force: true });
   },
 };
 

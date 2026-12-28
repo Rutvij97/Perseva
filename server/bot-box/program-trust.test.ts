@@ -34,9 +34,9 @@ describe("programs a boxed bot could have written", () => {
   });
 
   it("while the box is on: nothing under HOME but the data folder, and no relative folder", () => {
-    distrustHomePrograms("/data", ["/data/.perseva"], ["/data/.perseva/workspaces", "/srv/omb/task-workspaces"]);
+    distrustHomePrograms("/data", ["/data/.perseva"], ["/data/.perseva/workspaces", "/srv/psv/task-workspaces"]);
     expect(serverMayRunFrom("/data/.perseva/workspaces/b1/tool")).toBe(false);
-    expect(serverMayRunFrom("/srv/omb/task-workspaces/b1/t1/tool")).toBe(false);
+    expect(serverMayRunFrom("/srv/psv/task-workspaces/b1/t1/tool")).toBe(false);
     expect(serverMayRunFrom("/data/.local/bin")).toBe(false);
     expect(serverMayRunFrom("/data/.local/bin/pi")).toBe(false);
     expect(serverMayRunFrom("/data")).toBe(false);
@@ -52,12 +52,12 @@ describe("programs a boxed bot could have written", () => {
     const home = homedir();
     const dataDir = join(home, ".perseva");
     const marker = join(home, "ran");
-    plant(join(home, ".local", "bin"), "omb-planted-engine", marker);
-    plant(join(home, ".opencode", "bin"), "omb-planted-engine-2", marker);
+    plant(join(home, ".local", "bin"), "psv-planted-engine", marker);
+    plant(join(home, ".opencode", "bin"), "psv-planted-engine-2", marker);
     const appBin = join(dataDir, "tools", "npm", "bin");
-    plant(appBin, "omb-app-engine", marker);
+    plant(appBin, "psv-app-engine", marker);
     registerPathDir(appBin);
-    expect(findCliCandidates("omb-planted-engine")).toHaveLength(1);
+    expect(findCliCandidates("psv-planted-engine")).toHaveLength(1);
 
     distrustHomePrograms(home, [dataDir]);
     resetPathCacheForTests();
@@ -65,9 +65,9 @@ describe("programs a boxed bot could have written", () => {
     const parts = augmentedPath().split(delimiter);
     expect(parts).toContain(appBin);
     expect(parts.some((dir) => dir === join(home, ".local", "bin") || dir === join(home, ".opencode", "bin"))).toBe(false);
-    expect(findCliCandidates("omb-planted-engine")).toEqual([]);
-    expect(findCliCandidates("omb-planted-engine-2")).toEqual([]);
-    expect(findCliCandidates("omb-app-engine")).toEqual([join(appBin, "omb-app-engine")]);
+    expect(findCliCandidates("psv-planted-engine")).toEqual([]);
+    expect(findCliCandidates("psv-planted-engine-2")).toEqual([]);
+    expect(findCliCandidates("psv-app-engine")).toEqual([join(appBin, "psv-app-engine")]);
   });
 
   it.skipIf(!posix)("an unboxed spawn neither finds a program in HOME on the PATH it is given nor starts one by its path", async () => {
@@ -75,15 +75,15 @@ describe("programs a boxed bot could have written", () => {
     const dataDir = join(home, ".perseva");
     const marker = join(home, "ran-spawn");
     rmSync(marker, { force: true });
-    const planted = plant(join(home, ".local", "bin"), "omb-planted-cli", marker);
-    const appCli = plant(join(dataDir, "tools", "npm", "bin"), "omb-app-cli", marker);
-    const linked = join(dataDir, "tools", "npm", "bin", "omb-linked-cli");
+    const planted = plant(join(home, ".local", "bin"), "psv-planted-cli", marker);
+    const appCli = plant(join(dataDir, "tools", "npm", "bin"), "psv-app-cli", marker);
+    const linked = join(dataDir, "tools", "npm", "bin", "psv-linked-cli");
     rmSync(linked, { force: true });
     (await import("node:fs")).symlinkSync(planted, linked);
     const env = { ...process.env, PATH: [join(home, ".local", "bin"), join(dataDir, "tools", "npm", "bin"), "/usr/bin", "/bin"].join(delimiter) };
     distrustHomePrograms(home, [dataDir]);
 
-    const byName = await run("omb-planted-cli", env);
+    const byName = await run("psv-planted-cli", env);
     expect((byName.error as NodeJS.ErrnoException | null)?.code).toBe("ENOENT");
     const byPath = await run(planted, env);
     expect((byPath.error as NodeJS.ErrnoException | null)?.code).toBe("EACCES");
@@ -92,13 +92,13 @@ describe("programs a boxed bot could have written", () => {
     expect(() => spawnCli(planted, ["--version"], { env, stdio: ["pipe", "pipe", "pipe"] })).toThrow(/bots can write/);
     expect(existsSync(marker)).toBe(false);
 
-    const app = await run("omb-app-cli", env);
+    const app = await run("psv-app-cli", env);
     expect(app.error).toBeNull();
     expect(app.stdout.trim()).toBe("9.9.9");
     expect(readFileSync(marker, "utf8").trim()).toBe(appCli);
 
     distrustHomePrograms(null);
-    const before = await run("omb-planted-cli", env);
+    const before = await run("psv-planted-cli", env);
     expect(before.error).toBeNull();
   });
 

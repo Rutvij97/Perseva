@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 
 type Entry = { step?: { tool: string }; response: any };
 
@@ -23,7 +23,7 @@ it("gives the address to the owning bot and its Chief, never to a teammate, anot
     expect(response.status, `${method} ${path}: ${JSON.stringify(value)}`).toBe(status);
     return value;
   };
-  const cli = (...args: string[]) => runControlOmb([...args, "--url", fixture.info.url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlPsv([...args, "--url", fixture.info.url]) as Promise<any>;
   const plans: Record<string, unknown> = {};
   /** One turn of `bot` in its main conversation; resolves with that turn's tool results. */
   const turn = async (bot: { id: string; activeTaskId: string }, text: string, steps: unknown[], reply = "Done."): Promise<Entry[]> => {
@@ -73,8 +73,9 @@ it("gives the address to the owning bot and its Chief, never to a teammate, anot
     expect(delivered.status).toBe(202);
     await expect.poll(() => turns().length, { timeout: 20_000 }).toBe(before + 1);
     const outside = said(turns().at(-1).evidence, "list_triggers");
-    expect(outside).toContain("A run that an outside event started never gets an automation's address.");
+    // Confined, as such a run is by default, it is simply not given one; the refusal in words is for a run with the bot's own access.
     expect(outside).not.toContain(secret);
+    expect(outside).not.toContain("whsec_");
 
     // 3. Asked again in the person's chat, the owner gets the same address: reading it never replaces it.
     expect(urlIn(said(await turn(courier, "What's the watcher's address again?", [ask(webhookId)]), "list_triggers"))).toBe(address);

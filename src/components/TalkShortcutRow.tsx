@@ -7,7 +7,7 @@ import { SettingRow, Switch } from "./SettingsPrimitives";
 export { talkShortcutKeywords } from "./settings-sections";
 
 export function TalkShortcutRow() {
-  const bridge = window.ogb?.talkShortcut;
+  const bridge = window.psv?.talkShortcut;
   const [state, setState] = useState<TalkShortcutState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

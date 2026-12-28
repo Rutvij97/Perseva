@@ -10,13 +10,13 @@ import { createLendingTarget } from "./lending-target.mjs";
 import { installOneHome } from "./one-home-main.mjs";
 import { WELCOME_VERSION } from "./onboarding-record.mjs";
 
-const CLOUD = "https://omb-t-1.fly.dev";
+const CLOUD = "https://psv-t-1.fly.dev";
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
 /** A computer's data folder on disk, frozen for My Cloud, with the one server the app runs at a time: `running`, and each
  * request as [the folder it reached, method, route]. */
 function computer(t, { frozen = { v: 1, at: 1, cloud: CLOUD } } = {}) {
-  const parent = mkdtempSync(join(tmpdir(), "omb-clean-"));
+  const parent = mkdtempSync(join(tmpdir(), "psv-clean-"));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const dataDir = join(parent, ".perseva");
   const w = { dataDir, cleanDir: cleanWorkspaceDir(dataDir), running: dataDir, swaps: [], requests: [], swapFails: false, changes: 0 };
@@ -175,7 +175,7 @@ function moved(t, { state, journal = null, marker, gone = null, version = "0.1.1
   t.after(() => w.main.close());
   return w;
 }
-const owner = { id: "acct-1", email: "a@omb-test.example" };
+const owner = { id: "acct-1", email: "a@psv-test.example" };
 const ready = (extra = {}) => ({ status: "connected", account: owner, deviceId: "d1", entitlement: { plan: "pro", status: "active" }, machine: { status: "ready", origin: CLOUD, moves: true }, ...extra });
 const done = (extra = {}) => ({ v: 1, phase: "done", cloud: { origin: CLOUD, account: owner.id, machine: CLOUD }, startedAt: 1, doneAt: 2, frozenAt: 2, version: "0.1.140", reported: "d1", lent: true, phoneStopped: true, ...extra });
 const onClean = (w) => w.requests.filter(([folder]) => folder === w.cleanDir);
@@ -240,7 +240,7 @@ test("no first move and no freeze from the clean workspace: the frozen copy's ow
 });
 
 test("another account leaves the journal alone, and nothing reaches the clean workspace", async (t) => {
-  const w = moved(t, { state: ready({ account: { id: "acct-2", email: "b@omb-test.example" } }), journal: done() });
+  const w = moved(t, { state: ready({ account: { id: "acct-2", email: "b@psv-test.example" } }), journal: done() });
   await w.clean.enter();
   const before = structuredClone(w.journal);
   await w.main.kick();
@@ -249,7 +249,7 @@ test("another account leaves the journal alone, and nothing reaches the clean wo
 });
 
 test("a Cloud that's gone still brings this computer home from the clean workspace: the lift reaches the frozen copy, not the clean one", async (t) => {
-  const elsewhere = "https://omb-other-2.fly.dev";
+  const elsewhere = "https://psv-other-2.fly.dev";
   const w = moved(t, { state: ready({ machine: { status: "ready", origin: elsewhere, moves: true } }), journal: null, gone: "deleted" });
   await w.clean.enter();
   await w.main.kick();

@@ -2,7 +2,6 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { suggestedLocalName } from "@/lib/places";
 
 const { NewLocalFromMenu, RailSheet } = await import("./PlaceAddSheet");
@@ -11,9 +10,8 @@ const { NewLocalFromMenu, RailSheet } = await import("./PlaceAddSheet");
 let host: HTMLDivElement, root: Root | null = null, ask: (() => void) | null = null;
 const create = vi.fn(async (_name: string, _color: unknown) => ({ outcome: "made" as const, id: "work" }));
 beforeEach(() => {
-  setLocale("en");
   vi.clearAllMocks();
-  Object.assign(window, { ogb: { workspaces: { places: vi.fn(async () => ({ places: [], add: { cloud: false, link: false, address: false } })), onChanged: () => () => {},
+  Object.assign(window, { psv: { workspaces: { places: vi.fn(async () => ({ places: [], add: { cloud: false, link: false, address: false } })), onChanged: () => () => {},
     local: { create, edit: vi.fn(), remove: vi.fn() }, onNewLocal: (callback: () => void) => { ask = callback; return () => { ask = null; }; } } } });
   host = document.createElement("div"); document.body.append(host);
 });

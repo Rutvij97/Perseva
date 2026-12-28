@@ -173,14 +173,6 @@ describe("telling the person", () => {
     expect(sent).toEqual([]);
   });
 
-  it("stays quiet for the first hour's offer to connect an app", async () => {
-    const { store, sent, thread, task } = fixture();
-    store.appendMessage(thread, { role: "bot", kind: "connector", text: "connect", connector: { slug: "gmail", label: "Gmail", description: "", status: "required", resumeKey: "first-hour-1" } });
-    await flush();
-    expect(sent).toEqual([]);
-    expect(task().activity).toBe("idle");
-  });
-
   it("does not call a turn finished when it rests on the person, and reminds them when they spoke since the card", async () => {
     const { store, waits, sent, thread, card } = fixture();
     expect(waits.atTurnEnd(thread, "Hello")).toBe(false);

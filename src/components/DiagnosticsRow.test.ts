@@ -2,7 +2,6 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -11,7 +10,6 @@ let root: Root;
 const FOLDER = "C:\\Users\\Ash\\AppData\\Roaming\\Perseva\\logs";
 
 beforeEach(() => {
-  setLocale("en");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -19,7 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  delete (window as { ogb?: unknown }).ogb;
+  delete (window as { psv?: unknown }).psv;
 });
 async function render() { await act(async () => root.render(createElement(DiagnosticsRow))); }
 const button = (label: string) => [...host.querySelectorAll("button")].find((candidate) => candidate.textContent === label);
@@ -30,7 +28,7 @@ async function click(label: string) {
 
 it("opens this computer's logs folder and says where it is; export still removes secrets", async () => {
   const openLogsFolder = vi.fn().mockResolvedValue({ folder: FOLDER, opened: true });
-  (window as { ogb?: unknown }).ogb = { openLogsFolder, exportDiagnostics: vi.fn() };
+  (window as { psv?: unknown }).psv = { openLogsFolder, exportDiagnostics: vi.fn() };
   await render();
   expect(host.querySelector("[data-logs-help]")!.textContent).toBe("Logs stay on this computer. Export diagnostics saves their most recent part with keys, passwords and sign-ins removed, ready to send to support.");
   await click("Open logs folder");
@@ -40,14 +38,14 @@ it("opens this computer's logs folder and says where it is; export still removes
 });
 
 it("when the folder cannot be opened, says where it is instead", async () => {
-  (window as { ogb?: unknown }).ogb = { openLogsFolder: vi.fn().mockResolvedValue({ folder: FOLDER, opened: false, error: "Failed to open path" }), exportDiagnostics: vi.fn() };
+  (window as { psv?: unknown }).psv = { openLogsFolder: vi.fn().mockResolvedValue({ folder: FOLDER, opened: false, error: "Failed to open path" }), exportDiagnostics: vi.fn() };
   await render();
   await click("Open logs folder");
   expect(host.querySelector("[role=alert]")!.textContent).toBe(`Could not open the logs folder. It is ${FOLDER}.`);
 });
 
 it("on a page with no desktop bridge offers no buttons that do nothing, and says where logs are kept", async () => {
-  (window as { ogb?: unknown }).ogb = { platform: "win32" };
+  (window as { psv?: unknown }).psv = { platform: "win32" };
   await render();
   expect(host.querySelectorAll("button")).toHaveLength(0);
   expect(host.querySelector("[data-logs-help]")!.textContent).toBe("Logs are kept where Perseva runs. To open or export this computer's, use Settings in the desktop app on it.");

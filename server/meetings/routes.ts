@@ -62,6 +62,8 @@ export function createMeetingRoutes(deps: MeetingRouteDeps) {
     if (!parsed.success) return { status: 400, error: "Those arguments don't match the tool's fields." };
     const meetings = deps.meetings();
     const botId = ctx.bot.id;
+    const named = (parsed.data as { meeting_id?: string }).meeting_id;
+    if (named !== undefined) meetings.owned(named, botId, ctx.threadId);
     switch (action) {
       case "join": {
         const input = parsed.data as z.infer<typeof schemas.join>;
@@ -104,6 +106,8 @@ export function createMeetingRoutes(deps: MeetingRouteDeps) {
         } catch (error) {
           return { status: 403, error: error instanceof Error ? error.message : String(error) };
         }
+        // The card may be answered from another window after the turn was stopped: a stopped turn posts nothing.
+        if (!ctx.active()) return { status: 409, error: "This turn was stopped, so nothing was posted in the meeting chat." };
         const sent = await meetings.chat(input.meeting_id, botId, input.text);
         return sent.ok ? { status: 200, text: "Posted in the meeting chat." } : { status: 409, error: sent.error ?? "The message was not posted." };
       }

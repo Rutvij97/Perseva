@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { citationAttachment, createCitationTextSelector } from "../../src/lib/citations.ts";
 import { composeMessage, pasteAttachment } from "../../src/lib/composer-attachments.ts";
-import "../server-line-packs.ts";
 import type { DevsReportPayload } from "../devs-report.ts";
 import type { ReportStatusAnswer, ReportStatusQuestion, SendOutcome } from "../devs-report-send.ts";
 import { personKey } from "../person-key.ts";
@@ -26,7 +25,7 @@ function fixture(options: { dataDir?: string; sections?: string[]; outcomes?: Se
   threads?: Map<string, Message[]>;
   /** The Perseva team's answer to each question about this app's reports; none: no answer (offline). */
   answer?: (question: ReportStatusQuestion) => ReportStatusAnswer | null } = {}) {
-  const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), "omb-devs-reports-"));
+  const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), "psv-devs-reports-"));
   if (!options.dataDir) dirs.push(dataDir);
   const listeners = new Set<(change: StoreChange) => void>();
   const threads = options.threads ?? new Map<string, Message[]>();
@@ -263,9 +262,9 @@ describe("a message that tags @devs", () => {
     const [words, rest] = description.split("\n\nWhat they wrote: ");
     expect(words).toBe(`help me send on it, my token is «redacted ${token.length} chars»`);
     expect(rest).toMatch(/^> Quoted message:\n> The relay failed\.\n> I only send a report when your message tags @devs\.\n/);
-    expect(JSON.stringify(fx.sent[0])).not.toContain("omb-citation");
+    expect(JSON.stringify(fx.sent[0])).not.toContain("psv-citation");
     expect(JSON.stringify(fx.sent[0])).not.toContain(token);
-    expect(readFileSync(join(fx.dataDir, DEVS_REPORTS_FILE), "utf8")).not.toContain("omb-citation");
+    expect(readFileSync(join(fx.dataDir, DEVS_REPORTS_FILE), "utf8")).not.toContain("psv-citation");
     fx.stop();
   });
 
@@ -350,13 +349,13 @@ describe("a message that tags @devs", () => {
   it("drops a marker it cannot read too, so nothing encoded slips past redaction", async () => {
     const fx = fixture();
     const token = `ghp_${"t".repeat(36)}`;
-    fx.person("scout-main", `<!--omb-citation-v1:${Buffer.from(JSON.stringify({ comment: token })).toString("base64url")}-->\n@devs it broke`);
+    fx.person("scout-main", `<!--psv-citation-v1:${Buffer.from(JSON.stringify({ comment: token })).toString("base64url")}-->\n@devs it broke`);
     fx.advance(NO_ANSWER_MS);
     await fx.settle();
     expect(fx.sent).toHaveLength(1);
     expect(fx.sent[0]!.description.split("\n")[0]).toBe("it broke");
-    expect(JSON.stringify(fx.sent[0])).not.toContain("omb-citation");
-    expect(readFileSync(join(fx.dataDir, DEVS_REPORTS_FILE), "utf8")).not.toContain("omb-citation");
+    expect(JSON.stringify(fx.sent[0])).not.toContain("psv-citation");
+    expect(readFileSync(join(fx.dataDir, DEVS_REPORTS_FILE), "utf8")).not.toContain("psv-citation");
     fx.stop();
   });
 
@@ -373,42 +372,32 @@ describe("a message that tags @devs", () => {
   });
 });
 
-describe("what the person is told, in their language", () => {
-  it("writes the reporter's receipt in Portuguese without client translation metadata", async () => {
-    const fx = fixture({ profileEmail: "ada@example.com", lineLanguage: () => "pt-br" });
-    fx.person("scout-main", "@devs o botão travou");
-    fx.advance(NO_ANSWER_MS);
+describe("what the person is told", () => {
+  const ada = { sender: { name: "Ada", id: "p-ada" } };
+
+  it("is the line the bot passes on, and the system line when the bot does not pass it on", async () => {
+    const fx = fixture({ profileEmail: "ada@example.com" });
+    fx.person("scout-main", "@devs the pictures do not load", ada);
+    fx.busy.add("scout-main");
+    fx.reports.note("scout-main", true);
+    const answer = await fx.call("scout", "scout-main", { went_wrong: "pictures do not load" });
+    const line = "Sent to the Perseva team (report report-1). They will reply to ada@example.com.";
+    expect(answer.body.text).toBe(`Sent. Tell the person this line in your reply, word for word: "${line}"`);
+    fx.bot("scout-main", "I am looking into it.", { turnId: "t1", turnSucceeded: true });
+    fx.busy.delete("scout-main");
     await fx.settle();
-    expect(fx.notices("scout-main")).toEqual(["notice: Enviado à equipe do Perseva (relatório report-1). Vão responder para ada@example.com."]);
+    expect(fx.notices("scout-main")).toEqual([`notice: ${line}`]);
     expect(fx.store.activePath("scout-main").at(-1)?.tool?.nameCode).toBeUndefined();
     fx.stop();
   });
 
-  const german = (person?: string) => (person === "p-ada" ? "de" : undefined);
-  const ada = { sender: { name: "Ada", id: "p-ada" } };
-
-  it("the line the bot passes on is German, and so is the system line when the bot does not pass it on", async () => {
-    const fx = fixture({ profileEmail: "ada@example.com", lineLanguage: german });
-    fx.person("scout-main", "@devs die Bilder laden nicht", ada);
-    fx.busy.add("scout-main");
-    fx.reports.note("scout-main", true);
-    const answer = await fx.call("scout", "scout-main", { went_wrong: "Bilder laden nicht" });
-    const line = "An das Perseva-Team gesendet (Bericht report-1). Sie antworten dir an ada@example.com.";
-    expect(answer.body.text).toBe(`Sent. Tell the person this line in your reply, word for word: "${line}"`);
-    fx.bot("scout-main", "Ich schaue mir das an.", { turnId: "t1", turnSucceeded: true });
-    fx.busy.delete("scout-main");
-    await fx.settle();
-    expect(fx.notices("scout-main")).toEqual([`notice: ${line}`]);
-    fx.stop();
-  });
-
-  it("a report that waits is explained in German, not twice when the bot passed it on, and its later send is told in German", async () => {
-    const fx = fixture({ outcomes: [{ ok: false, retry: true, why: "offline" }], lineLanguage: german });
+  it("a report that waits is explained once, not again when the bot passed it on, and its later send is told", async () => {
+    const fx = fixture({ outcomes: [{ ok: false, retry: true, why: "offline" }] });
     fx.person("scout-main", "@devs offline", ada);
     fx.busy.add("scout-main");
     fx.reports.note("scout-main", true);
     const answer = await fx.call("scout", "scout-main", { went_wrong: "offline" });
-    const waiting = "Noch nicht gesendet: der Server des Perseva-Teams war nicht erreichbar. Der Bericht ist gespeichert und wird so bald wie möglich von selbst gesendet, du musst ihn also nicht noch einmal senden.";
+    const waiting = "Not sent yet: the Perseva team's server could not be reached. The report is saved and goes on its own as soon as it can, so there is no need to send it again.";
     expect(answer.body.text).toBe(`Not sent. Tell the person this line in your reply, word for word: "${waiting}"`);
     fx.bot("scout-main", waiting, { turnId: "t1", turnSucceeded: true });
     fx.busy.delete("scout-main");
@@ -416,7 +405,7 @@ describe("what the person is told, in their language", () => {
     expect(fx.notices("scout-main")).toEqual([]);
     fx.advance(RETRY_MS[0]);
     await fx.settle();
-    expect(fx.notices("scout-main")).toEqual(["notice: An das Perseva-Team gesendet (Bericht report-2), nachdem ein früherer Versuch nicht geklappt hat."]);
+    expect(fx.notices("scout-main")).toEqual(["notice: Sent to the Perseva team (report report-2) after an earlier try did not go through."]);
     fx.stop();
   });
 });

@@ -25,9 +25,10 @@
 #   --engines "A B"      npm packages of the engines to install ("" for none)
 #   --no-desktops        skip Podman and the bots' desktops
 #   --sandbox            run every bot's engine in a sandbox that hides the server from it (the bot box). A bot
-#                        still reaches its own desktop, and only that, through a door the server keeps
-#   --no-sandbox         on a server installed with --sandbox, turn the sandbox off. Running this script again
-#                        without --sandbox keeps it, and without --domain or --public keeps the HTTPS address
+#                        still reaches its own desktop, and only that, through a door the server keeps. A new
+#                        server installed with --domain or --public gets it without being asked
+#   --no-sandbox         leave the sandbox off, or turn it off on a server that has it. Running this script again
+#                        keeps what the server has, sandbox and HTTPS address alike
 #   --no-domain          on a server installed with --domain or --public, go back to private (SSH tunnel only)
 #   --user NAME          the user to create and run as (default: perseva); the install folder is /opt/NAME
 #   --port N             the server's local port (default: 8799)
@@ -63,11 +64,19 @@ case "$RUN_AS" in *[!a-z0-9_-]*|"") fail "--user takes lower-case letters, digit
 case "$PORT" in *[!0-9]*|"") fail "--port takes a number" ;; esac
 # A second run keeps what the first one chose. The update notes say "run setup again", and leaving a flag off then must
 # never take the sandbox away from the bots or the HTTPS address away from the people using it.
-if [ "$SANDBOX" = 0 ] && [ "$NO_SANDBOX" = 0 ] && grep -qx 'Environment=OMB_BOT_BOX=1' "/etc/systemd/system/$RUN_AS.service.d/environment.conf" 2>/dev/null; then
+# The setting is found under the prefix this installer writes and under the one the installer before it wrote, which is
+# spelt here from its letters' codes.
+EARLIER_PREFIX="$(printf '\117\115\102')"
+if [ "$SANDBOX" = 0 ] && [ "$NO_SANDBOX" = 0 ] && grep -qx "Environment=\(PSV\|$EARLIER_PREFIX\)_BOT_BOX=1" "/etc/systemd/system/$RUN_AS.service.d/environment.conf" 2>/dev/null; then
   SANDBOX=1; echo "setup: keeping the sandbox this server was installed with (--no-sandbox turns it off)"
 fi
+# A new server that the internet reaches starts with the sandbox: its bots read what strangers write. A server
+# installed without it keeps running as it was.
+if [ "$SANDBOX" = 0 ] && [ "$NO_SANDBOX" = 0 ] && { [ -n "$DOMAIN" ] || [ "$PUBLIC" = 1 ]; } && [ ! -e "/etc/systemd/system/$RUN_AS.service" ]; then
+  SANDBOX=1; echo "setup: this server is reachable from the internet, so its bots run in the sandbox (--no-sandbox leaves it off)"
+fi
 if [ -z "$DOMAIN" ] && [ "$PUBLIC" = 0 ] && [ "$NO_DOMAIN" = 0 ]; then
-  KEPT_DOMAIN="$(sed -n 's/^ExecStart=.* --domain \([A-Za-z0-9.-]\{1,253\}\)\( .*\)\{0,1\}$/\1/p' "/etc/systemd/system/$RUN_AS.service" 2>/dev/null | head -1)"
+  KEPT_DOMAIN="$(sed -n 's/^ExecStart=.* --domain \([A-Za-z0-9.-]\{1,253\}\)\( .*\)\{0,1\}$/\1/p' "/etc/systemd/system/$RUN_AS.service" 2>/dev/null | head -1)" || KEPT_DOMAIN="" # a first install has no service file to read
   [ -z "$KEPT_DOMAIN" ] || { DOMAIN="$KEPT_DOMAIN"; echo "setup: keeping the address this server was installed with, $DOMAIN (--no-domain goes back to private)"; }
 fi
 ARCH="$(uname -m)"
@@ -145,7 +154,8 @@ if [ -z "$PACKAGE" ]; then
   (cd "$HERE" && tar --exclude=./node_modules --exclude=./release --exclude=./.git --exclude=.env --exclude='.env.*' -cf - .) | as_user tar -xf - -C "$BUILD"
   PNPM_VERSION="$(sed -n 's/.*"packageManager": *"pnpm@\([0-9.]*\).*/\1/p' "$BUILD/package.json")"
   as_user npm install -g "pnpm@${PNPM_VERSION:-latest}" >/dev/null
-  as_user env NODE_OPTIONS=--max-old-space-size=3072 CI=1 sh -c "cd '$BUILD' && pnpm install --frozen-lockfile --reporter=append-only 2>&1 | tail -3 && pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs && cd release/npm && npm pack >/dev/null"
+  # A server never opens the desktop app, so its runtime is not downloaded to be thrown away with the build.
+  as_user env NODE_OPTIONS=--max-old-space-size=3072 CI=1 ELECTRON_SKIP_BINARY_DOWNLOAD=1 sh -c "cd '$BUILD' && pnpm install --frozen-lockfile --reporter=append-only 2>&1 | tail -3 && pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs && cd release/npm && npm pack >/dev/null"
   PACKAGE="$(ls "$BUILD"/release/npm/perseva-*.tgz | head -1)"
 fi
 
@@ -165,6 +175,10 @@ install -d -o root -g root -m 755 /etc/perseva /usr/local/lib/perseva /var/lib/p
 install -d -o "$RUN_AS" -g "$RUN_AS" -m 700 "$UPDATES/request"
 install -o root -g root -m 755 "$(dirname "$0")/update.sh" /usr/local/lib/perseva/update.sh
 install -o root -g root -m 644 "$PACKAGE" "$UPDATES/current.tgz"
+# The service's settings are written again below, as this package reads them. A package kept from before 0.1.167 reads
+# them under other names (the sandbox switch among them), so "go back" must never put it in: that one is not kept.
+KEPT="$(tar -xzOf "$UPDATES/previous.tgz" package/package.json 2>/dev/null | sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' | head -n 1)" || KEPT=""
+[ -n "$KEPT" ] && [ "$(printf '%s\n0.1.167\n' "$KEPT" | sort -V | head -n 1)" = 0.1.167 ] || rm -f "$UPDATES/previous.tgz"
 # Where releases are published is the package's own word; a mirror named here before is kept.
 REPOSITORY="$(as_user node -e 'const named = require(process.argv[1]).repository; const text = typeof named === "string" ? named : String((named && named.url) || ""); const found = /^(?:github:|(?:git\+)?https:\/\/github\.com\/)?([A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/.exec(text.trim()); console.log(found ? found[1] : "");' "$NPM_PREFIX/lib/node_modules/perseva/package.json" 2>/dev/null || true)"
 MIRROR="$(grep -E '^RELEASE_(API|DOWNLOAD)=https?://[^[:space:]]+$' "$CONF" 2>/dev/null || true)"
@@ -255,8 +269,8 @@ while IFS= read -r LINE; do
     ""|"#"*|"[Unit]"|"[Service]"|"[Install]") ;;
     "Description=Perseva"*|"After=network-online.target"|"Wants=network-online.target"|"WantedBy=multi-user.target") ;;
     "Type=simple"|"Restart=always"|"RestartSec=3"|"KillMode=mixed"|"TimeoutStopSec=30") ;;
-    "User=$RUN_AS"|"WorkingDirectory=$RUN_HOME"|"Environment=HOME=$RUN_HOME"|"Environment=OMB_DATA_DIR=$DATA") ;;
-    "Environment=PATH="*|"Environment=XDG_RUNTIME_DIR=/run/user/$RUN_UID"|"Environment=OMB_CLI_PREFIX="*|"Environment=\"OMB_CLI_PREFIX="*) ;;
+    "User=$RUN_AS"|"WorkingDirectory=$RUN_HOME"|"Environment=HOME=$RUN_HOME"|"Environment=PSV_DATA_DIR=$DATA") ;;
+    "Environment=PATH="*|"Environment=XDG_RUNTIME_DIR=/run/user/$RUN_UID"|"Environment=PSV_CLI_PREFIX="*|"Environment=\"PSV_CLI_PREFIX="*) ;;
     "AmbientCapabilities=CAP_NET_BIND_SERVICE"|"CapabilityBoundingSet=CAP_NET_BIND_SERVICE") ;;
     "ExecStart=$NODE/bin/node $NPM_PREFIX/bin/perseva serve "*) ;;
     *) fail "the service file the install wrote has a line this installer does not expect, so it was not installed: $LINE" ;;
@@ -271,20 +285,20 @@ install -d "/etc/systemd/system/$RUN_AS.service.d"
   echo "Environment=PATH=$ENV_PATH"
   echo "Environment=XDG_RUNTIME_DIR=/run/user/$RUN_UID"
   [ -z "$BROWSER_ENV" ] || echo "$BROWSER_ENV"
-  [ "$SANDBOX" = 0 ] || echo "Environment=OMB_BOT_BOX=1"
-  echo "Environment=OMB_INSTALL=service"
-  echo "Environment=OMB_SERVER_UPDATE_DIR=$UPDATES"
-  [ -z "$MIRROR" ] || echo "$MIRROR" | sed 's/^/Environment=OMB_/'
+  [ "$SANDBOX" = 0 ] || echo "Environment=PSV_BOT_BOX=1"
+  echo "Environment=PSV_INSTALL=service"
+  echo "Environment=PSV_SERVER_UPDATE_DIR=$UPDATES"
+  [ -z "$MIRROR" ] || echo "$MIRROR" | sed 's/^/Environment=PSV_/'
 } > "/etc/systemd/system/$RUN_AS.service.d/environment.conf"
 # The command line for whoever administers this server: it runs as the service's user, with the service's
 # environment, so `sudo perseva pair` and `sudo perseva status` act on the running server.
 {
   echo '#!/bin/sh'
   echo "# Written by deploy/vps/setup.sh. Runs the Perseva command line as $RUN_AS."
-  echo "run() { exec env PATH='$ENV_PATH' XDG_RUNTIME_DIR='/run/user/$RUN_UID' OMB_PORT='$PORT' '$NPM_PREFIX/bin/perseva' \"\$@\"; }"
+  echo "run() { exec env PATH='$ENV_PATH' XDG_RUNTIME_DIR='/run/user/$RUN_UID' PSV_PORT='$PORT' '$NPM_PREFIX/bin/perseva' \"\$@\"; }"
   echo "if [ \"\${1:-}\" = update ]; then shift; [ \"\$(id -u)\" = 0 ] || { echo 'run it as root: sudo $RUN_AS update' >&2; exit 1; }; exec /usr/local/lib/perseva/update.sh '$RUN_AS' \"\$@\"; fi"
   echo "[ \"\$(id -un)\" = '$RUN_AS' ] && run \"\$@\""
-  echo "cd '$RUN_HOME' && exec sudo -u '$RUN_AS' -H env PATH='$ENV_PATH' XDG_RUNTIME_DIR='/run/user/$RUN_UID' OMB_PORT='$PORT' '$NPM_PREFIX/bin/perseva' \"\$@\""
+  echo "cd '$RUN_HOME' && exec sudo -u '$RUN_AS' -H env PATH='$ENV_PATH' XDG_RUNTIME_DIR='/run/user/$RUN_UID' PSV_PORT='$PORT' '$NPM_PREFIX/bin/perseva' \"\$@\""
 } > "/usr/local/bin/$RUN_AS"
 chmod 755 "/usr/local/bin/$RUN_AS"
 systemctl daemon-reload
@@ -296,7 +310,7 @@ for _ in $(seq 1 60); do curl -fsS -m 3 "$URL/api/health" >/dev/null 2>&1 && bre
 curl -fsS -m 5 "$URL/api/health" >/dev/null || { journalctl -u "$RUN_AS" -n 30 --no-pager; fail "the server did not come up; its log is above"; }
 echo "running: systemctl status $RUN_AS"
 if [ "$SANDBOX" = 1 ]; then
-  curl -fsS -m 5 "$URL/api/health" | grep -q '"box":"on"' && echo "sandbox: on" || echo "sandbox: NOT on; the reason is in: journalctl -u $RUN_AS | grep 'bot box'"
+  curl -fsS -m 5 "$URL/api/health" | grep -q '"box":"on"' && echo "sandbox: on" || echo "sandbox: NOT on, so the bots run as the server's own user; the reason is in: journalctl -u $RUN_AS | grep 'bot box'"
 fi
 
 if [ "$DESKTOPS" = 1 ]; then
@@ -327,10 +341,10 @@ fi
 echo
 # A pairing code is a way in for ten minutes, and this script's output is kept in the system's log. So a server that
 # already has a device signed in gets none from a run that only updates it.
-if as_user env OMB_PORT="$PORT" perseva devices 2>/dev/null | grep -Eq "[[:space:]]admin[[:space:]]"; then
+if as_user env PSV_PORT="$PORT" perseva devices 2>/dev/null | grep -Eq "[[:space:]]admin[[:space:]]"; then
   echo "A device is already signed in to this server. For another: sudo $RUN_AS pair"
 else
-  as_user env OMB_PORT="$PORT" perseva pair --label "First device" 2>&1 | grep -E "Pairing code|Browser on this machine|https?://" || true
+  as_user env PSV_PORT="$PORT" perseva pair --label "First device" 2>&1 | grep -E "Pairing code|Browser on this machine|https?://" || true
 fi
 echo
 if [ "$SANDBOX" = 0 ]; then

@@ -14,6 +14,7 @@ import {
   readPairingInput,
 } from "../shared/pairing-code.ts";
 import { userError, type UserError } from "./user-errors.ts";
+import { keepDamagedState } from "./damaged-state.ts";
 
 export type Scope = "admin" | "client";
 export const SCOPES: readonly Scope[] = ["admin", "client"];
@@ -27,10 +28,10 @@ export function daysMs(value: string | undefined, fallbackDays: number): number 
   const ok = Number.isInteger(days) && days >= 1 && days <= 3650;
   return (ok ? days : fallbackDays) * 24 * 60 * 60_000;
 }
-/** OMB_SESSION_TTL_DAYS (default 30): a session used with half its term or less left renews for the full term. */
-export const SESSION_TTL_MS = daysMs(process.env.OMB_SESSION_TTL_DAYS, 30);
-/** OMB_SESSION_MAX_DAYS (default 180): renewal never passes this, so a stolen cookie has a bounded life. */
-export const SESSION_MAX_AGE_MS = daysMs(process.env.OMB_SESSION_MAX_DAYS, 180);
+/** PSV_SESSION_TTL_DAYS (default 30): a session used with half its term or less left renews for the full term. */
+export const SESSION_TTL_MS = daysMs(process.env.PSV_SESSION_TTL_DAYS, 30);
+/** PSV_SESSION_MAX_DAYS (default 180): renewal never passes this, so a stolen cookie has a bounded life. */
+export const SESSION_MAX_AGE_MS = daysMs(process.env.PSV_SESSION_MAX_DAYS, 180);
 export const SESSION_RENEW_WHEN_LEFT_MS = SESSION_TTL_MS / 2;
 
 export function cookieMaxAgeSeconds(session: { expiresAt: number }, now = Date.now()): number {
@@ -150,7 +151,7 @@ export function generatePairingCode(): string {
   return code;
 }
 
-/** 9 + 43 characters: the Android companion checks that length exactly. */
+/** 9 + 43 characters: the phone app checks that length exactly. */
 export function generatePairingCredential(): string {
   return `${PAIRING_CREDENTIAL_PREFIX}${randomBytes(32).toString("base64url")}`;
 }
@@ -186,14 +187,17 @@ const within = (value: unknown, min: number, max: number): number | null | undef
   value === undefined ? undefined : typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;
 
 /** POST /api/auth/pairing's body: `ttlMs` keeps the code open up to a day; `tokenTtlMs` makes the session it opens an
- * access token, bounded by OMB_SESSION_MAX_DAYS like every session. */
+ * access token, bounded by PSV_SESSION_MAX_DAYS like every session. */
 export function pairingRequest(body: unknown): PairingRequest | { error: string } {
   const record: Record<string, unknown> = body && typeof body === "object" && !Array.isArray(body) ? Object(body) : {};
   const ttlMs = within(record.ttlMs, 60_000, PAIRING_CODE_MAX_TTL_MS);
   if (ttlMs === null) return { error: "ttlMs must be a whole number of milliseconds, from one minute to 24 hours" };
   const tokenTtlMs = within(record.tokenTtlMs, 60_000, SESSION_MAX_AGE_MS);
-  if (tokenTtlMs === null) return { error: `a token lasts from one minute to ${Math.floor(SESSION_MAX_AGE_MS / DAY_MS)} days on this server (OMB_SESSION_MAX_DAYS)` };
+  if (tokenTtlMs === null) return { error: `a token lasts from one minute to ${Math.floor(SESSION_MAX_AGE_MS / DAY_MS)} days on this server (PSV_SESSION_MAX_DAYS)` };
+  // A misspelt or empty list is refused, never read as "not given", which opens every scope.
+  const named = record.scopes !== undefined && record.scopes !== null;
   const scopes = Array.isArray(record.scopes) ? record.scopes.filter((v): v is Scope => v === "admin" || v === "client") : undefined;
+  if (named && (!scopes?.length || scopes.length !== (record.scopes as unknown[]).length)) return { error: 'scopes must be a list holding "admin", "client" or both' };
   return {
     ...(typeof record.label === "string" ? { label: record.label } : {}), ...(scopes ? { scopes } : {}),
     ...(ttlMs !== undefined ? { ttlMs } : {}), ...(tokenTtlMs !== undefined ? { tokenTtlMs } : {}),
@@ -253,12 +257,25 @@ export class SessionRegistry {
     try {
       raw = JSON.parse(readFileSync(this.options.file, "utf8"));
     } catch {
+      keepDamagedState(this.options.file);
       return;
     }
     const parsed = fileSchema.safeParse(raw);
-    if (!parsed.success) return;
+    if (!parsed.success) { keepDamagedState(this.options.file); return; }
+    const revoked = this.revokedUnsaved();
     this.sessions = parsed.data.sessions.filter((session): session is SessionRecord => session.membershipAuthority !== "team")
-      .filter(session => restoreAccounts || (session.email === undefined && session.userId === undefined));
+      .filter(session => restoreAccounts || (session.email === undefined && session.userId === undefined))
+      .filter(session => !revoked.has(session.id));
+  }
+
+  /** Sessions revoked while the registry file could not be saved: it still names them, and is read without them. */
+  private revokedUnsaved(): Set<string> {
+    try {
+      const ids: unknown = JSON.parse(readFileSync(`${this.options.file}.revoked`, "utf8"));
+      return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
+    } catch {
+      return new Set();
+    }
   }
 
   private syncDirectory(): void {
@@ -275,6 +292,8 @@ export class SessionRegistry {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     writeFileAtomic(this.options.file, JSON.stringify({ version: 1, sessions: this.sessions }, null, 2) + "\n", { mode: 0o600 });
     this.syncDirectory();
+    // The file now holds what memory does, so nothing in it is waiting to be left out.
+    try { unlinkSync(`${this.options.file}.revoked`); } catch { /* none was kept */ }
   }
 
   /** Call after HTTP/stream shutdown. Never remove the open marker before the reduced set is saved. */
@@ -453,7 +472,7 @@ export class SessionRegistry {
     const [pairing] = this.pairings.splice(index, 1);
     this.codeFailures.delete(input.source);
     if (this.personal(pairing.scopes)) return { ok: false, status: 403, ...this.adminOnly! };
-    const token = `omb_sess_${randomBytes(32).toString("base64url")}`;
+    const token = `psv_sess_${randomBytes(32).toString("base64url")}`;
     const record: SessionRecord = {
       id: randomUUID(),
       tokenHash: sha256(token),
@@ -474,8 +493,10 @@ export class SessionRegistry {
     return result;
   }
 
-  issue(input: { label: string; scopes: Scope[]; userId?: string; email?: string }): { token: string; session: PublicSession } {
-    return this.issueAccount(input);
+  /** `cookieOnly`: the token is only ever handed out as a browser's cookie (a sign-in by emailed code), so it is no
+   * bearer token and makes changes only from the server's own page, like a browser paired by code. */
+  issue(input: { label: string; scopes: Scope[]; userId?: string; email?: string; cookieOnly?: true }): { token: string; session: PublicSession } {
+    return this.issueAccount(input, undefined, input.cookieOnly === true);
   }
 
   /** Call only after consuming a verified, workspace-bound PKCE grant; no HTTP route accepts this marker as input. */
@@ -484,11 +505,11 @@ export class SessionRegistry {
     return this.issueAccount({ label: "Hosted workspace", email: input.email, userId: `portal:${input.grant}`, scopes: input.scopes }, "portal");
   }
 
-  private issueAccount(input: { label: string; scopes: Scope[]; userId?: string; email?: string }, membershipAuthority?: "portal"): { token: string; session: PublicSession } {
+  private issueAccount(input: { label: string; scopes: Scope[]; userId?: string; email?: string }, membershipAuthority?: "portal", cookieOnly = false): { token: string; session: PublicSession } {
     this.refusePersonal(input.scopes);
     this.prune();
     const now = this.now();
-    const token = `omb_sess_${randomBytes(32).toString("base64url")}`;
+    const token = `psv_sess_${randomBytes(32).toString("base64url")}`;
     const record: SessionRecord = {
       id: randomUUID(),
       tokenHash: sha256(token),
@@ -501,6 +522,7 @@ export class SessionRegistry {
     if (input.userId) record.userId = input.userId;
     if (input.email) record.email = input.email;
     if (membershipAuthority) record.membershipAuthority = membershipAuthority;
+    if (cookieOnly) record.cookieOnly = true;
     this.sessions.push(record);
     this.lastSeenWrites.set(record.id, now);
     this.persist();
@@ -612,24 +634,23 @@ export class SessionRegistry {
     return this.sessions.map(publicSession);
   }
 
-  /** The stored digest of each live bearer session among `ids`: the phone relay derives a phone's keys from it. */
-  bearerDigests(ids: ReadonlySet<string>): Array<{ id: string; tokenHash: string }> {
-    this.prune();
-    return this.sessions.filter((s) => ids.has(s.id) && !s.cookieOnly && !this.personal(s.scopes)).map((s) => ({ id: s.id, tokenHash: s.tokenHash }));
-  }
-
-  /** The credential digests of the newest open pairing windows a device may redeem (never a browser sign-in's). */
-  pairingDigests(max: number): string[] {
-    this.prune();
-    return this.pairings.filter((p) => !p.browser).sort((a, b) => b.createdAt - a.createdAt).slice(0, max).map((p) => p.credentialHash);
-  }
-
   revoke(id: string): boolean {
     const before = this.sessions.length;
     this.sessions = this.sessions.filter((s) => s.id !== id);
     if (this.sessions.length === before) return false;
     this.forget(id);
-    this.persist();
+    try {
+      this.persist();
+    } catch (error) {
+      // The file on disk still names the session, and a start after a crash would accept it again. A note of its own,
+      // far smaller than the file, usually can still be written; if not, the caller hears that nothing was saved.
+      try {
+        writeFileAtomic(`${this.options.file}.revoked`, JSON.stringify([...this.revokedUnsaved(), id]), { mode: 0o600 });
+        this.syncDirectory();
+      } catch {
+        throw error;
+      }
+    }
     return true;
   }
 
@@ -637,7 +658,7 @@ export class SessionRegistry {
     this.prune();
     const mine = [...this.tickets].filter(([, t]) => t.sessionId === sessionId).sort((a, b) => a[1].expiresAt - b[1].expiresAt);
     for (const [hash] of mine.slice(0, Math.max(0, mine.length - (MAX_STREAM_TICKETS_PER_SESSION - 1)))) this.tickets.delete(hash);
-    const ticket = `omb_tick_${randomBytes(24).toString("base64url")}`;
+    const ticket = `psv_tick_${randomBytes(24).toString("base64url")}`;
     const expiresAt = this.now() + STREAM_TICKET_TTL_MS;
     this.tickets.set(sha256(ticket), { sessionId, expiresAt });
     return { ticket, expiresAt };

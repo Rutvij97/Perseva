@@ -191,14 +191,15 @@ describe("updateNoteworthy", () => {
 });
 
 describe("outward links", () => {
-  it("has no release, plan or help page to send anyone to, in this edition", async () => {
+  it("has its own releases page to send people to, and no plan or help page, in this edition", async () => {
     const real = await vi.importActual<typeof import("@/lib/app-links")>("@/lib/app-links");
-    for (const url of [real.RELEASES_URL, real.APPROVAL_LEVELS_URL, real.PASSKEY_HELP_URL]) expect(linked(url)).toBe(false);
+    expect(linked(real.RELEASES_URL)).toBe(true);
+    for (const url of [real.APPROVAL_LEVELS_URL, real.PASSKEY_HELP_URL]) expect(linked(url)).toBe(false);
   });
 
   it("opens no address of the project this app was forked from, whatever asks", async () => {
     const opened = vi.fn();
-    vi.stubGlobal("window", { ogb: { openExternal: opened }, open: opened });
+    vi.stubGlobal("window", { psv: { openExternal: opened }, open: opened });
     const fork = ["m", "aus", "bot"].join("");
     for (const url of [`https://www.open${fork}.com/pricing`, `https://docs.open${fork}.com/x`, `https://github.com/${["milind", "soni"].join("-")}/anything`, `https://discord.gg/${["9Wb8", "MEpXRs"].join("")}`, `https://apps.apple.com/in/app/${fork}/id1`, ""]) {
       expect(url === "" || isForkedFromLink(url), url).toBe(true);
@@ -215,10 +216,10 @@ describe("outward links", () => {
 describe("the phone entries", () => {
   const admin: PhonePairingAccess = { session: { kind: "session", id: "s", label: "Mac", scopes: ["admin", "client"], expiresAt: 1 }, pairingCodes: true };
   const chatOnly: PhonePairingAccess = { session: { kind: "session", id: "s", label: "Phone", scopes: ["client"], expiresAt: 1 }, pairingCodes: true };
-  const items = (target: PhonePairingTarget, access: PhonePairingAccess | null, connected = false) => {
+  const items = (target: PhonePairingTarget, access: PhonePairingAccess | null) => {
     const onConnect = vi.fn(), onGetApp = vi.fn();
     const destinations = phoneDestinations(connectPhoneEntry(target, access));
-    return { list: phoneMenuItems({ destinations, connected, onConnect, onGetApp }), onConnect, onGetApp };
+    return { list: phoneMenuItems({ destinations, onConnect, onGetApp }), onConnect, onGetApp };
   };
   const shown = (...args: Parameters<typeof items>) => items(...args).list.map((item) => [item.label, item.subtitle ?? null, ...(item.note ? [item.note] : [])]);
   const APP = ["Get the phone app", null];
@@ -247,12 +248,6 @@ describe("the phone entries", () => {
     list[1]!.onSelect();
     expect(onGetApp).toHaveBeenCalledOnce();
   });
-
-  it("shows this computer's live phone on this computer's line only", () => {
-    expect(items("computer", null, true).list[0]!.trailing).toBeTruthy();
-    expect(items("computer", null, false).list[0]!.trailing).toBeUndefined();
-    expect(items("server", admin, true).list[0]!.trailing).toBeUndefined();
-  });
 });
 
 describe("Get the phone app", () => {
@@ -261,9 +256,11 @@ describe("Get the phone app", () => {
     expect(IOS_APP_STORE_URL).toBe("https://apps.example.test/ios");
   });
 
-  it("has no store page of its own yet, so the real links are empty and the phone app is not offered", async () => {
+  it("offers the Android app from this edition's own releases, and has no App Store page or company portal", async () => {
     const real = await vi.importActual<typeof import("@/lib/app-links")>("@/lib/app-links");
-    expect([real.IOS_APP_STORE_URL, real.ANDROID_APK_URL, real.RELEASES_URL, real.ORGANIZATION_PORTAL_ORIGIN]).toEqual(Array(4).fill(""));
+    expect([real.IOS_APP_STORE_URL, real.ORGANIZATION_PORTAL_ORIGIN]).toEqual(["", ""]);
+    expect(real.RELEASES_URL).toMatch(/^https:\/\/github\.com\/[^/]+\/Perseva\/releases$/);
+    expect(real.ANDROID_APK_URL).toBe(`${real.RELEASES_URL}/latest/download/Perseva-android.apk`);
   });
 
   const render = (connect?: PhoneAppConnect[]) => {
@@ -356,7 +353,7 @@ describe("Simple mode's account menu", () => {
     ...patch,
   });
   const build = (patch: Partial<Parameters<typeof profileMenuItems>[0]> = {}) => profileMenuItems({
-    phone: simplePhoneItems({ connected: false, onGetApp: noop }),
+    phone: simplePhoneItems({ onGetApp: noop }),
     usage: true,
     update: { key: "update", label: "Check for updates", onSelect: noop },
     simple: { tools, places: placeMenuItems(place()) },
@@ -463,9 +460,8 @@ describe("Simple mode's account menu", () => {
     expect(placeMenuItems(place({ bridge: undefined, switchable: false }))).toEqual([]);
   });
 
-  it("shows one Get the phone app row, dotted while this computer's phone is connected", () => {
-    expect(simplePhoneItems({ connected: true, onGetApp: noop }).map((item) => [item.key, Boolean(item.trailing)])).toEqual([["phone-app", true]]);
-    expect(simplePhoneItems({ connected: false, onGetApp: noop })[0]!.trailing).toBeUndefined();
+  it("shows one Get the phone app row", () => {
+    expect(simplePhoneItems({ onGetApp: noop }).map((item) => item.key)).toEqual(["phone-app"]);
   });
 });
 

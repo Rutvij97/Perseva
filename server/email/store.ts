@@ -29,6 +29,8 @@ const accountSchema = z.object({
   sendingProblem: z.string().max(400).optional(),
   /** While sending doesn't work: the outgoing server that reason is about. */
   smtpTried: serverSchema.optional(),
+  /** The only bots (by id) and teams (by name) that may use this mailbox. Absent: every bot that has Email may. */
+  only: z.object({ bots: z.array(z.string().min(1).max(128)).max(500), teams: z.array(z.string().min(1).max(200)).max(200) }).optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), accounts: z.array(accountSchema).max(MAX_EMAIL_ACCOUNTS) });
 
@@ -37,7 +39,16 @@ export type EmailServer = z.infer<typeof serverSchema>;
 export type EmailAccount = z.infer<typeof accountSchema>;
 type StoreFile = z.infer<typeof fileSchema>;
 
+export type MailboxUsers = NonNullable<EmailAccount["only"]>;
+
 const EMPTY: StoreFile = { version: 1, accounts: [] };
+
+/** Whether this bot may use the mailbox: every bot while it names none, else a named bot or a bot of a named team. */
+export function mailboxOpenTo(account: Pick<EmailAccount, "only">, bot: { id: string; section?: string }): boolean {
+  if (!account.only) return true;
+  const team = bot.section?.trim();
+  return account.only.bots.includes(bot.id) || Boolean(team && account.only.teams.includes(team));
+}
 
 /** A mailbox as this store keeps it, from anywhere else (one moved from the person's own computer); null if not. */
 export function parseEmailAccount(value: unknown): EmailAccount | null {
@@ -123,6 +134,25 @@ export class EmailStore {
   /** Adds a mailbox, or replaces the one at that address. */
   put(account: EmailAccount): void {
     this.write([...this.list().filter((other) => !same(other.address, account.address)), account]);
+  }
+
+  /** Says which bots and teams may use a mailbox; null opens it to every bot again. Null back: no such mailbox. */
+  setOnly(address: string, only: MailboxUsers | null): EmailAccount | null {
+    const current = this.get(address);
+    if (!current) return null;
+    const { only: _was, ...rest } = current;
+    const next: EmailAccount = only ? { ...rest, only } : rest;
+    this.write(this.list().map((account) => (account === current ? next : account)));
+    return next;
+  }
+
+  /** Follows a team's new name, or forgets a team or a bot that is gone. A mailbox kept for those alone stays closed. */
+  follow(change: { team: string; to?: string } | { bot: string }): void {
+    const moved = (only: MailboxUsers): MailboxUsers => ("bot" in change
+      ? { ...only, bots: only.bots.filter((id) => id !== change.bot) }
+      : { ...only, teams: [...new Set(only.teams.flatMap((team) => (team !== change.team ? [team] : change.to ? [change.to] : [])))] });
+    const next = this.list().map((account) => (account.only ? { ...account, only: moved(account.only) } : account));
+    if (JSON.stringify(next) !== JSON.stringify(this.list())) this.write(next);
   }
 
   remove(address: string): boolean {

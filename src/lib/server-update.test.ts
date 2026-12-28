@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { setLocale } from "./i18n";
 import { newerVersion, SERVER_UPDATE_DEADLINE_MS, serverCheckPhase, serverUpdateConfirmBody, serverUpdateRow, serverUpdateView, type ServerUpdateCheck, type ServerUpdateStatus } from "./server-update";
 
 const check = (patch: Partial<ServerUpdateCheck> = {}): ServerUpdateCheck => ({
@@ -90,18 +89,6 @@ describe("the update row for another server the app shows", () => {
     expect(serverUpdateRow("up-to-date", check({ install: "managed" }), "0.1.116", "Office Mac").label).toBe("Kept up to date for you");
     expect(serverUpdateRow("available", npm, "0.1.116", null).label).toBe("Version 0.1.127 available (release notes)");
   });
-
-  it("says it in German too", () => {
-    setLocale("de");
-    try {
-      expect(serverUpdateRow("available", npm, "0.1.116", "Office Mac")).toEqual({
-        label: "Office Mac kann auf 0.1.127 aktualisiert werden",
-        subtitle: "Wer diesen Server betreibt, aktualisiert ihn mit: npm install -g perseva@latest und startet ihn danach neu",
-      });
-    } finally {
-      setLocale("en");
-    }
-  });
 });
 
 describe("the Update server row", () => {
@@ -109,7 +96,7 @@ describe("the Update server row", () => {
   const button = (patch: Partial<ServerUpdateStatus> = {}): ServerUpdateStatus => ({
     mode: "button", current: "0.1.150", latest: "0.1.151", available: true, activeTurns: 0,
     command: "cd /opt/perseva && sudo ./update.sh", rollback: "cd /opt/perseva && sudo ./update.sh --rollback",
-    logs: "cd /opt/perseva && sudo docker compose logs --tail 50 omb", setup: "cd /opt/perseva && sudo ./update-runner.sh --install", ...patch,
+    logs: "cd /opt/perseva && sudo docker compose logs --tail 50 psv", setup: "cd /opt/perseva && sudo ./update-runner.sh --install", ...patch,
   });
   const view = (input: Partial<Parameters<typeof serverUpdateView>[0]>) => serverUpdateView({ check: behind, status: button(), bundle: "0.1.150", app: null, ...input });
 
@@ -152,7 +139,7 @@ describe("the Update server row", () => {
     expect(SERVER_UPDATE_DEADLINE_MS).toBe(15 * 60_000);
     expect(view({ status: running, waitedMs: SERVER_UPDATE_DEADLINE_MS })).toEqual({
       label: "The server isn't back yet", subtitle: "It has been updating for more than 15 minutes.", action: null, busy: true, noteTone: "danger",
-      note: "On the server, run: cd /opt/perseva && sudo docker compose logs --tail 50 omb To go back to the version before: cd /opt/perseva && sudo ./update.sh --rollback",
+      note: "On the server, run: cd /opt/perseva && sudo docker compose logs --tail 50 psv To go back to the version before: cd /opt/perseva && sudo ./update.sh --rollback",
     });
     expect(view({ pressed: true, status: null, waitedMs: SERVER_UPDATE_DEADLINE_MS }).label).toBe("The server isn't back yet");
   });

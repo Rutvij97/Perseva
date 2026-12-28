@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_TEAM_BACKUP_BYTES } from "../../shared/team-backup.ts";
 import type { BotVisibility, WireBot, WireGroup } from "../../shared/wire.ts";
+import { redactSecretsInText } from "../redact.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "../bot-directory.ts";
 import { isBotPackage, packageSummary, parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "../bot-package.ts";
@@ -189,7 +190,8 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           return json(res, 200, {
             name: document.package.name,
             members: document.package.agents.length,
-            markdown: renderBotPackageMarkdown(document),
+            // The newer package formats mask as they are built; this older one is masked as written out.
+            markdown: redactSecretsInText(renderBotPackageMarkdown(document)),
           });
         }
         return json(

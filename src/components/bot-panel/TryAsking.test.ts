@@ -3,7 +3,6 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 
 const f = vi.hoisted(() => ({ advanced: false, dispatch: vi.fn() }));
@@ -18,7 +17,6 @@ let host: HTMLDivElement, root: Root;
 const show = async (target: Bot) => { await act(async () => { root.render(createElement(TryAsking, { bot: target })); }); };
 
 beforeEach(() => {
-  setLocale("en");
   f.advanced = false;
   f.dispatch.mockReset();
   host = document.createElement("div");

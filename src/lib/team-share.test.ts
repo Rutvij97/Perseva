@@ -92,11 +92,11 @@ describe("the dialog's state", () => {
     document, filename: "desk-1.0.0.perseva.json", redacted: [], skipped: [], summary: packageSummary(document), choices: { skills }, ...extra,
   });
 
-  it("starts with pictures and starter notes included, and says so under the notes box", () => {
-    expect(SHARE_DIALOG_DEFAULTS).toEqual({ includePictures: true, includeMemory: true });
-    expect(shareRequestBody({ team: "Desk", skills: "all", includeMemory: SHARE_DIALOG_DEFAULTS.includeMemory })).toMatchObject({ includeMemory: true });
-    expect(notesLine(SHARE_DIALOG_DEFAULTS.includeMemory)).toMatch(/^Starter notes are included/);
-    expect(notesLine(false)).toMatch(/^Starter notes are not included/);
+  it("starts with pictures included and the bots' notes left out, and says so under the notes box", () => {
+    expect(SHARE_DIALOG_DEFAULTS).toEqual({ includePictures: true, includeMemory: false });
+    expect(shareRequestBody({ team: "Desk", skills: "all", includeMemory: SHARE_DIALOG_DEFAULTS.includeMemory })).toMatchObject({ includeMemory: false });
+    expect(notesLine(SHARE_DIALOG_DEFAULTS.includeMemory)).toMatch(/^Starter notes are not included/);
+    expect(notesLine(true)).toMatch(/^Starter notes are included/);
   });
 
   it("shows counts from an answer, and sets the starting ticks only from the first look", () => {

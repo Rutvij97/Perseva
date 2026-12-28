@@ -4,7 +4,7 @@ import { EXAMPLE_ADDRESS, isLoopbackHost, parseServerInput, serverTransport } fr
 import { inTailscaleRange, isTailnetName } from "./tailnet.mjs";
 
 const DESCRIPTOR = "/.well-known/perseva/environment";
-/** A Perseva desktop app's Remote access (companion/src/routes.ts) refuses the descriptor with this until a phone pairs. */
+/** An earlier Perseva desktop app's Remote access refuses the descriptor with this until a phone pairs. */
 const DESKTOP_APP_REFUSAL = /^pair this device from Remote access settings/;
 
 /** The sentence for each problem, in the window's catalog and main's alike ({host}, {example} filled in). */
@@ -78,7 +78,7 @@ async function readSmallBody(response) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-/** A desktop app's companion refusal is a small JSON body; anything larger or not shaped like it isn't one. */
+/** That refusal is a small JSON body; anything larger or not shaped like it isn't one. */
 async function isDesktopAppRefusal(response) {
   if (Number(response.headers?.get?.("content-length")) > REFUSAL_MAX_BYTES) {
     void response.body?.cancel().catch(() => {});

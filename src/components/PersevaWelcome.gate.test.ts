@@ -7,7 +7,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { launchDialogShown, markLaunchDialog } from "@/lib/launch-dialogs";
 import { EMPTY_ONBOARDING, LOCAL_VIEWER, markWelcomeFinished, WELCOME_VERSION } from "@/lib/onboarding";
-import { setLocale } from "@/lib/i18n";
 
 const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, welcoming: vi.fn(), dispatch: vi.fn() }));
 vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
@@ -28,11 +27,10 @@ let host: HTMLDivElement, root: Root;
 const show = async () => { await act(async () => { root.render(createElement(PersevaWelcome, { viewer: LOCAL_VIEWER })); }); };
 const opened = () => f.welcoming.mock.calls.some(([id]) => id === "perseva");
 beforeEach(() => {
-  setLocale("en");
   f.welcoming.mockReset();
   f.dispatch.mockReset();
   sessionStorage.clear();
-  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("psv", undefined);
   const welcomed = { ...EMPTY_ONBOARDING, completedAt: "2026-10-23T00:00:00.000Z", version: WELCOME_VERSION };
   f.state = { hydrated: true, config: { onboarding: welcomed }, bots: [perseva(1)], welcomeOpen: false, tourOpen: false, instances: [], groups: [] };
   host = document.createElement("div");

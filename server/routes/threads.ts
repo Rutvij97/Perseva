@@ -42,11 +42,10 @@ export interface ThreadRouteDeps {
   groupUsageReader: Pick<GroupUsageReader, "refresh">;
   hostedWorkspace: boolean;
   sessionCookie: string;
-  loopback: { trust: ResolveOptions["loopbackTrust"]; localBrowsers: boolean };
+  loopback: { trust: ResolveOptions["loopbackTrust"]; localBrowsers: boolean; relayToken?: string };
   lendingEnabled(): boolean;
   workspaceAccess(): WorkspaceAccess | null;
   desktopMutationToken(): string | undefined;
-  companionMutationToken(): string | undefined;
   cliOwnerToken(): string | undefined;
   defaultPage: number;
   pageSize(raw: string | null): number | null | undefined;
@@ -64,7 +63,7 @@ export interface ThreadRouteDeps {
   botOrderFor?(auth: RequestAuth, bots: readonly BotRecord[]): readonly BotRecord[];
   visibleTo(viewer: Viewer): VisibleSet;
   /** Who uploaded each file: only its uploader discards it, and only while nothing uses it. */
-  uploads: { note(auth: RequestAuth, name: string): void; owns(auth: RequestAuth, name: string): boolean; claim?(auth: RequestAuth, name: string): boolean };
+  uploads: { note(auth: RequestAuth, name: string): void; owns(auth: RequestAuth, name: string): boolean; claim?(auth: RequestAuth, name: string): boolean; heldByAnother?(auth: RequestAuth, name: string): boolean };
   attachmentInUse(name: string): boolean;
   /** The stored files a Settings clear must leave (pictures, banner, routine and calendar-call files), null until those load; absent on a Team Cloud, which has no clear. */
   keptAttachments?(): ReadonlySet<string> | null;
@@ -77,13 +76,14 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     pageSize, messagePage, messageWindow, publicBotQueuedMessages, publicGroupState, wireBot,
     botComputerControlSnapshot, messageFileRootsForThread, viewerFor, visibleTo,
   } = deps;
+  /** A file sent whole under an id someone else is sending in pieces would clear their pieces away and take the id. */
+  const partsOfAnother = (auth: RequestAuth, uploadId: string | undefined) => uploadId !== undefined && deps.uploads.heldByAnother?.(auth, `parts:${uploadId}`) === true;
   const jobs = createJobRoutes({ store, coordinator: deps.coordinator, groupThreadIsWorking: deps.groupThreadIsWorking, viewerFor, visibleTo, sessions });
   const handle = async ({ req, res, url, path, method, auth, json, readBody }: RouteContext): Promise<unknown> => {
     let m: RegExpMatchArray | null = null;
     const visible = visibleTo(viewerFor(auth));
     const workspaceAccess = deps.workspaceAccess();
     const desktopMutationToken = deps.desktopMutationToken();
-    const companionMutationToken = deps.companionMutationToken();
     const cliOwnerToken = deps.cliOwnerToken();
     if (method === "GET" && path === "/api/bots") {
       try { groupUsageReader.refresh(); } catch { }
@@ -298,6 +298,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         req.resume();
         throw error;
       }
+      if (partsOfAnother(auth, uploadId)) { req.resume(); return json(res, 404, { error: "no such upload: send the file again" }); }
       const rawType = Array.isArray(req.headers["content-type"]) ? req.headers["content-type"][0] : req.headers["content-type"];
       const mime = rawType?.split(";")[0]?.trim().toLowerCase();
       if (!mime || !extensionForMime(mime)) {
@@ -354,6 +355,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         req.resume();
         throw error;
       }
+      if (partsOfAnother(auth, uploadId)) { req.resume(); return json(res, 404, { error: "no such upload: send the file again" }); }
       const name = url.searchParams.get("name");
       if (!name) {
         req.resume();
@@ -490,8 +492,8 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       }
       const current = resolveRequestAuth(req, {
         sessions, cookieName: SESSION_COOKIE, streamPath: "/api/events", url,
-        loopbackMutationToken: desktopMutationToken, companionMutationToken,
-        features: { sharedComputers: lendingEnabled() }, loopbackTrust: LOOPBACK.trust, cliOwnerToken, trustLocalBrowser: LOOPBACK.localBrowsers,
+        loopbackMutationToken: desktopMutationToken,
+        features: { sharedComputers: lendingEnabled() }, loopbackTrust: LOOPBACK.trust, cliOwnerToken, serviceRelayToken: LOOPBACK.relayToken, trustLocalBrowser: LOOPBACK.localBrowsers,
       });
       if (!current.auth) return json(res, current.status, { error: current.error });
       const currentVisible = visibleTo(viewerFor(current.auth));

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api: vi.fn() }));
 
-import { setLocale } from "@/lib/i18n";
 import type { EmailAccountView } from "../../shared/email";
 import { EmailConnectForm } from "./EmailCard";
 import { EmailCheckLines, EmailMailbox, EmailSignInNote } from "./EmailMailbox";
@@ -18,7 +17,7 @@ const html = (element: Parameters<typeof renderToStaticMarkup>[0]) => renderToSt
 const mailbox = (account: EmailAccountView, compact = false) => html(createElement(EmailMailbox, { account, onChanged: () => {}, compact }));
 
 beforeEach(() => vi.stubGlobal("window", {}));
-afterEach(() => { setLocale("en"); vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("the email card", () => {
   it("simple: an address, a password and Connect, with no server fields", () => {
@@ -87,10 +86,5 @@ describe("the email card", () => {
   it("in a chat, a connected card is that mailbox; without one it is the settled line", () => {
     expect(html(createElement(EmailRequestSettled, { address: WORKS.address, label: "Connect your mailbox", settled: "settled-line", initial: WORKS }))).toContain("Send a test to myself");
     expect(html(createElement(EmailRequestSettled, { address: WORKS.address, label: "Connect your mailbox", settled: "settled-line" }))).toBe("settled-line");
-  });
-
-  it("speaks the person's language", () => {
-    setLocale("de");
-    expect(mailbox(FAILS)).toContain("Postausgangsserver");
   });
 });

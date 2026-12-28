@@ -3,7 +3,6 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { AttachmentThumbnail } from "./AttachmentPreview";
 
 const src = "/api/threads/t/messages/m/file?preview=1&ref=24";
@@ -19,7 +18,6 @@ afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
-  setLocale("en");
 });
 
 function failWith(response: Response, explainRefusal = true) {
@@ -55,19 +53,6 @@ describe("a message image that fails", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(host.textContent).toContain("Image unavailable");
     expect(host.querySelector('[aria-label="Retry loading Sideboard"]')).not.toBeNull();
-  });
-
-  it("speaks the person's language", async () => {
-    setLocale("de");
-    failWith(refused());
-    await vi.waitFor(() => expect(host.textContent).toContain("Dieses Bild liegt außerhalb des Arbeitsordners dieses Chats"));
-  });
-
-  it("says Image unavailable in the person's language too", async () => {
-    setLocale("de");
-    failWith(new Response("{}", { status: 404 }));
-    await vi.waitFor(() => expect(host.textContent).toContain("Bild nicht verfügbar"));
-    expect(host.textContent).toContain("Erneut versuchen");
   });
 
   it("asks only when told it is a message image", async () => {

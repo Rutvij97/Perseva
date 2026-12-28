@@ -1,10 +1,12 @@
 // A Cloud on a plan that sleeps when idle. Fly starts a sleeping machine for any request through its proxy, so this
 // app's background work (Files, lending) never calls My Cloud while the Admin says it sleeps, nor after My Cloud
 // answered that it is going to sleep. Without the session's `cloud.power` and without such an answer, nothing here acts.
+import { keptUnder, withEarlierForms } from "./earlier-names.mjs";
 
-export const CLOUD_POWER_HEADER = "x-omb-cloud-power";
+export const CLOUD_POWER_HEADER = "x-psv-cloud-power";
 /** The home never counts a request with this header as the person using My Cloud. */
-export const BACKGROUND_HEADERS = Object.freeze({ "x-omb-background": "1" });
+// Sent under the header's earlier name too: the server at the other end may be a version that reads only that.
+export const BACKGROUND_HEADERS = Object.freeze(withEarlierForms({ "x-psv-background": "1" }));
 /** Longer than the home's own "going to sleep" state (120 s): a sleep that never came stops holding work back. */
 export const ASLEEP_HOLD_MS = 150_000;
 export const SIGNED_IN_MS = 5_000;
@@ -20,7 +22,7 @@ export class CloudAsleepError extends Error {
 }
 
 /** My Cloud's answer to a held or new background call while it goes to sleep. */
-export const asleepAnswer = response => response?.status === 503 && response.headers?.get?.(CLOUD_POWER_HEADER) === "asleep";
+export const asleepAnswer = response => response?.status === 503 && keptUnder(CLOUD_POWER_HEADER, name => response.headers?.get?.(name)) === "asleep";
 
 /** `power()`: the Admin's last word (`{ state, since, sleeps }`) or null. `wanted()`: background work waits for My Cloud. */
 export function createCloudPowerGate({ power = () => null, wanted = () => true, now = Date.now, holdMs = ASLEEP_HOLD_MS, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {

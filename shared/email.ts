@@ -53,6 +53,8 @@ export interface EmailAccountView {
   problem?: string;
   /** Why sending doesn't work, in one plain sentence naming the server; none while it works. */
   sendingProblem?: string;
+  /** The only bots (by id) and teams (by name) that may use it; absent: every bot that has Email may. */
+  only?: { bots: string[]; teams: string[] };
 }
 
 /** What an outgoing form starts with: the server a mailbox sends through, or the one its sending problem is about; never a

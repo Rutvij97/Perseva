@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { request } from "../scripts/mcp-server.ts";
 
 it("keeps two projects apart for a bot that works on both", async () => {
@@ -11,7 +11,7 @@ it("keeps two projects apart for a bot that works on both", async () => {
   try {
     const url = session.info.url;
     const api = (path: string, body?: unknown, method = "POST") => request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, url) as Promise<any>;
-    const cli = (...args: string[]) => runControlOmb(args, { env: { PERSEVA_URL: url } }) as Promise<any>;
+    const cli = (...args: string[]) => runControlPsv(args, { env: { PERSEVA_URL: url } }) as Promise<any>;
     const bot = (await cli("new-bot", "--name", "Two hats")).bot;
     const plan = join(session.info.dataDir, "room-plan.json");
     writeFileSync(plan, JSON.stringify({ [bot.id]: { reply: "Acknowledged" } }));

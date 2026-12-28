@@ -53,10 +53,10 @@ describe("what Perseva offers to set up", () => {
     expect(setupSteps({ ...fresh, team: true })).toEqual([]);
   });
 
-  it("never offers a phone app in this edition, which has none of its own", () => {
-    expect(setupSteps(fresh)).toEqual(["ai", "bots", "apps"]);
-    expect(introChips(fresh)).toEqual(["ai", "apps"]);
-    expect(introChips({ ...fresh, aiReady: true, appsConnected: true })).toEqual([]);
+  it("lists the phone app as a set-up step, and offers it in the first chips, since this edition has one", () => {
+    expect(setupSteps(fresh)).toEqual(["ai", "bots", "apps", "phone"]);
+    expect(introChips(fresh)).toEqual(["ai", "apps", "phone"]);
+    expect(introChips({ ...fresh, aiReady: true, appsConnected: true })).toEqual(["phone"]);
   });
 
   it("in Simple mode, chips for only what its look around found missing, in order: AI, apps, skills, phone", () => {

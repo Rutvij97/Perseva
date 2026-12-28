@@ -54,8 +54,7 @@ export function loadAppTriggers(): Promise<void> {
 }
 
 function start(): void {
-  // A remote client reaches only routines, as for webhooks.
-  if (started || (typeof window !== "undefined" && window.ogb?.remoteClient?.active)) return;
+  if (started) return;
   started = true;
   listenLiveFrames({ onFrame: applyAppTriggerFrame, onMissedFrames: () => void loadAppTriggers() });
   void loadAppTriggers();
@@ -78,6 +77,7 @@ export interface AppTriggerDraft {
   account?: string;
   filter?: AppTriggerFilter;
   config?: Record<string, unknown>;
+  confined?: boolean;
 }
 
 const put = (trigger: AppTrigger) => applyAppTriggerFrame({ kind: "app-trigger", botId: trigger.botId, trigger });
@@ -89,7 +89,7 @@ export const appTriggerApi = {
     put(trigger);
     return trigger;
   },
-  async update(id: string, patch: Partial<Pick<AppTrigger, "name" | "prompt" | "enabled" | "config">> & { filter?: AppTriggerFilter | null }) {
+  async update(id: string, patch: Partial<Pick<AppTrigger, "name" | "prompt" | "enabled" | "config" | "confined">> & { filter?: AppTriggerFilter | null }) {
     const { trigger } = await api<{ trigger: AppTrigger }>(`/api/app-triggers/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
     put(trigger);
     return trigger;

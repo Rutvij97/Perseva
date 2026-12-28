@@ -73,14 +73,6 @@ describe("ready-made bots gallery", () => {
     expect(onDialog).toHaveBeenLastCalledWith(false);
   });
 
-  it("on a paired device, which cannot read the host's defaults, makes the bot at once", () => {
-    vi.stubGlobal("ogb", { remoteClient: { active: true } });
-    render();
-    flushSync(() => button("Add Fern, Plant care log").click());
-    expect(opened.props).toBeNull();
-    expect(opened.dispatch).toHaveBeenCalledWith({ type: "newBot", onCreated: onAdded });
-  });
-
   it("gives Templates its keys back when New bot is closed without creating", () => {
     render();
     flushSync(() => button("Add Echo, Humanizer").click());

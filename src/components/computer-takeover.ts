@@ -39,7 +39,7 @@ export async function openProviderDesktop({ botId, title, held, request, join, c
   let lease: string | null = null;
   // Plain web opens its blank tab synchronously, inside the user gesture; the packaged app uses the Electron viewer window.
   let fallbackTab: Window | null = null;
-  if (!window.ogb?.desktopViewer && !window.ogb?.openExternal) {
+  if (!window.psv?.desktopViewer && !window.psv?.openExternal) {
     fallbackTab = window.open("", "_blank");
     if (fallbackTab) fallbackTab.opener = null;
   }
@@ -54,14 +54,14 @@ export async function openProviderDesktop({ botId, title, held, request, join, c
     const viewerUrl = typeof joinUrl === "string" && joinUrl ? joinUrl : null;
     if (!current()) throw changed();
     if (!viewerUrl) throw new LocalizedPanelError("computer.err.noDesktopLink");
-    if (window.ogb?.desktopViewer) {
-      if (!(await window.ogb.desktopViewer.open(viewerUrl, title, botId))) throw new LocalizedPanelError("computer.err.openDesktop");
+    if (window.psv?.desktopViewer) {
+      if (!(await window.psv.desktopViewer.open(viewerUrl, title, botId))) throw new LocalizedPanelError("computer.err.openDesktop");
     } else if (fallbackTab) {
       fallbackTab.location.replace(viewerUrl);
       const taken = lease;
       if (taken) releaseWhenClosed(fallbackTab, () => void request("release", taken).catch(() => {}));
-    } else if (window.ogb?.openExternal) {
-      if (!(await window.ogb.openExternal(viewerUrl))) throw new LocalizedPanelError("computer.err.openDesktopLink");
+    } else if (window.psv?.openExternal) {
+      if (!(await window.psv.openExternal(viewerUrl))) throw new LocalizedPanelError("computer.err.openDesktopLink");
     } else if (!window.open(viewerUrl, "_blank", "noopener")) {
       throw new LocalizedPanelError("computer.err.popupBlocked");
     }

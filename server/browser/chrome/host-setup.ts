@@ -1,12 +1,12 @@
 // Ported from T3 Code's apps/server/src/preview/PreviewBrowserHost.ts,
 // Copyright 2026 T3 Tools Inc., used under the MIT License
 // (third_party/t3-code/LICENSE). Modified: plain TypeScript instead of Effect,
-// OMB's command and environment names, and an AppArmor profile pinned to one
+// PSV's command and environment names, and an AppArmor profile pinned to one
 // exact executable instead of a wildcard path.
 //
-// OMB never turns Chrome's sandbox off by itself on a host. A host that cannot
+// PSV never turns Chrome's sandbox off by itself on a host. A host that cannot
 // give it one gets the manual setup steps instead, and only an operator's explicit
-// OMB_BROWSER_SANDBOX=0 launches without it. The computer container image (also
+// PSV_BROWSER_SANDBOX=0 launches without it. The computer container image (also
 // run on a VPS) is the exception: it drops capabilities, so its Chrome runs
 // without its own sandbox and the container is the isolation boundary.
 
@@ -21,7 +21,7 @@ export const SANDBOX_STEPS = "docs/deploy-vps.md, \"Ubuntu 24.04 browser sandbox
 export const NO_SANDBOX_SIGNATURE = "No usable sandbox";
 
 export function sandboxDisabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  return env.OMB_BROWSER_SANDBOX === "0";
+  return env.PSV_BROWSER_SANDBOX === "0";
 }
 export class BrowserHostError extends Error {
   readonly kind: "sandbox" | "libraries";

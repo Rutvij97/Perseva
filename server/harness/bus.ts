@@ -8,6 +8,7 @@ import { redactSecrets } from "../redact.ts";
 import { batchSaves } from "../save-batch.ts";
 import { capThreadLog, currentThreadLogCap } from "../thread-log-rotation.ts";
 import { newId, type ProviderAdapter, type ProviderInstance, type RuntimeEvent, type RuntimeEventListener } from "../contracts.ts";
+import { LiveTextGate, sameStream, type TextDelta } from "../live-text-gate.ts";
 import { LiveSteps } from "./live-steps.ts";
 import { ProgressGate } from "./progress-gate.ts";
 
@@ -15,6 +16,8 @@ const INCOMPLETE_LOG_MESSAGE =
   "Canonical event history is incomplete: Perseva could not write one or more events to disk. Live updates will continue.";
 
 const DELTA_MERGE_MS = 50;
+/** How long a run of streamed text may wait to be written to the log as one line. */
+const LOG_TEXT_HOLD_MS = 3_000;
 
 const MAX_BATCH_LINES = 64;
 
@@ -31,12 +34,6 @@ const defaultAppend: EventLogAppend = (path, data, options) => appendFile(path, 
 
 type QueuedLog = { event: RuntimeEvent; line: string; bytes: number };
 
-type TextDelta = Extract<RuntimeEvent, { type: "content.delta" }>;
-
-function sameStream(a: TextDelta, b: TextDelta): boolean {
-  return a.provider === b.provider && a.providerInstanceId === b.providerInstanceId && a.turnId === b.turnId &&
-    a.itemId === b.itemId && a.streamKind === b.streamKind && a.synthetic === b.synthetic;
-}
 
 /** What changes the chat's status line, and so makes a waiting status report stale; a heartbeat or a token count does not. */
 const STATUS_LINE_EVENTS = new Set<RuntimeEvent["type"]>(["turn.started", "content.delta", "item.started", "item.completed", "request.opened"]);
@@ -53,6 +50,8 @@ export class EventBus {
   private unsubscribes = new Map<string, () => void>();
   private pendingLogWarnings = new Map<string, RuntimeEvent>();
   private pendingText = new Map<string, { event: TextDelta; timer: ReturnType<typeof setTimeout> }>();
+  private heldText = new Map<string, { event: TextDelta; timer: ReturnType<typeof setTimeout> }>();
+  private logText = new LiveTextGate();
   private readonly appendLog: EventLogAppend;
   private queued: QueuedLog[] = [];
   private lastRedacted: { event: RuntimeEvent; shown: RuntimeEvent } | undefined;
@@ -127,6 +126,8 @@ export class EventBus {
 
   flush(): Promise<void> {
     for (const threadId of Array.from(this.pendingText.keys())) this.flushThread(threadId);
+    for (const threadId of Array.from(this.heldText.keys())) this.releaseText(threadId, true);
+    for (const rest of this.logText.close()) this.enqueue(rest);
     return this.flushDisk();
   }
 
@@ -154,11 +155,41 @@ export class EventBus {
 
   private write(event: RuntimeEvent) {
     // Queue first, then deliver: a listener publishing during delivery queues after this, so the log keeps publication order.
-    this.enqueue(event);
+    this.log(event);
     this.deliver(event);
     if (!isTerminalEvent(event)) return;
     flushNativeLog(event.threadId);
     void this.flushDisk();
+  }
+
+  /** The log keeps one line for a run of streamed text, where a page watching live gets every piece: thousands of
+   * pieces would push the tool calls before them out of every reader's window. The run is written when anything else
+   * happens on its conversation, when the stream changes, or after a moment, so a crash loses seconds of it at most. */
+  private log(event: RuntimeEvent) {
+    const held = this.heldText.get(event.threadId);
+    if (event.type === "content.delta") {
+      if (held && sameStream(held.event, event)) {
+        held.event = { ...held.event, delta: held.event.delta + event.delta };
+        return;
+      }
+      if (held) this.releaseText(event.threadId, true);
+      const timer = setTimeout(() => this.releaseText(event.threadId, false), LOG_TEXT_HOLD_MS);
+      timer.unref?.();
+      this.heldText.set(event.threadId, { event, timer });
+      return;
+    }
+    if (held) this.releaseText(event.threadId, true);
+    for (const settled of this.logText.pass(event)) this.enqueue(settled);
+  }
+
+  /** `ended`: the run is over, so it is written whole. After a moment's wait it is not, and a last word that may be
+   * the first part of a secret waits for the piece that follows: masked alone, the two halves would show it. */
+  private releaseText(threadId: string, ended: boolean) {
+    const held = this.heldText.get(threadId);
+    if (!held) return;
+    this.heldText.delete(threadId);
+    clearTimeout(held.timer);
+    for (const settled of this.logText.pass(held.event, ended)) this.enqueue(settled);
   }
 
   private enqueue(event: RuntimeEvent) {

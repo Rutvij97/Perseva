@@ -119,7 +119,8 @@ export type RuntimeEvent = RuntimeEventBase &
     /** What the engine is doing right now (a tool call being written or run), for the chat's status line. Live only:
      * the bus coalesces it and never writes it to the event log; nothing stores it. */
     | Omit<TurnProgressFields, "itemId">
-    | { type: "item.completed"; itemType: "tool"; ok: boolean; output?: string }
+    /** `whole`: `output` is the tool's entire result, nothing left out or cut. */
+    | { type: "item.completed"; itemType: "tool"; ok: boolean; output?: string; whole?: true }
     | { type: "item.completed"; itemType: "assistant_text"; text: string }
     /** Provider-generated raster bytes, folded into the private attachment
      * store and never forwarded to renderer SSE. `fromTool`: a tool's result

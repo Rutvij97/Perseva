@@ -11,7 +11,7 @@ import type { VerbContext, VerbOutcome } from "./context.ts";
 type Rec = Record<string, any>;
 
 /** The command that makes a pairing code on a server, whichever way that server was installed. */
-const PAIR_ON_SERVER = "perseva pair (Docker: docker compose exec omb perseva pair)";
+const PAIR_ON_SERVER = "perseva pair (Docker: docker compose exec psv perseva pair)";
 
 const isLoopback = (origin: string) => /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(origin);
 

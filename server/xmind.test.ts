@@ -5,8 +5,8 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { buildZip, type ZipFixtureMember } from "./testing/zip-fixture.ts";
 
-const DATA_ROOT = mkdtempSync(join(tmpdir(), "omb-xmind-test-"));
-process.env.OMB_DATA_DIR = join(DATA_ROOT, "data");
+const DATA_ROOT = mkdtempSync(join(tmpdir(), "psv-xmind-test-"));
+process.env.PSV_DATA_DIR = join(DATA_ROOT, "data");
 
 const { outlineFromJson, outlineFromXml, saveXmindUpload } = await import("./xmind.ts");
 
@@ -86,7 +86,7 @@ async function* body(bytes: Buffer): AsyncIterable<Uint8Array> {
 }
 
 const archive = (members: ZipFixtureMember[]) => body(buildZip(members));
-const scratchDirs = () => readdirSync(tmpdir()).filter((name) => name.startsWith("omb-xmind-") && !name.startsWith("omb-xmind-test-"));
+const scratchDirs = () => readdirSync(tmpdir()).filter((name) => name.startsWith("psv-xmind-") && !name.startsWith("psv-xmind-test-"));
 
 describe("XMind outlines", () => {
   it("renders content.json as one section per sheet with notes, labels, markers and floating topics", () => {
@@ -115,6 +115,16 @@ describe("XMind outlines", () => {
     const topics = Array.from({ length: 100_001 }, () => ({ title: "a" }));
     expect(() => outlineFromJson(JSON.stringify([{ rootTopic: { children: { attached: topics } } }]))).toThrow("too many topics");
     expect(() => outlineFromXml("<a>".repeat(500_001))).toThrow("too many elements");
+  });
+
+  it("refuses an outline that deep indentation would blow up past what an attachment may hold", () => {
+    let topic: Record<string, unknown> = { title: "leaf", notes: { plain: { content: "x\n".repeat(2_000) } } };
+    for (let depth = 0; depth < 50; depth++) topic = { title: "t", children: { attached: [topic] } };
+    const source = JSON.stringify([{ title: "Deep", rootTopic: topic }]);
+    // About 12 KB of map, about 220 KB of outline: every note line carries its 50 levels of indent.
+    expect(source.length).toBeLessThan(20_000);
+    expect(() => outlineFromJson(source, 100_000)).toThrow("outline too large");
+    expect(outlineFromJson(source, 1_000_000).length).toBeGreaterThan(200_000);
   });
 
   it("refuses content with no sheets", () => {

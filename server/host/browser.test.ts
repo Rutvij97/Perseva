@@ -44,7 +44,7 @@ const hosts: Host[] = [];
 afterEach(async () => { await Promise.all(hosts.splice(0).map((host) => host.browserRuntime.closeAll())); });
 // Which engine runs a bot's browser when none is chosen depends on whether a Chrome can be had on the computer. These
 // tests are not about this computer: unless a test says otherwise, none can, and the unchosen engine is the other one.
-beforeEach(() => { vi.stubEnv("OMB_BROWSER_LEGACY_SHELL", "1"); });
+beforeEach(() => { vi.stubEnv("PSV_BROWSER_LEGACY_SHELL", "1"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
 const turn = { threadId: "thread-1", generation: "gen-1" };
@@ -128,8 +128,8 @@ describe("the bots' browser host with browserEngine.engine set to chrome", () =>
   it("gives a bot's turn the browser MCP server over its own profile on the new engine", async () => {
     const { host, minted } = setup("chrome");
     const browser = await host.browserIntegration("scout", undefined, turn);
-    expect(browser?.spec).toEqual({ command: "omb-cdp", args: ["bot:scout"], env: {} });
-    expect(browser?.integration).toMatchObject({ command: process.execPath, env: { OMB_HARNESS_URL: "http://127.0.0.1:4100" } });
+    expect(browser?.spec).toEqual({ command: "psv-cdp", args: ["bot:scout"], env: {} });
+    expect(browser?.integration).toMatchObject({ command: process.execPath, env: { PSV_HARNESS_URL: "http://127.0.0.1:4100" } });
     expect(minted).toEqual([expect.objectContaining({ botId: "scout", browserSession: browser?.session, kind: "browser", ...turn })]);
     expect(host.usedBrowserSessions.get(browser!.session)).toEqual(browser?.spec);
   });
@@ -476,7 +476,7 @@ describe("My Chrome on My Cloud, through the person's lent Chrome", () => {
       for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
     });
     function leftover(session: string | null) {
-      const folder = mkdtempSync(join(tmpdir(), "omb-host-leftover-"));
+      const folder = mkdtempSync(join(tmpdir(), "psv-host-leftover-"));
       folders.push(folder);
       mkdirSync(join(folder, "agent-browser"));
       if (session) writeFileSync(join(folder, "agent-browser", `${session}.pid`), "0");
@@ -533,18 +533,18 @@ describe("how long an unused browser stays open", () => {
 
 describe("the bots' browser host by default", () => {
   it("runs bots' browsers on this project's own driver where a Chrome can be had for it", () => {
-    vi.stubEnv("OMB_BROWSER_LEGACY_SHELL", "");
+    vi.stubEnv("PSV_BROWSER_LEGACY_SHELL", "");
     // Any file that exists and is not a headless shell stands for an installed Chrome: nothing is started here.
-    vi.stubEnv("OMB_CHROME_PATH", process.execPath);
+    vi.stubEnv("PSV_CHROME_PATH", process.execPath);
     const { host } = setup(undefined);
     expect(host.browserSystemPrompt(undefined)).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
-    expect(host.engineSummary({ kind: "engine", version: "0.37.0", myChrome: true })).toMatchObject({ kind: "engine", version: "omb-cdp", engine: "chrome", myChrome: true });
+    expect(host.engineSummary({ kind: "engine", version: "0.37.0", myChrome: true })).toMatchObject({ kind: "engine", version: "psv-cdp", engine: "chrome", myChrome: true });
     // The person's own Chrome is still the other engine's to attach to.
     expect(host.browserSystemPrompt("mine")).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
   });
 
   it("keeps the other engine, which brings its own browser, where no Chrome can be had", () => {
-    vi.stubEnv("OMB_BROWSER_LEGACY_SHELL", "1");
+    vi.stubEnv("PSV_BROWSER_LEGACY_SHELL", "1");
     const { host } = setup(undefined);
     expect(host.browserSystemPrompt(undefined)).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
     expect(host.signedInSitesRefusal("work")).toBeNull();
@@ -552,19 +552,19 @@ describe("the bots' browser host by default", () => {
   });
 
   it("keeps the other engine where whoever runs the server named its binary", () => {
-    vi.stubEnv("OMB_BROWSER_LEGACY_SHELL", "");
-    vi.stubEnv("OMB_CHROME_PATH", process.execPath);
-    vi.stubEnv("OMB_AGENT_BROWSER_PATH", "/opt/tools/agent-browser");
+    vi.stubEnv("PSV_BROWSER_LEGACY_SHELL", "");
+    vi.stubEnv("PSV_CHROME_PATH", process.execPath);
+    vi.stubEnv("PSV_AGENT_BROWSER_PATH", "/opt/tools/agent-browser");
     expect(setup(undefined).host.browserSystemPrompt(undefined)).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
     // A choice made in Settings still wins over the name.
     expect(setup("chrome").host.browserSystemPrompt(undefined)).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
   });
 
   it("keeps a choice made in Settings, either way, whatever can run here", () => {
-    vi.stubEnv("OMB_BROWSER_LEGACY_SHELL", "");
-    vi.stubEnv("OMB_CHROME_PATH", process.execPath);
+    vi.stubEnv("PSV_BROWSER_LEGACY_SHELL", "");
+    vi.stubEnv("PSV_CHROME_PATH", process.execPath);
     expect(setup("agent-browser").host.browserSystemPrompt(undefined)).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
-    vi.stubEnv("OMB_BROWSER_LEGACY_SHELL", "1");
+    vi.stubEnv("PSV_BROWSER_LEGACY_SHELL", "1");
     expect(setup("chrome").host.browserSystemPrompt(undefined)).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
     expect(setup("chrome").host.engineSummary({ kind: "engine", version: "0.37.0", myChrome: true })).toMatchObject({ kind: "unavailable", engine: "chrome" });
   });
@@ -587,7 +587,7 @@ describe("a deleted bot's browser", () => {
     vi.mocked(closeBrowserSession).mockClear().mockResolvedValue(true);
   }
   function daemons(sessions: string[]) {
-    const folder = mkdtempSync(join(tmpdir(), "omb-host-sweep-"));
+    const folder = mkdtempSync(join(tmpdir(), "psv-host-sweep-"));
     folders.push(folder);
     mkdirSync(join(folder, "agent-browser"));
     for (const session of sessions) writeFileSync(join(folder, "agent-browser", `${session}.pid`), "0");
@@ -755,13 +755,13 @@ describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
   afterEach(() => chromeLauncher.boxWith(() => null));
 
   it.each([null, "report.txt", "Report.txt"])("gives Chrome on Windows a private copy of a workspace file (name: %s)", async (name) => {
-    const work = realpathSync(mkdtempSync(join(tmpdir(), "omb-host-upload-windows-")));
+    const work = realpathSync(mkdtempSync(join(tmpdir(), "psv-host-upload-windows-")));
     try {
       const file = join(work, "report.txt");
       writeFileSync(file, "report");
       const { host } = setup("chrome");
       vi.stubGlobal("process", { ...process, platform: "win32" });
-      const [staged] = await host.uploadPaths([{ file, name }], "bot-scout", { command: "omb-cdp", args: ["bot:scout"], env: {} });
+      const [staged] = await host.uploadPaths([{ file, name }], "bot-scout", { command: "psv-cdp", args: ["bot:scout"], env: {} });
       vi.unstubAllGlobals();
       expect(staged!.startsWith(join(DATA_DIR, "browser-uploads"))).toBe(true);
       expect(readFileSync(staged!, "utf8")).toBe("report");
@@ -772,7 +772,7 @@ describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
   });
 
   it.skipIf(process.platform === "win32").each([false, true])("keeps workspace bytes through a symlink swap while Chrome waits for a picker (boxed: %s)", async (boxed) => {
-    const work = realpathSync(mkdtempSync(join(tmpdir(), "omb-host-upload-")));
+    const work = realpathSync(mkdtempSync(join(tmpdir(), "psv-host-upload-")));
     try {
       const secret = join(work, "secret.txt");
       const workspace = join(work, "workspace");
@@ -784,7 +784,7 @@ describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
       if ("error" in checked) throw new Error(checked.error);
       const box = { bwrap: "/usr/bin/bwrap", options: ["--unshare-pid"], seccomp: null };
       const { host } = setup("chrome", { cloudHome: true, ...(boxed ? { browserBox: () => box } : {}) });
-      const paths = await host.uploadPaths(checked.files.map((file) => ({ file, name: null })), "bot-scout", { command: "omb-cdp", args: ["bot:scout"], env: {} });
+      const paths = await host.uploadPaths(checked.files.map((file) => ({ file, name: null })), "bot-scout", { command: "psv-cdp", args: ["bot:scout"], env: {} });
       const choosers = new FileChoosers();
       let opened!: (params: Params) => void;
       const uploaded: Array<{ method: string; files: unknown; bytes: string[] }> = [];
@@ -807,7 +807,7 @@ describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
   });
 
   it("are copied into that browser's own profile, the one folder of the disk its box shows Chrome", async () => {
-    const work = realpathSync(mkdtempSync(join(tmpdir(), "omb-host-upload-")));
+    const work = realpathSync(mkdtempSync(join(tmpdir(), "psv-host-upload-")));
     const file = join(work, "report.txt");
     writeFileSync(file, "report");
     const box = { bwrap: "/usr/bin/bwrap", options: ["--unshare-pid"], seccomp: null };

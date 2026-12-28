@@ -27,7 +27,8 @@ export const CREDENTIAL_PATCH = {
   geminiImageApiKey: (value) => ({ imageGen: { geminiKey: value } }),
   openaiLiveKey: (value) => ({ live: { key: value } }),
   tregApiKey: (value) => ({ treg: { key: value } }),
-  postizApiKey: (value) => ({ postiz: { key: value } }),
+  // The address travels with the key, so the key is checked at, and saved for, the address the person typed it for.
+  postizApiKey: (value, options) => ({ postiz: { key: value, ...(typeof options?.address === "string" ? { url: options.address } : {}) } }),
 };
 
 const DECIDER_ERRORS = Object.freeze({

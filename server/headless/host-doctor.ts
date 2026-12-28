@@ -130,7 +130,7 @@ function userNamespaceCheck(probe: HostProbe, connector: ConnectorReport | null)
     return fail("userns", "Bot sandbox: this kernel has no user namespaces", "use a stock Ubuntu or Debian kernel (CONFIG_USER_NS)");
   }
   if (sysctl("kernel.apparmor_restrict_unprivileged_userns") === "1") {
-    // A Perseva home runs under its own AppArmor profile (omb-home-narrow), which allows them for that container alone.
+    // A Perseva home runs under its own AppArmor profile (psv-home-narrow), which allows them for that container alone.
     if (connector?.checks.some((check) => check.id === "box" && check.ok)) {
       return ok("userns", "Unprivileged user namespaces: AppArmor restricts them here, and Perseva's home has them through its own AppArmor profile");
     }
@@ -222,8 +222,8 @@ async function portChecks(probe: HostProbe, options: HostOptions): Promise<HostC
   const named = `sudo ss -ltnp 'sport = :${web[0]}' names it`;
   if (ours) return [server, warn("web-ports", `${which} in use: by this server's Caddy if it serves --domain, else by another program`, named)];
   return [server, options.domain
-    ? fail("web-ports", `${which} taken, and --domain ${options.domain} needs 80 and 443`, `stop that program (${named}), or use --tunnel instead`)
-    : warn("web-ports", `${which} taken: serving on your own domain needs 80 and 443 (a tunnel or Tailscale does not)`, named)];
+    ? fail("web-ports", `${which} taken, and --domain ${options.domain} needs 80 and 443`, `stop that program (${named}), or use --tailscale instead`)
+    : warn("web-ports", `${which} taken: serving on your own domain needs 80 and 443 (Tailscale does not)`, named)];
 }
 
 async function clockCheck(probe: HostProbe): Promise<HostCheck> {
@@ -315,11 +315,11 @@ export function systemProbe(): HostProbe {
 }
 
 export async function hostDoctor(ctx: VerbContext, probe: HostProbe = systemProbe()): Promise<VerbOutcome> {
-  const rawPort = flag(ctx.flags, "port") ?? ctx.env.OMB_PORT ?? "8799";
+  const rawPort = flag(ctx.flags, "port") ?? ctx.env.PSV_PORT ?? "8799";
   const port = Number(rawPort);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw usageError("--port must be 1-65535");
   // A Linux machine's path, also when the checks are tested on Windows.
-  const dataDir = posix.resolve(flag(ctx.flags, "data-dir") ?? (ctx.env.OMB_DATA_DIR || join(homedir(), ".perseva")));
+  const dataDir = posix.resolve(flag(ctx.flags, "data-dir") ?? (ctx.env.PSV_DATA_DIR || join(homedir(), ".perseva")));
   const domain = flag(ctx.flags, "domain")?.trim().toLowerCase();
   return hostReport(await checkHost(probe, { dataDir, port, ...(domain ? { domain } : {}) }));
 }

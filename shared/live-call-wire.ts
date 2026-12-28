@@ -8,7 +8,7 @@
 export type LiveClient = "desktop" | "web" | "ios" | "android";
 export type LiveCallStatus = "connecting" | "live" | "ending" | "ended";
 /** Why a call ended. "signed-out": the sign-in or paired phone that started
- * it was signed out, revoked or unpaired. A client that does not know a
+ * it was signed out or revoked. A client that does not know a
  * reason shows the call's `error` text, or plain "Call ended.". */
 export type LiveEndReason =
   | "hung-up" | "idle" | "expired" | "content" | "remote-hangup" | "connection-lost"

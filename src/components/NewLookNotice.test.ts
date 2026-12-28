@@ -3,7 +3,6 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { ADVANCED_BACK_KEY, advancedBackDue, NEW_LOOK_KEY, newLookDue } from "@/lib/new-look";
 import { SIMPLE_MODE_PROMPT_KEY } from "@/lib/simple-mode-prompt";
 
@@ -21,7 +20,6 @@ const key = async (name: string, shiftKey = false) => {
 };
 
 beforeEach(() => {
-  setLocale("en");
   const values = new Map<string, string>([[NEW_LOOK_KEY, "due"]]);
   vi.stubGlobal("localStorage", { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => void values.set(k, String(v)),
     removeItem: (k: string) => void values.delete(k) });

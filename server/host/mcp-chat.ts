@@ -8,6 +8,7 @@ import { DATA_DIR, type AppConfig } from "../config.ts";
 import { appendDecision } from "../decision-log.ts";
 import { json } from "../harness/http.ts";
 import type { ManagedDesktopPolicy } from "../managed-policy.ts";
+import { mcpCardKey } from "../mcp-card-key.ts";
 import { mcpOAuthRedirectUri, type McpOAuthManager } from "../mcp-oauth.ts";
 import type { LentMcp } from "../lent-mcp.ts";
 import { listMcpServers } from "../mcp-registry.ts";
@@ -102,6 +103,7 @@ export function createMcpChat(deps: McpChatDeps) {
         return otherBotsGiven(store.bots, sender, (bot) =>
           (mcpServersHost.given(bot).includes(name) || Boolean(lent?.given(bot).includes(name))) && canUseMcpServer(bot.toolScope, name));
       },
+      cardKey: () => mcpCardKey(DATA_DIR),
       requestApproval: ({ action, name, subtitle, targetHash, fields }) => mcpRequests.propose({ action, name, botId: sender.id, threadId, targetHash }, subtitle, fields, from),
       requestSignIn: (name, server) => mcpSignInCards.request({ bot: sender, threadId, ...(from ? { from } : {}) }, name, server),
       ...lentDeps(sender, threadId, generation),

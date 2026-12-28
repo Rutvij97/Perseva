@@ -103,7 +103,7 @@ test("the shipped installer replaces the AppImage and queues its original path f
   });
 
   const { AppImageUpdater } = createRequire(import.meta.url)("./vendor/electron-updater.cjs");
-  const workspace = mkdtempSync(join(tmpdir(), "omb-appimage-install-"));
+  const workspace = mkdtempSync(join(tmpdir(), "psv-appimage-install-"));
   const lease = acquireDataDirLease(join(workspace, "data"));
   t.after(() => { lease.release(); rmSync(workspace, { recursive: true, force: true }); });
 
@@ -150,7 +150,7 @@ test("a rejected AppImage relaunch is reported without quitting the desktop", (t
   Module._load = (request, ...rest) => request === "electron" ? electron : load(request, ...rest);
   t.after(() => { Module._load = load; });
   const { AppImageUpdater, BaseUpdater } = createRequire(import.meta.url)("./vendor/electron-updater.cjs");
-  const workspace = mkdtempSync(join(tmpdir(), "omb-appimage-relaunch-failed-"));
+  const workspace = mkdtempSync(join(tmpdir(), "psv-appimage-relaunch-failed-"));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   const launched = join(workspace, "Perseva.AppImage");
   const staged = join(workspace, "pending.AppImage");
@@ -193,7 +193,7 @@ test("the running AppImage is never removed before its replacement is in place",
   });
 
   const { AppImageUpdater } = createRequire(import.meta.url)("./vendor/electron-updater.cjs");
-  const workspace = mkdtempSync(join(tmpdir(), "omb-appimage-failed-"));
+  const workspace = mkdtempSync(join(tmpdir(), "psv-appimage-failed-"));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
 
   const launched = join(workspace, "Perseva-0.1.43-x86_64.AppImage");
@@ -241,7 +241,7 @@ test("Electron relaunch waits for deferred cleanup and the replacement acquires 
       : false,
   timeout: 45_000,
 }, async (t) => {
-  const workspace = mkdtempSync(join(tmpdir(), "omb-appimage-relaunch-"));
+  const workspace = mkdtempSync(join(tmpdir(), "psv-appimage-relaunch-"));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   const launched = join(workspace, "Perseva-1.0.0.AppImage");
   const staged = join(workspace, "Perseva-2.0.0.AppImage");
@@ -253,7 +253,7 @@ test("Electron relaunch waits for deferred cleanup and the replacement acquires 
     const { writeFileSync } = require("node:fs");
     (async () => {
       let parentAlive = true;
-      try { process.kill(Number(process.env.OMB_UPDATER_TEST_PARENT), 0); }
+      try { process.kill(Number(process.env.PSV_UPDATER_TEST_PARENT), 0); }
       catch (error) { if (error.code === "ESRCH") parentAlive = false; else throw error; }
       const { acquireDataDirLease } = await import(${JSON.stringify(leaseModule)});
       const lease = acquireDataDirLease(${JSON.stringify(join(workspace, "data"))});
@@ -274,7 +274,7 @@ test("Electron relaunch waits for deferred cleanup and the replacement acquires 
       const { acquireDataDirLease } = await import(${JSON.stringify(leaseModule)});
       const lease = acquireDataDirLease(${JSON.stringify(join(workspace, "data"))});
       process.env.APPIMAGE = ${JSON.stringify(launched)};
-      process.env.OMB_UPDATER_TEST_PARENT = String(process.pid);
+      process.env.PSV_UPDATER_TEST_PARENT = String(process.pid);
       autoUpdater.on("before-quit-for-update", () => app.releaseSingleInstanceLock());
       let cleaned = false;
       app.on("before-quit", event => {

@@ -6,7 +6,7 @@ import { collectWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/wor
 import { Card, Switch } from "./SettingsPrimitives";
 import { WorkspaceBackupRestartNotice, WorkspaceBackupSummaryView } from "./WorkspaceBackupSettings";
 
-type BackupBridge = NonNullable<NonNullable<Window["ogb"]>["companyBackups"]>;
+type BackupBridge = NonNullable<NonNullable<Window["psv"]>["companyBackups"]>;
 type BackupList = Awaited<ReturnType<BackupBridge["list"]>>;
 type Dialog = { kind: "create" | "schedule" } | { kind: "restore" | "delete"; entry: CompanyBackupEntry };
 const inputClass = "ui-field mt-1";
@@ -23,8 +23,8 @@ const dateLabel = (entry: CompanyBackupEntry) => {
 
 /** Security: local connection snapshots are allowed here; cloud calls start only below the capability gate. */
 export function CompanyBackupSettings() {
-  const organization = window.ogb?.remoteClient?.active ? undefined : window.ogb?.organization;
-  const bridge = organization ? window.ogb?.companyBackups : undefined;
+  const organization = window.psv?.organization;
+  const bridge = organization ? window.psv?.companyBackups : undefined;
   const [connection, setConnection] = useState<ManagedDesktopState | null>(null);
   const generation = useRef(0);
   const revision = useRef(0);

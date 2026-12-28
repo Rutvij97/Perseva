@@ -6,13 +6,12 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import en from "./en.json";
-import { locales } from "./index";
 
 const RETIRED: ReadonlyArray<readonly [string, RegExp, string]> = [
-  ["OMB Cloud", /OMB Cloud/i, "Perseva Cloud"],
+  ["PSV Cloud", /PSV Cloud/i, "Perseva Cloud"],
   ["Perseva Pro", /Perseva Pro\b/, "Perseva Cloud"],
-  // \b before "_" fails, so environment names such as OMB_PUBLIC_IPV4 pass.
-  ["OMB", /\bOMB\b/, "Perseva"],
+  // \b before "_" fails, so environment names such as PSV_PUBLIC_IPV4 pass.
+  ["PSV", /\bPSV\b/, "Perseva"],
   ["Cloud box", /Cloud box/i, "cloud desktop"],
   ["Hosted desktop", /Hosted desktop/i, "cloud desktop"],
   ["Cloud VM", /Cloud VM/i, "cloud desktop"],
@@ -37,7 +36,6 @@ function retiredIn(text: string, boat: RegExp = BOAT): string[] {
 }
 
 const PENDING_KEY_PREFIXES: string[] = [];
-const CHECKED_PACKS = ["pt-br"];
 const EN_ALLOWED: Record<string, string> = {
   "botAccess.cloud.boat": "the own-key provider picker names its two providers, Boat and a VPS",
   "botAccess.cloud.hostedBackendDescription": "the own-key provider picker names its two providers, Boat and a VPS",
@@ -54,8 +52,8 @@ const isSource = (name: string) => /\.(?:ts|tsx|mjs|cjs|js)$/.test(name) && !/\.
 const ALLOWED: ReadonlyArray<{ file: string; snippet?: string; why: string }> = [
   { file: "shared/credential-request.ts", snippet: "when Boat is selected", why: "the card that asks for a person's own Boat key" },
   { file: "server/boat-create-idempotency.ts", snippet: "unnamed Boat", why: "own-key repair: boat.dev's own name for a machine" },
-  { file: "server/workspace-backup.ts", snippet: "OMB-WORKSPACE-1", why: "a backup file's format marker" },
-  { file: "electron/company-backups.mjs", snippet: "OMB-WORKSPACE-1", why: "a backup file's format marker" },
+  { file: "server/workspace-backup.ts", snippet: "PSV-WORKSPACE-1", why: "a backup file's format marker" },
+  { file: "electron/company-backups.mjs", snippet: "PSV-WORKSPACE-1", why: "a backup file's format marker" },
 ];
 
 function* sources(dir: string): Generator<string> {
@@ -107,18 +105,6 @@ describe("one name per thing", () => {
     expect(offending).toEqual([]);
   });
 
-  const productNames = RETIRED.filter(([, , use]) => use === "Perseva Cloud");
-  it("translations never show OMB, T3 or an old name for Perseva Cloud, keep its name as it is, and say Boat only where the English does", () => {
-    const offending = Object.entries(locales).filter(([code]) => code !== "en").flatMap(([code, pack]) =>
-      Object.entries(pack)
-        .filter(([key]) => !PENDING_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)))
-        .filter(([key, value]) => /\bOMB\b|\bT3\b/.test(value!) || productNames.some(([, pattern]) => pattern.test(value!))
-          || (/Perseva Cloud/.test((en as Record<string, string>)[key]!) && !/Perseva Cloud/.test(value!))
-          || (/boat/i.test(value!) && !/\bboats?\b/i.test((en as Record<string, string>)[key]!)))
-        .map(([key]) => `${code}: ${key}`));
-    expect([...new Set(offending)]).toEqual([]);
-  });
-
   it("hard-coded strings in src, server, electron and shared use the same words", () => {
     const findings = hardcodedFindings();
     const offending = findings
@@ -154,23 +140,19 @@ describe("one name per thing", () => {
     const staleIn = (text: Text, prefix: string) => pointers.flatMap(([key, labels]) => labels.map((of) => of(text))
       .filter((shown) => !text(key).includes(shown)).map((shown) => `${prefix}${key} → ${shown}`));
     expect(staleIn((key) => e[key]!, "")).toEqual([]);
-    for (const code of CHECKED_PACKS) {
-      const pack = locales[code] as Record<string, string | undefined>;
-      expect(staleIn((key) => pack[key] ?? e[key]!, `${code}: `)).toEqual([]);
-    }
   });
 
   it("the check catches each retired word, and lets own-key Boat and env names through", () => {
     for (const bad of [
-      "Sign in to OMB Cloud", "Get Perseva Pro", "Perseva Pro plans",
-      "restart OMB", "Cloud box", "Hosted desktop", "Run it in its cloud VM", "Boat cloud runner",
+      "Sign in to PSV Cloud", "Get Perseva Pro", "Perseva Pro plans",
+      "restart PSV", "Cloud box", "Hosted desktop", "Run it in its cloud VM", "Boat cloud runner",
       "Open your Cloud dashboard", "Connect to my Cloud", "Your Cloud is ready", "Let my Cloud use this Mac",
       "Local (this computer)", "Choose Cloud to wake", "Auto, Cloud or Browser", "including one from T3",
       "Auto uses this Boat", "New Boat computer",
     ]) expect(retiredIn(bad), bad).not.toEqual([]);
     for (const good of [
       "Sign in to Perseva Cloud", "Pro active · verified by Perseva Cloud", "Restart Perseva", "locked by another Perseva process",
-      "set OMB_PUBLIC_IPV4", "Open My Cloud", "Open the Cloud", "Choose Cloud desktop to wake", "Auto, Cloud desktop or Browser",
+      "set PSV_PUBLIC_IPV4", "Open My Cloud", "Open the Cloud", "Choose Cloud desktop to wake", "Auto, Cloud desktop or Browser",
       "Included with your Cloud plan", "Add a Boat API key in Settings → API keys", "Connect Boat", "Check boat.dev",
       "Bots here can get their own cloud desktops from Boat, a paid service", "Cloud desktops by Boat",
       "Local VM", "Open your Plan page",

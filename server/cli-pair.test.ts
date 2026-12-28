@@ -6,7 +6,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 
 const mocks = vi.hoisted(() => ({
   readCliStartup: vi.fn(),
-  createTunnelAccount: vi.fn(), describeTunnelAccount: vi.fn(), tailscaleStatus: vi.fn(),
+  tailscaleStatus: vi.fn(),
   ui: { log: vi.fn(), choose: vi.fn(), ask: vi.fn(), secret: vi.fn(), confirm: vi.fn() },
 }));
 vi.mock("./cli-setup.ts", () => ({ readCliStartup: mocks.readCliStartup }));
@@ -16,11 +16,6 @@ vi.mock("./cli-prompts.ts", async (original) => ({
 vi.mock("./tailscale.ts", () => ({
   tailscaleStatus: mocks.tailscaleStatus,
   tailscaleServe: vi.fn(), clearLeftoverTailscaleServe: vi.fn(), explainTailscaleFailure: vi.fn(),
-}));
-vi.mock("./tunnel.ts", () => ({
-  createTunnelAccount: mocks.createTunnelAccount, describeTunnelAccount: mocks.describeTunnelAccount,
-  cleanupTunnelOrigin: vi.fn(), createTunnelOrigin: vi.fn(), describeTunnelState: vi.fn(),
-  ensureCloudflared: vi.fn(), guardianEntry: vi.fn(), startTunnel: vi.fn(), tunnelAccess: vi.fn(),
 }));
 
 const advertisedOrigin = "https://current.example.test";
@@ -38,14 +33,12 @@ beforeEach(() => {
   vi.resetAllMocks();
   // The shared test setup supplies a throwaway HOME before module imports.
   dataDir = mkdtempSync(join(process.env.HOME!, "cli-pair-"));
-  vi.stubEnv("OMB_DATA_DIR", dataDir);
-  options = { command: "pair", port: 18451, dataDir, tailscale: false, tunnel: false, client: false, pair: true, json: false };
+  vi.stubEnv("PSV_DATA_DIR", dataDir);
+  options = { command: "pair", port: 18451, dataDir, tailscale: false, client: false, pair: true, json: false };
   publicUrl = advertisedOrigin;
   remoteWorkspaceId = workspaceId;
   for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: true, configurable: true });
   mocks.ui.choose.mockResolvedValue(0);
-  mocks.createTunnelAccount.mockReturnValue({ credentials: { read: () => ({}) } });
-  mocks.describeTunnelAccount.mockReturnValue({ address: "https://old-tunnel.example.test", email: "fixture@example.test" });
   mocks.tailscaleStatus.mockResolvedValue({ status: { dnsName: "old-tailnet.example.test" } });
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -145,7 +138,7 @@ describe("perseva pair", () => {
 });
 
 describe("the phone-app link `perseva pair --phone android` scans", () => {
-  const credential = `omb_pair_${"b".repeat(43)}`;
+  const credential = `psv_pair_${"b".repeat(43)}`;
   const serverName = "Miguel's computer";
   const pairingResponse = (fields: Record<string, unknown>) => {
     fetchMock.mockImplementation(async (input, init) => {
@@ -167,9 +160,9 @@ describe("the phone-app link `perseva pair --phone android` scans", () => {
   });
 
   it("keeps a proxy path in the web link", async () => {
-    pairingResponse({ url: `https://proxy.example.test/omb/pair#code=${code}`, inviteUrl: null });
+    pairingResponse({ url: `https://proxy.example.test/psv/pair#code=${code}`, inviteUrl: null });
     expect(await runPair({ ...options, label: "Pixel" })).toBe(0);
-    expect(printed()).toContain(`https://proxy.example.test/omb/pair#code=${code}`);
+    expect(printed()).toContain(`https://proxy.example.test/psv/pair#code=${code}`);
   });
 });
 

@@ -574,26 +574,14 @@ describe("Store", () => {
     expect(greeting(store.createBot({ soul: "  \n", description: " " }))?.setupOffer).toBe(true);
   });
 
-  it("puts the setup card's answers, in the app's language, on a blank bot's greeting only", () => {
-    let language = "en";
-    const store = new Store(selection, undefined, undefined, () => language);
+  it("puts the setup card's answers on a blank bot's greeting only", () => {
+    const store = new Store(selection);
     const greeting = (bot: BotRecord) => store.messagesFor(bot.threadId)[0];
     expect(greeting(store.createBot())?.setupChoices).toEqual([
       "Research and digging into topics", "Keeping an eye on things for me", "Email, calendar and messages",
       "Bookings, shopping and errands", "Data, spreadsheets and reports",
     ]);
     expect(greeting(store.createBot({ description: "Files bugs." }))?.setupChoices).toBeUndefined();
-    language = "es-MX";
-    expect(greeting(store.createBot())?.setupChoices?.[0]).toBe("Investigar y profundizar en temas");
-  });
-
-  it("reads the current language when creating a bot", () => {
-    let language = "en";
-    const store = new Store(selection, undefined, undefined, () => language);
-    language = "pt-BR";
-
-    const bot = store.createBot();
-    expect(store.messagesFor(bot.threadId)[0]?.text).toBe(`Oi, eu sou ${bot.name}. O que você gostaria que eu fizesse?`);
   });
 
   it("greets the person by the first name they have given by the time the bot is created", () => {
@@ -1209,32 +1197,33 @@ describe("Store", () => {
     expect(reloadedAgain.bot(suffixed.id)?.browserProfile).toBe("work-2");
   });
 
-  it("promotes task-only provider tool grants to the bot default", () => {
+  it("takes a grant removed from the bot off every conversation, and a restart does not bring it back", () => {
+    const issues = "provider-tool:claude:linear:list_issues:config-one";
+    const comments = "provider-tool:claude:linear:list_comments:config-one";
     const store = new Store(selection);
     const bot = store.createBot();
     const first = store.activeTask(bot.id)!;
+    store.patchBot(bot.id, { alwaysAllow: [issues, comments] });
+    store.patchTask(bot.id, first.threadId, { alwaysAllow: [issues, comments] });
     const second = store.createTask(bot.id)!;
-    store.patchTask(bot.id, first.threadId, {
-      alwaysAllow: ["provider-tool:claude:linear:list_issues:config-one", "Bash:git status"],
-    });
-    store.patchTask(bot.id, second.threadId, {
-      alwaysAllow: ["provider-tool:claude:linear:list_comments:config-one"],
-    });
+    expect(second.alwaysAllow).toEqual([issues, comments]);
+
+    store.patchBot(bot.id, { alwaysAllow: [comments] });
+    expect(store.grantStands(bot.id, issues)).toBe(false);
+    expect(store.grantStands(bot.id, comments)).toBe(true);
+    for (const task of store.bot(bot.id)!.tasks!) expect(task.alwaysAllow).toEqual([comments]);
 
     const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.alwaysAllow).toEqual([
-      "provider-tool:claude:linear:list_comments:config-one",
-      "provider-tool:claude:linear:list_issues:config-one",
-    ]);
-    expect(reloaded.createTask(bot.id)?.alwaysAllow).toEqual([
-      "provider-tool:claude:linear:list_comments:config-one",
-      "provider-tool:claude:linear:list_issues:config-one",
-    ]);
+    expect(reloaded.bot(bot.id)?.alwaysAllow).toEqual([comments]);
+    for (const task of reloaded.bot(bot.id)!.tasks!) expect(task.alwaysAllow).toEqual([comments]);
+    expect(reloaded.createTask(bot.id)?.alwaysAllow).toEqual([comments]);
+  });
 
-    const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
-    expect(persisted.find((candidate) => candidate.id === bot.id)?.alwaysAllow).toEqual(
-      reloaded.bot(bot.id)?.alwaysAllow,
-    );
+  it("does not turn a grant kept only on a conversation into the bot's own at start", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    store.patchTask(bot.id, store.activeTask(bot.id)!.threadId, { alwaysAllow: ["provider-tool:claude:linear:list_issues:config-one"] });
+    expect(new Store(selection).bot(bot.id)?.alwaysAllow ?? []).toEqual([]);
   });
 
   it("persists a bot's effort level across a restart, defaulting to unset", () => {
@@ -1269,7 +1258,7 @@ describe("Store", () => {
     const store = new Store(selection);
     const chief = store.createBot({ name: "Chief", section: "Ops" });
     store.patchBot(chief.id, { chiefOfStaff: true });
-    const folder = mkdtempSync(join(tmpdir(), "omb-store-cwd-"));
+    const folder = mkdtempSync(join(tmpdir(), "psv-store-cwd-"));
     store.applyTeamSetup({ version: 1, requestId: "setup-cwd", botId: chief.id, threadId: chief.threadId,
       reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [], operations: [
         { action: "create", botId: "cwd-bot", threadId: "cwd-thread", fields: { name: "Foldered", section: "Ops", modelSelection: selection(), cwd: folder } },

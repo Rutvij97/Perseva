@@ -37,7 +37,6 @@ A phone cannot connect to this computer's `localhost` address. The harness also 
 
 Choose one connection method:
 
-- **Managed HTTPS address:** setup asks explicit permission for a public endpoint through Cloudflare and a possible connector download. Device pairing protects chat and settings; the pairing page and basic server identity remain publicly reachable. Sign in to an **Perseva account** using an emailed code, or reuse this machine's saved account. This account is separate from ChatGPT, Claude, or an API-provider account. The connection stays active while Perseva runs.
 - **Existing Tailscale:** both computer and phone must already be signed in to the same tailnet, with HTTPS certificates enabled. Setup asks before enabling HTTPS serving to that tailnet; it does not install or sign in to Tailscale for you.
 - **Existing HTTPS address (advanced):** supply the origin of a reverse proxy you already configured, such as `https://perseva.example.com`. Do not paste a password, path, query, or pairing code. Entering an address does not create the proxy or open a LAN listener.
 
@@ -48,7 +47,7 @@ After the connection is ready:
 
 Choose **Connect** on the phone. Scanning alone is not a successful pairing. The code is private, single-use, and works for 10 minutes. Guided phone pairing grants client access for chat and approvals, not settings or pairing administration.
 
-If the workspace starts but its HTTPS check fails, the local workspace remains usable and no phone code is created. Fix the connection and run `perseva pair` in another terminal to try again. A missing account, connector, or Tailscale prerequisite can prevent startup; follow the printed error, or use `perseva --local`. To add phone access after skipping it, stop the server, run `perseva setup`, then start it again.
+If the workspace starts but its HTTPS check fails, the local workspace remains usable and no phone code is created. Fix the connection and run `perseva pair` in another terminal to try again. A missing Tailscale prerequisite can prevent startup; follow the printed error, or use `perseva --local`. To add phone access after skipping it, stop the server, run `perseva setup`, then start it again.
 
 ## Commands
 
@@ -64,23 +63,22 @@ The examples below assume a global install; prefix them with `npx` otherwise.
 | `perseva pair` | Create another phone invitation while the configured workspace and HTTPS connection are running. |
 | `perseva devices` | List paired devices; `perseva devices revoke ID` signs one out. |
 | `perseva serve` | Start without onboarding prompts or automatic browser opening; specify remote-access flags explicitly for a service. |
-| `perseva login` | Sign in to a Perseva account for `--tunnel`; this does not sign in to an AI provider or start the tunnel. |
 
-`start` accepts the same server options as `serve`, including `--port`, `--data-dir`, `--tailscale`, `--tunnel`, and `--public-url`. Keep using your custom data directory and port when starting or pairing:
+`start` accepts the same server options as `serve`, including `--port`, `--data-dir`, `--tailscale`, `--domain`, and `--public-url`. Keep using your custom data directory and port when starting or pairing:
 
 ```sh
-perseva setup --data-dir /path/to/omb-data --port 8799
-perseva --data-dir /path/to/omb-data --port 8799
+perseva setup --data-dir /path/to/psv-data --port 8799
+perseva --data-dir /path/to/psv-data --port 8799
 ```
 
 Setup needs an interactive terminal. Later starts can run without one once setup is complete. Stop a running server before changing its setup or access mode: `--local` does not turn off a remote connection belonging to a server that is already running. You do not need to delete configuration, bots, or conversations to reconfigure it.
 
 ## Credentials and cancellation
 
-API keys are hidden while typed or pasted. New API connections save their key in the data directory's `config.json` as **plaintext, not encrypted**, with owner-only permissions (`0600`) on Unix. Managed-access account credentials in `tunnel-account.json` are also plaintext with `0600` permissions on Unix. Keep these files and backups private. Native provider sign-in credentials are managed by the provider's own CLI.
+API keys are hidden while typed or pasted. New API connections save their key in the data directory's `config.json` as **plaintext, not encrypted**, with owner-only permissions (`0600`) on Unix. Keep this file and its backups private. Native provider sign-in credentials are managed by the provider's own CLI.
 
 The packaged desktop app does not keep your AI provider and service keys there: it encrypts them with the operating system (Keychain on macOS, DPAPI on Windows, the system secret store on Linux, where a desktop without one gets only Electron's fixed-key obfuscation) in `credentials.bin` and moves keys it finds in `config.json` into that store at startup. Keys entered through this CLI setup, OpenCode provider keys, keys given to one engine (`environment` or `key`), and MCP header values stay plaintext in `config.json`, on desktop too. `mcp-oauth.json` is also plaintext.
 
-Ctrl-C during AI setup leaves unsaved OMB changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved, exits without starting a server, and does not undo an account sign-in already completed. Run `perseva setup` to continue; no destructive reset is needed.
+Ctrl-C during AI setup leaves unsaved PSV changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved, and exits without starting a server. Run `perseva setup` to continue; no destructive reset is needed.
 
 For remote access and background deployment options, see [self-hosting](self-hosting.md) and [the VPS guide](deploy-vps.md).

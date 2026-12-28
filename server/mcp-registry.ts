@@ -20,7 +20,7 @@ export interface McpRunsOn {
  * and the pointer is resolved when the server starts or is called. */
 export interface StoredStdioMcpServer extends StdioMcpSpec {
   enabled: boolean;
-  /** Characters of one tool result allowed into context; 0 = never trim, absent = OMB_MCP_RESULT_BUDGET, else 8,000. */
+  /** Characters of one tool result allowed into context; 0 = never trim, absent = PSV_MCP_RESULT_BUDGET, else 8,000. */
   resultBudget?: number;
   runsOn?: McpRunsOn;
   /** The id of the bot whose own server this is: its program or files are in that bot's folder, so it starts only for
@@ -100,10 +100,10 @@ const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/;
 
 /** Codex exposes MCP env names through one app-server process: a custom server claiming one could take a built-in proxy's bearer. */
 export function isHarnessOwnedMcpEnvName(name: string): boolean {
-  return name === "ELECTRON_RUN_AS_NODE" || name.startsWith("OMB_") || name.startsWith("OGB_");
+  return name === "ELECTRON_RUN_AS_NODE" || name.startsWith("PSV_") || name.startsWith("PSV_");
 }
 
-/** Codex shares one environment across MCP children: OMB_/OGB_ carry bearers, and ELECTRON_RUN_AS_NODE may only repeat the "1" the harness proxies need. */
+/** Codex shares one environment across MCP children: PSV_/PSV_ carry bearers, and ELECTRON_RUN_AS_NODE may only repeat the "1" the harness proxies need. */
 export function isReservedMcpEnvEntry(name: string, value: string): boolean {
   if (name === "ELECTRON_RUN_AS_NODE") return value !== "1";
   return isHarnessOwnedMcpEnvName(name);
@@ -111,7 +111,7 @@ export function isReservedMcpEnvEntry(name: string, value: string): boolean {
 
 /** Custom command servers as Codex mounts them, with new MCP children every turn: the host's restart count (MCP_RESTART_ENV)
  * only tells an engine that keeps servers across turns to start a new one, so it is dropped here instead of failing every
- * turn as an OMB_ name; any other reserved variable is refused. */
+ * turn as an PSV_ name; any other reserved variable is refused. */
 export function perTurnCustomMcp<T extends { integrations?: { custom?: Record<string, McpServerSpec> } }>(turn: T): T {
   if (!turn.integrations?.custom) return turn;
   const custom = { ...turn.integrations.custom };
@@ -142,6 +142,10 @@ function headerError(name: string, value: string): string | null {
 }
 
 /** Credentials belong in a write-only header, not in the address the listing shows. */
+function originOf(value: string): string | null {
+  try { return new URL(value).origin; } catch { return null; }
+}
+
 function urlError(value: string): string | null {
   let parsed: URL;
   try {
@@ -312,11 +316,17 @@ function parseRemote(raw: unknown, mutation: boolean, existing?: StoredMcpServer
   if (Object.keys(incoming).length > MAX_HEADERS) {
     return { ok: false, error: `Use at most ${MAX_HEADERS} headers.` };
   }
-  const headers = resolveSecrets(incoming, existing && isRemoteMcpServer(existing) ? existing.headers : undefined);
+  // A saved secret goes only to the site it was saved for: moved to another one, each has to be entered again.
+  const saved = existing && isRemoteMcpServer(existing) && originOf(existing.url) === originOf(parsed.data.url) ? existing : undefined;
+  if (existing && isRemoteMcpServer(existing) && !saved) {
+    const kept = Object.entries(incoming).find(([, value]) => value === true)?.[0] ?? (parsed.data.oauth?.clientSecret === true ? "the client secret" : undefined);
+    if (kept) return { ok: false, error: `The address now points to a different site. Enter ${kept} again, or remove it.` };
+  }
+  const headers = resolveSecrets(incoming, saved?.headers);
   if (!headers.ok) return headers;
   const invalidHeader = Object.entries(headers.values).map(([name, value]) => headerError(name, value)).find((error) => error !== null);
   if (invalidHeader) return { ok: false, error: invalidHeader };
-  const oauth = resolveOAuthClient(parsed.data.oauth, existing && isRemoteMcpServer(existing) ? existing.oauth : undefined);
+  const oauth = resolveOAuthClient(parsed.data.oauth, saved?.oauth);
   if (!oauth.ok) return oauth;
   return {
     ok: true,

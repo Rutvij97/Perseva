@@ -73,7 +73,6 @@ export function BotContextMenu({
   const member = admin === false;
   const mayMove = useMayMoveBots();
   const clearThreads = useDeleteAllThreads(simpleMenu);
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const bot = shown ? state.bots.find((b) => b.id === shown.botId) : undefined;
   const team = useTeamPeople();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -245,7 +244,7 @@ export function BotContextMenu({
         { disabled: readingBotId !== null, keepOpen: true },
       )
       : item(<BellDot size={16} className="text-ink-secondary" />, t("sidebar.bot.simple.markUnread"), () => dispatch({ type: "markUnread", botId: bot.id }));
-    const moreItems = remoteClient ? [editProfile, owner, ...deleteAll] : [
+    const moreItems = [
       editProfile,
       team ? null : chiefItem(),
       member ? null : item(<Copy size={16} className="text-ink-secondary" />, t("sidebar.bot.duplicate"), () => dispatch({ type: "duplicateBot", botId: bot.id })),
@@ -259,12 +258,12 @@ export function BotContextMenu({
       openBotSettings(dispatch, "history", { botId: bot.id, anchor: "conversations" });
     });
     const openTask = state.selectedId === bot.id ? bot.tasks?.find((task) => task.threadId === bot.threadId) : undefined;
-    const setMain = remoteClient || admin !== true || !openTask || openTask.routineRunId || openTask.private || isArchived(openTask) ? null : item(
+    const setMain = admin !== true || !openTask || openTask.routineRunId || openTask.private || isArchived(openTask) ? null : item(
       <Star size={16} className="text-ink-secondary" />, t("sidebar.bot.simple.setMainThread"),
       () => dispatch({ type: "updateBot", botId: bot.id, patch: { mainThreadChoice: bot.threadId } }),
       bot.mainThreadId === bot.threadId ? { disabled: true, hint: t("sidebar.bot.simple.isMainThread") } : undefined,
     );
-    const share = remoteClient || admin !== true || !openTask || openTask.routineRunId || openTask.private || isArchived(openTask) || !shareableConversations(bot).some((one) => one.id === bot.threadId) ? null : item(<UserPlus size={16} className="text-ink-secondary" />, t("sidebar.bot.simple.shareWithClient"), () => { askToShare(bot.id, bot.threadId); dispatch({ type: "toggleAppSettings", open: true, section: "clients" }); });
+    const share = admin !== true || !openTask || openTask.routineRunId || openTask.private || isArchived(openTask) || !shareableConversations(bot).some((one) => one.id === bot.threadId) ? null : item(<UserPlus size={16} className="text-ink-secondary" />, t("sidebar.bot.simple.shareWithClient"), () => { askToShare(bot.id, bot.threadId); dispatch({ type: "toggleAppSettings", open: true, section: "clients" }); });
     const threads = [divider("threads"), newThread, viewThreads, setMain, share];
     const moreRow = flyoutButton("more", moreRef, <MoreHorizontal size={16} className="text-ink-secondary" />, t("sidebar.bot.more"));
     const leave = bot.defaultBot ? [<HideDefaultBotItem key="hide" bot={bot} onDone={onClose} className={MENU_ITEM} />] : member ? [] : [
@@ -298,7 +297,7 @@ export function BotContextMenu({
         style={{ top: shown.y, left: shown.x }}
         className={cn("fixed z-40 max-h-[calc(100dvh-16px)] w-max min-w-[198px] max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain", MENU_SHEET, motion.className)} {...motion.exitProps}
       >
-        {remoteClient ? [moveToSection, ...threads, ...(rename ? [divider("rename"), rename] : []), divider("copy"), copyId, moreRow] : [
+        {[
           item(
             bot.pinned ? <PinOff size={16} className="text-ink-secondary" /> : <Pin size={16} className="text-ink-secondary" />,
             bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"),
@@ -368,19 +367,7 @@ export function BotContextMenu({
       {!member && item(<Trash2 size={16} />, t("task.deleteAll"), () => clearThreads.ask(bot.id), { danger: true })}
       {divider("threads")}
       {team && mayChangeOwner(bot, team) && item(<Users size={16} className="text-ink-secondary" />, ownerMenuLabel(bot, team), () => pickOwnerOf([bot], team, shown))}
-      {remoteClient ? [
-        mayMove && item(<FolderPlus size={16} className="text-ink-secondary" />, t("sidebar.bot.moveToSection"), () => {
-          onClose();
-          onMoveToSection(bot.id);
-        }),
-        item(<Pencil size={16} className="text-ink-secondary" />, t("sidebar.bot.editProfile"), () => {
-          openForSettings();
-          if (!state.settingsOpen) dispatch({ type: "toggleSettings", open: true });
-        }),
-        item(<ClipboardCopy size={16} className="text-ink-secondary" />, t("sidebar.copyConversationId"), () => {
-          void copyText(bot.threadId);
-        }),
-      ] : [
+      {[
         item(
           bot.pinned ? <PinOff size={16} className="text-ink-secondary" /> : <Pin size={16} className="text-ink-secondary" />,
           bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"),

@@ -276,7 +276,7 @@ beforeEach(() => {
   fixture.places = {
     cloud: [true, true, "Cloud desktop"], vm: [true, true, "Private desktop"], local: [true, true, "Your screen"], browser: [true, true, "Web pages only"],
   };
-  (window as unknown as { ogb?: unknown }).ogb = undefined;
+  (window as unknown as { psv?: unknown }).psv = undefined;
 });
 
 describe("the bot panel in Simple mode", () => {
@@ -973,7 +973,7 @@ describe("the Computer tab", () => {
     const setItem = vi.fn();
     vi.stubGlobal("localStorage", { getItem: () => null, setItem });
     click(find(rendered, "data-panel-action", "open-computer"));
-    expect(setItem).toHaveBeenLastCalledWith("omb-computer-panel-view:scout", "computer");
+    expect(setItem).toHaveBeenLastCalledWith("psv-computer-panel-view:scout", "computer");
     expect((fixture.dispatch as ReturnType<typeof vi.fn>).mock.calls.slice(-2)).toEqual([
       [{ type: "toggleSettings", open: false }],
       [{ type: "toggleComputer", open: true }],
@@ -1099,7 +1099,8 @@ describe("the drill-in pages", () => {
     expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "write" } }, composio: true });
     patch.mockReset();
     click(find(body("apps", makeBot({ composio: false, connectorScopes: { apps: { slack: "write" } } })), "aria-label", "Scout can use Gmail"));
-    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { slack: "write", gmail: "write" } }, composio: true });
+    // An earlier list is not brought back: every switch read off, so only the one turned on is granted.
+    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "write" } }, composio: true });
   });
 
   it("says what it knows about the apps: checking, unreadable, empty or unusable, and leads to the catalog", () => {
@@ -1269,7 +1270,7 @@ describe("the drill-in pages", () => {
 
   it("keeps the bot's own private folder, or a folder chosen with the native picker, saved through the bot route", async () => {
     const pickFolder = vi.fn(() => Promise.resolve("/Users/omkar/Projects/site"));
-    (window as unknown as { ogb: unknown }).ogb = { pickFolder };
+    (window as unknown as { psv: unknown }).psv = { pickFolder };
     const rendered = body("folder");
     expect(find(rendered, "data-panel-choice", "private").props.checked).toBe(true);
     expect(find(rendered, "data-panel-choice", "pick").props.checked).toBe(false);

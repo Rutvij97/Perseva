@@ -11,9 +11,9 @@ import { detectBox } from "./bot-box/detect.ts";
 import { boxUploadsDir, bwrapArgs, planBox } from "./bot-box/plan.ts";
 import { attachmentsForBox } from "./box-attachments.ts";
 
-const detection = detectBox({ env: { ...process.env, OMB_BOT_BOX: "1" } });
+const detection = detectBox({ env: { ...process.env, PSV_BOT_BOX: "1" } });
 const available = detection.box === "bwrap" && detection.tools !== null;
-const root = mkdtempSync(join(tmpdir(), "omb-box-attach-"));
+const root = mkdtempSync(join(tmpdir(), "psv-box-attach-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const home = join(root, "home"), dataDir = join(home, ".perseva"), uploads = join(dataDir, "attachments");

@@ -8,12 +8,13 @@ type Run = (args: string[], timeoutMs?: number) => Promise<{ stdout: string }>;
  * "alive" asks the driver one question over its socket: enough before a turn, between steps and while waiting for a
  * start, where the container was already proved whole. "full" also checks the driver's version, its own health report
  * and that a real picture of the whole screen comes back: for the settings page, after a create or start, and after a
- * failure. Returns null when ready, else why not.
+ * failure. "answers" is "full" without reading the picture back: for a desktop on another server, where the picture
+ * would cross the network on every check. Returns null when ready, else why not.
  */
-export async function desktopProblem(run: Run, container: string, depth: "alive" | "full"): Promise<string | null> {
+export async function desktopProblem(run: Run, container: string, depth: "alive" | "answers" | "full"): Promise<string | null> {
   const cua = (args: string[]) => cuaExecArgs(args, { container });
   try {
-    if (depth === "full") {
+    if (depth !== "alive") {
       const expected = `cua-driver ${CUA_DRIVER_VERSION}`;
       const version = await run(cua(["--version"]), 8000);
       if (version.stdout.trim() !== expected) throw new Error(`expected ${expected}`);
@@ -28,6 +29,10 @@ export async function desktopProblem(run: Run, container: string, depth: "alive"
       (report.overall !== "ok" && report.overall !== "degraded")
     ) {
       throw new Error(`Cua health report is ${report.overall ?? "invalid"}`);
+    }
+    if (depth === "answers") {
+      await run(cua(["call", "get_desktop_state", "{}", "--socket", CUA_SOCKET]), 20_000);
+      return null;
     }
     const shot = "/tmp/perseva-readiness.png";
     await run(cua(["call", "get_desktop_state", "{}", "--socket", CUA_SOCKET, "--screenshot-out-file", shot]), 20_000);

@@ -37,6 +37,8 @@ export interface LoginMailCodesDeps {
   cfg(): AppConfig;
   composio: Pick<typeof Composio, "configured" | "connectedServices" | "relayMcp">;
   appAllowed(slug: string): boolean;
+  /** The connected apps kept for other bots, which this one may not read (server/kept-apps.ts). */
+  keptFrom?(bot: { id: string; section?: string }): string[];
   /** The IMAP mailboxes this bot may read. */
   imapAccounts(bot: Bot): readonly EmailAccount[];
   imapGuard: EmailGuard;
@@ -66,7 +68,7 @@ export function createLoginMailCodes(deps: LoginMailCodesDeps) {
 
   const usedKey = (site: string, code: string) => createHash("sha256").update(`${site}\0${code}`).digest("hex");
   const forgetOld = (map: Map<string, number>, before: number) => { for (const [key, at] of map) if (at < before) map.delete(key); };
-  const mayRead = (bot: Bot, app: MailApp): boolean => deps.appAllowed(app) && READS[app].every((slug) =>
+  const mayRead = (bot: Bot, app: MailApp): boolean => deps.appAllowed(app) && !deps.keptFrom?.(bot).includes(app) && READS[app].every((slug) =>
     connectorAccessDecision(bot.connectorScopes, [{ slug }], [app]).ok && evaluateConnectorTools([slug], bot.connectorTools, [app]).allowed);
 
   function imapBox(account: EmailAccount): CodeMailbox {

@@ -23,7 +23,7 @@ function scriptedEngine(batches: MeetingEvent[][]) {
 }
 
 function setup(engine: MeetingEngine, overrides: Partial<MeetingDeps> = {}) {
-  const dataDir = mkdtempSync(join(tmpdir(), "omb-meetings-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "psv-meetings-"));
   const followUps: string[] = [];
   const said: string[] = [];
   const cards: string[] = [];
@@ -83,6 +83,8 @@ describe("meetings", () => {
     const { meetings } = setup(engine);
     const first = meetings.join({ botId: "b1", botName: "Ada", threadId: "t1", owner: "b1", link: MEET });
     expect(meetings.join({ botId: "b1", botName: "Ada", threadId: "t1", owner: "b1", link: MEET })).toEqual({ record: first.record, already: true });
+    // Another conversation asking for the same meeting learns neither its id nor how it stands.
+    expect(() => meetings.join({ botId: "b1", botName: "Ada", threadId: "t2", owner: "b1", link: MEET })).toThrow(/another conversation/);
     expect(meetings.keepsAwake("b1")).toBe(true);
     expect(meetings.keepsAwake("b2")).toBe(false);
     await until(() => first.record.phase === "ended");

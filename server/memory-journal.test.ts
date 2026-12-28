@@ -119,6 +119,13 @@ describe("unifiedDiff", () => {
     expect(diff.removed).toBe(2000);
   });
 
+  it("masks a key before the cap can cut it in half", () => {
+    const key = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ";
+    const diff = unifiedDiff("", `${"x".repeat(60)}\nthe key is ${key}\n${"more\n".repeat(200)}`, "MEMORY.md", 110);
+    expect(diff.truncated).toBe(true);
+    expect(diff.text).not.toContain("sk-ant-api03-abcdefgh");
+  });
+
   it("still counts correctly when the files are too big for an LCS table", () => {
     const a = Array.from({ length: 2500 }, (_, i) => `a${i}`).join("\n");
     const b = Array.from({ length: 2500 }, (_, i) => `b${i}`).join("\n");
@@ -254,6 +261,22 @@ describe("revertMemoryChange", () => {
     expect(readMemoryDoc(bot, "memory/plan.md").text).toBe("first\nsecond\n");
     expect(revertMemoryChange(bot, edited.entry!.id).ok).toBe(true);
     expect(readMemoryDoc(bot, "memory/plan.md").text).toBe("first\n");
+  });
+
+  it("undoes only the newest change to MEMORY.md, so notes added since an old one are not lost", async () => {
+    const bot = freshBot();
+    ensureWorkspace(bot);
+    const first = journalMemoryWrite(bot, MEMORY_INDEX, "- one\n", { actor: "bot", via: "turn" });
+    const second = journalMemoryWrite(bot, MEMORY_INDEX, "- one\n- two\n", { actor: "bot", via: "turn" });
+    await flushMemoryJournal(bot);
+    expect(revertMemoryChange(bot, first.entry!.id)).toMatchObject({ ok: false, status: 409 });
+    expect(readMemoryDoc(bot, MEMORY_INDEX).text).toBe("- one\n- two\n");
+    expect(revertMemoryChange(bot, second.entry!.id).ok).toBe(true);
+    expect(readMemoryDoc(bot, MEMORY_INDEX).text).toBe("- one\n");
+    // The newer change is undone, so the file reads as the first one left it: that one can be undone in turn.
+    await flushMemoryJournal(bot);
+    expect(revertMemoryChange(bot, first.entry!.id).ok).toBe(true);
+    expect(readMemoryDoc(bot, MEMORY_INDEX).text).not.toContain("- one");
   });
 
   it("empties MEMORY.md rather than deleting it when reverting its creation", async () => {

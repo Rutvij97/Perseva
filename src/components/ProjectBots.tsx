@@ -15,10 +15,8 @@ import { askToConfirm } from "@/components/ConfirmQuestions";
 const ROW = "relative flex w-full items-center gap-2 rounded-lg text-left hover:bg-raised/50";
 const QUIET_ROW = "flex w-full items-center gap-2 rounded-lg py-1.5 pl-2 pr-2 text-left text-[13px] text-ink-secondary hover:bg-raised/50 hover:text-ink touch:min-h-11";
 
-/** `onMembers`: a bot was put in or taken out, with the project's bots as they are now. */
-export function ProjectBots({ project, bots, activeThread, onOpen, fail, onMembers }: {
+export function ProjectBots({ project, bots, activeThread, onOpen, fail }: {
   project: WorkProject; bots: readonly Bot[]; activeThread: string | undefined; onOpen: (botId: string, threadId: string) => void; fail: (cause: unknown) => void;
-  onMembers?: (botIds: string[]) => void;
 }) {
   // Changing who is in the project is its own mode: the rows then show Remove and the other bots show Add, so a press
   // meant to open a chat never takes a bot out.
@@ -65,7 +63,7 @@ export function ProjectBots({ project, bots, activeThread, onOpen, fail, onMembe
             </button>
             {managing ? (
               <button type="button" data-project-remove-bot={bot.id} title={t("projects.removeNamed", { name: bot.name })} aria-label={t("projects.removeNamed", { name: bot.name })}
-                onClick={async () => { if (await askToConfirm(t("projects.confirmRemoveBot", { name: bot.name, project: project.name }))) void workProjectApi.removeBot(project.id, bot.id).then((answer) => onMembers?.(answer.project.botIds), fail); }}
+                onClick={async () => { if (await askToConfirm(t("projects.confirmRemoveBot", { name: bot.name, project: project.name }))) void workProjectApi.removeBot(project.id, bot.id).catch(fail); }}
                 className="ui-icon-button ui-icon-button-md absolute right-1 top-1/2 -translate-y-1/2 text-danger">
                 <UserMinus size={15} aria-hidden="true" />
               </button>
@@ -81,7 +79,7 @@ export function ProjectBots({ project, bots, activeThread, onOpen, fail, onMembe
       {members.length === 0 && <li className="px-2 py-1 text-[12px] leading-relaxed text-ink-secondary">{t("projects.noBots")}</li>}
       {managing && others.map((bot) => (
         <li key={bot.id}>
-          <button type="button" data-project-add-bot={bot.id} onClick={() => void workProjectApi.setBot(project.id, bot.id).then((answer) => onMembers?.(answer.project.botIds), fail)} className={cn(QUIET_ROW, "pr-1")}>
+          <button type="button" data-project-add-bot={bot.id} onClick={() => void workProjectApi.setBot(project.id, bot.id).catch(fail)} className={cn(QUIET_ROW, "pr-1")}>
             <BotAvatar bot={bot} size={28} animated={false} /><span className="min-w-0 flex-1 truncate text-[14px]">{bot.name}</span>
             <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center touch:size-10"><Plus size={15} /></span>
             <span className="sr-only">{t("projects.addNamed", { name: bot.name })}</span>

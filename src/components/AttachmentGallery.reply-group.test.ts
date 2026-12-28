@@ -1,10 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { AttachmentGallery, replyAttachmentGroup } from "./AttachmentGallery";
 
-setLocale("en");
 const message = { threadId: "t", messageId: "m" };
 const deliver = (name: string, path = `/store/${name}`) => ({ kind: "file" as const, path, mime: "text/markdown", name });
 

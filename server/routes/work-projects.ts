@@ -21,6 +21,9 @@ export interface WorkProjectRouteDeps {
   groups(): ReadonlyArray<{ id: string; name: string; memberIds: readonly string[]; dm?: boolean }>;
   /** Every client is told the projects changed. */
   told(): void;
+  /** A project's Huddle as a group chat. `blocked`: it is working or waiting on the person, so its members cannot
+   * change now. `setMembers` throws, with a `status`, when the room refuses the list. */
+  huddle: { blocked(groupId: string): boolean; setMembers(groupId: string, memberIds: string[]): void };
 }
 
 const decoded = (part: string): string => { try { return decodeURIComponent(part); } catch { throw new WorkProjectError("that is not a file name this project can keep"); } };
@@ -81,9 +84,24 @@ export function createWorkProjectRoutes(deps: WorkProjectRouteDeps): RouteHandle
         if (method !== "PUT" && method !== "DELETE") return json(res, 405, { error: "method not allowed" });
         if (method === "PUT" && !deps.botExists(rest)) return json(res, 404, { error: "no such bot" });
         const note = method === "PUT" ? (await object()).note : undefined;
+        // A bot put in or taken out of the project is put in or taken out of its Huddle in this same save. Done as a
+        // second save by the page, a Huddle that was working kept the bot, and with it the project's instructions and files.
+        const before = projects.get(id);
+        const huddle = before?.huddleGroupId && deps.groups().some((group) => group.id === before.huddleGroupId) ? before.huddleGroupId : null;
+        const was = before?.botIds.includes(rest) === true, wasNote = before?.notes[rest];
+        const moves = huddle !== null && was !== (method === "PUT");
+        if (moves && deps.huddle.blocked(huddle)) throw new WorkProjectError("this project's Huddle is working or waiting on you: finish that turn first", 409);
         const project = projects.setBot(id, rest, method === "PUT", note);
+        // A Huddle cannot be left with nobody in it: with the project's last bot gone it is a group chat of its own again.
+        if (moves && project.botIds.length === 0) projects.setHuddle(id, null);
+        else if (moves) {
+          try { deps.huddle.setMembers(huddle, [...project.botIds]); } catch (error) {
+            projects.setBot(id, rest, was, wasNote);
+            throw new WorkProjectError(error instanceof Error ? error.message : String(error), (error as { status?: number }).status ?? 409);
+          }
+        }
         deps.told();
-        return json(res, 200, { project: shown(project) });
+        return json(res, 200, { project: shown(projects.get(id)!) });
       }
       if (part === "huddle" && !rest) {
         if (method !== "PUT" && method !== "DELETE") return json(res, 405, { error: "method not allowed" });

@@ -1,10 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { draftBody, draftFor, draftFromPaste, parseMcpArguments, parseMcpOAuthClient, rowsBody, secretRow, soleKey } from "./mcp-draft";
 import { parseMcpResultBudget, withResultBudget } from "./McpResultBudgetField";
-import { setLocale, t } from "@/lib/i18n";
-
-afterEach(() => setLocale("en"));
+import { t } from "@/lib/i18n";
 
 describe("MCP server form", () => {
   it("reads the result size limit: blank is the default, 0 never trims, grouping is fine", () => {
@@ -83,16 +81,5 @@ describe("MCP server form", () => {
     expect(parseMcpOAuthClient({ ...blank, clientId: "corp-app" }, { clientSecretConfigured: true })).toEqual({ clientId: "corp-app", clientSecret: true });
     expect(parseMcpOAuthClient({ ...blank, clientId: "corp-app", forgetSecret: true }, { clientSecretConfigured: true })).toEqual({ clientId: "corp-app" });
     expect(parseMcpOAuthClient({ ...blank, clientId: "corp-app", clientSecret: "new" }, { clientSecretConfigured: true })).toEqual({ clientId: "corp-app", clientSecret: "new" });
-  });
-
-  it("retains the offending name while an existing error changes language", () => {
-    setLocale("de");
-    const result = rowsBody([secretRow({ name: "TOKEN WITH SPACE", value: "v" })], "env");
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("Expected an environment error");
-
-    expect(t(result.error.key, result.error.params)).toContain("TOKEN WITH SPACE");
-    setLocale("en");
-    expect(t(result.error.key, result.error.params)).toBe("“TOKEN WITH SPACE” is not a valid environment variable.");
   });
 });

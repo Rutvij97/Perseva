@@ -30,7 +30,7 @@ test("home is My Cloud only once the move switched and the same account is signe
 test("a frozen copy with its journal lost counts as moved, to the Cloud it names or the account's own", () => {
   assert.deepEqual(homeOf({ frozenCloud: CLOUD, state: connected() }), { kind: "cloud", origin: CLOUD });
   assert.deepEqual(homeOf({ frozenCloud: true, state: connected() }), { kind: "cloud", origin: CLOUD });
-  assert.deepEqual(homeOf({ frozenCloud: "https://omb-t-2.fly.dev", state: connected() }), { kind: "signin", other: true });
+  assert.deepEqual(homeOf({ frozenCloud: "https://psv-t-2.fly.dev", state: connected() }), { kind: "signin", other: true });
   assert.deepEqual(homeOf({ frozenCloud: true, state: { status: "unavailable", account: ACCOUNT } }), { kind: "signin" }, "no Cloud to name: the sign-in screen, never the frozen copy");
   assert.deepEqual(homeOf({ frozenCloud: CLOUD, state: null }), { kind: "signin" });
   assert.deepEqual(homeOf({ journal: { ...done(), phase: "freeze" }, frozenCloud: CLOUD, state: connected() }), { kind: "computer" }, "a move under way is not a move done");
@@ -430,10 +430,10 @@ test("the window's IPC: the screen reads and retries, My Cloud's page renews its
 });
 
 const PRELOAD = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
-function preload(origin, { home = false, activation = false, pairedElsewhere = false } = {}) {
+function preload(origin, { home = false, activation = false } = {}) {
   let bridge; const invoked = [], synced = [], listeners = new Map();
   vm.runInNewContext(PRELOAD, {
-    process: { platform: "darwin", argv: [`--omb-local-origin=${LOCAL}`, ...(pairedElsewhere ? ["--perseva-remote-client"] : ["--omb-company-desktop=1"])] },
+    process: { platform: "darwin", argv: [`--psv-local-origin=${LOCAL}`, "--psv-company-desktop=1"] },
     location: { origin }, navigator: { userActivation: { isActive: activation } }, TextEncoder, localStorage: { getItem: () => null },
     queueMicrotask,
     require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
@@ -444,10 +444,8 @@ function preload(origin, { home = false, activation = false, pairedElsewhere = f
   return { bridge, invoked, synced, tell };
 }
 
-test("My Cloud's page in the app is the Cloud's own page, never a remote client: only a desktop paired to another computer is one", () => {
-  assert.equal(preload(CLOUD, { home: true }).bridge.remoteClient, undefined, "a Cloud's own page isn't told it is remote at all");
-  assert.equal(preload(LOCAL).bridge.remoteClient?.active, false);
-  assert.equal(preload(LOCAL, { pairedElsewhere: true }).bridge.remoteClient?.active, true);
+test("no page is told it is a remote client: this desktop always runs its own server", () => {
+  for (const page of [preload(CLOUD, { home: true }), preload(LOCAL)]) assert.equal(page.bridge.remoteClient, undefined);
 });
 
 test("My Cloud's own page, once it is home, gets this app's chat links, diagnostics and its session renewal; any other server's page doesn't", async () => {
@@ -494,7 +492,7 @@ test("only the verified Cloud, open as this window's active server, counts as th
 
 const MAIN = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 test("no page gets a control over lending this computer: not My Cloud's, another Cloud's or this computer's own, and main handles none", async () => {
-  for (const origin of [CLOUD, "https://omb-c-a.fly.dev", LOCAL]) {
+  for (const origin of [CLOUD, "https://psv-c-a.fly.dev", LOCAL]) {
     const page = preload(origin, { activation: true });
     assert.equal(page.bridge.cloudLending, undefined, origin);
     assert.equal(page.bridge.cloudAccount?.lending, undefined, origin);
@@ -729,7 +727,7 @@ test("while the window is on the place's own sign-in page, its 401s start no sec
   const w = world({ state: { ...connected(), teams: [ACME] }, team: { signedIn: false } });
   await w.home.show({ place: { team: "team-acme" } });
   assert.deepEqual(w.teamPairs, ["team-acme"]);
-  assert.match(w.url, /^https:\/\/omb-u-acme\.fly\.dev\/pair#code=/);
+  assert.match(w.url, /^https:\/\/psv-u-acme\.fly\.dev\/pair#code=/);
   w.home.responded({ url: `${TEAM}/api/auth/session`, statusCode: 401, webContentsId: 7 });
   await w.later(0);
   assert.deepEqual(w.teamPairs, ["team-acme"], "the code on its way is not replaced");
@@ -814,7 +812,7 @@ test("an account leaving: nothing under way for it goes on, and the next show ta
   assert.deepEqual(here.local, [false], "already on this computer's page: nothing moves");
 });
 
-const B_CLOUD = "https://omb-b.fly.dev";
+const B_CLOUD = "https://psv-b.fly.dev";
 const accountB = (machine) => ({ status: "connected", account: { id: "acct-2", email: "b@example.test" }, ...(machine ? { machine } : {}) });
 
 test("moved to A's Cloud, B signed in with a Cloud of its own: B's Cloud opens, and A's frozen copy is never shown", () => {

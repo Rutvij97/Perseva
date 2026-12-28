@@ -17,6 +17,8 @@ export interface Note {
   text: string;
   turn: number;
   at: number;
+  /** Written in a turn that had read text from outside (a web page, a file someone sent): it may be that text's wish, not the person's. */
+  outside?: true;
 }
 
 export const DECISIONS_MAX = 10;
@@ -37,10 +39,10 @@ const same = (a: string, b: string) => a.toLowerCase().replace(/[^\p{L}\p{N}]+/g
 
 export const emptyShortTerm = (conversationId: string, now: number): ShortTerm => ({ conversationId, turn: 0, decisions: [], updatedAt: now });
 
-export function addNote(memory: ShortTerm, kind: NoteKind, text: string, now: number): NoteResult {
+export function addNote(memory: ShortTerm, kind: NoteKind, text: string, now: number, outside = false): NoteResult {
   const clean = clip(text, kind === "state" ? STATE_MAX_CHARS : DECISION_MAX_CHARS);
   if (!clean) return { ok: false, message: "A note needs text." };
-  const note: Note = { text: clean, turn: memory.turn, at: now };
+  const note: Note = { text: clean, turn: memory.turn, at: now, ...(outside ? { outside: true as const } : {}) };
   if (kind === "state") return { ok: true, memory: { ...memory, state: note, updatedAt: now }, leaving: [] };
   // The same decision said again moves to the front; it is not kept twice.
   const others = memory.decisions.filter((decision) => !same(decision.text, clean));
@@ -63,6 +65,8 @@ export function afterTurn(memory: ShortTerm, now: number, working: boolean): { m
   return { memory: next, leaving };
 }
 
+const AFTER_OUTSIDE = (note: Note) => (note.outside ? " (noted after reading outside content)" : "");
+
 export interface NowFacts {
   /** Questions open for the person in this conversation. */
   openQuestions: number;
@@ -71,12 +75,12 @@ export interface NowFacts {
 /** The short-term set as every turn carries it. Empty when there is nothing to carry. */
 export function shortTermPart(memory: ShortTerm | undefined, facts: NowFacts = { openQuestions: 0 }): string {
   const lines: string[] = [];
-  if (memory?.state) lines.push(`State of the work: ${memory.state.text}`);
+  if (memory?.state) lines.push(`State of the work: ${memory.state.text}${AFTER_OUTSIDE(memory.state)}`);
   if (memory?.decisions.length) {
     lines.push("Decisions made here (newest first):");
     let used = lines.join("\n").length;
     for (const decision of memory.decisions) {
-      const line = `- ${decision.text}`;
+      const line = `- ${decision.text}${AFTER_OUTSIDE(decision)}`;
       if (used + line.length + 1 > PART_MAX_CHARS - 80) break;
       lines.push(line);
       used += line.length + 1;

@@ -1,11 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
+import { describe, expect, it, vi } from "vitest";
 
 vi.stubGlobal("window", {});
 const { connectedLabel } = await import("./McpServersPanel");
 const tools = (count: number) => Array.from({ length: Math.min(count, 100) }, (_, index) => ({ name: `tool_${index}` }));
-
-beforeEach(() => setLocale("en"));
 
 describe("a passing MCP server test", () => {
   it("says only Connected for a server that fits beside others", () => {

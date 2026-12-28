@@ -36,7 +36,7 @@ const composerStarts = vi.fn();
 
 beforeEach(() => {
   setCallMode("turns");
-  window.ogb = { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } as unknown as NonNullable<Window["ogb"]>;
+  window.psv = { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } as unknown as NonNullable<Window["psv"]>;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -46,7 +46,7 @@ afterEach(() => {
   host.remove();
   endCall();
   composerStarts.mockReset();
-  delete window.ogb;
+  delete window.psv;
 });
 
 const panelButton = () => host.querySelector<HTMLButtonElement>('[data-call-button="panel"]')!;

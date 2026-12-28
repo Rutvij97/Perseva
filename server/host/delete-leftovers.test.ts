@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -26,7 +26,7 @@ type Task = { threadId: string; resumeCursors?: Record<string, unknown> };
 type Bot = { id: string; threadId?: string; resumeCursors?: Record<string, unknown>; tasks?: Task[] };
 
 function fixture(over: Partial<DeleteLeftoversDeps> = {}) {
-  const sandbox = mkdtempSync(join(tmpdir(), "omb-delete-leftovers-"));
+  const sandbox = mkdtempSync(join(tmpdir(), "psv-delete-leftovers-"));
   made.push(sandbox);
   const dataDir = join(sandbox, "data");
   const home = join(sandbox, "home");
@@ -42,6 +42,7 @@ function fixture(over: Partial<DeleteLeftoversDeps> = {}) {
   const leftovers = createDeleteLeftovers({
     dataDir,
     store,
+    hasThread: (threadId) => messages.has(threadId),
     threadsReferencing: (fragment) => [...messages].filter(([, list]) => JSON.stringify(list).includes(fragment)).map(([threadId]) => threadId),
     keptAttachments: () => kept,
     deleteAttachment: (name) => rmSync(join(dataDir, "attachments", name)),
@@ -112,6 +113,39 @@ describe("a deleted conversation's uploads", () => {
     expect(stored(upload(1))).toBe(false);
   });
 
+  it("go at the next start when the server stopped between the delete and the clearing up, and stay if the delete never happened", () => {
+    for (const deleted of [true, false]) {
+      const f = fixture();
+      f.say("t1", "a.png");
+      f.store.threadsGoing(["t1"]);
+      if (deleted) f.messages.delete("t1");
+      expect(existsSync(join(f.dataDir, "delete-leftovers.json"))).toBe(true);
+      let flush = () => {};
+      createDeleteLeftovers({
+        dataDir: f.dataDir, store: f.store, hasThread: (threadId) => f.messages.has(threadId), threadsReferencing: () => [], keptAttachments: () => f.kept,
+        deleteAttachment: (name) => rmSync(join(f.dataDir, "attachments", name)), engineFolders: () => engineSessionFolders(f.dataDir, [{ HOME: f.home }]),
+        layers: { journalFile: (layer) => join(f.dataDir, "memory-journal", `${layer}.ndjson`), forget: () => {} }, defer: (run) => { flush = run; },
+      });
+      flush();
+      expect(f.stored("a.png")).toBe(!deleted);
+      expect(existsSync(join(f.dataDir, "delete-leftovers.json"))).toBe(false);
+    }
+  });
+
+  it("stay noted while they cannot be removed, and go with the next clearing up that can", () => {
+    let locked = true;
+    const f: ReturnType<typeof fixture> = fixture({ deleteAttachment: (name) => { if (!locked) rmSync(join(f.dataDir, "attachments", name)); } });
+    f.say("t1", "a.png");
+    f.say("t2", "b.png");
+    f.deleteThreads("t1");
+    expect(f.stored("a.png")).toBe(true);
+    expect(readFileSync(join(f.dataDir, "delete-leftovers.json"), "utf8")).toContain("a.png");
+    locked = false;
+    f.deleteThreads("t2");
+    expect([f.stored("a.png"), f.stored("b.png")]).toEqual([false, false]);
+    expect(existsSync(join(f.dataDir, "delete-leftovers.json"))).toBe(false);
+  });
+
   it("stay when the delete did not happen", () => {
     const { bots, say, store, leftovers, stored } = fixture();
     bots.push({ id: "scout", tasks: [{ threadId: "t1" }] });
@@ -144,6 +178,15 @@ describe("a deleted conversation's uploads", () => {
     bots.push({ id: "scout", tasks: [{ threadId: "t1" }, { threadId: "t2" }] });
     const mine = put(join(dataDir, "box-uploads", "scout", "t1", upload(1)));
     const others = put(join(dataDir, "box-uploads", "scout", "t2", upload(2)));
+    deleteThreads("t1");
+    expect([existsSync(dirname(mine)), existsSync(others)]).toEqual([false, true]);
+  });
+
+  it("take the results an added tool server kept for it", () => {
+    const { dataDir, bots, deleteThreads } = fixture();
+    bots.push({ id: "scout", tasks: [{ threadId: "t1" }, { threadId: "t2" }] });
+    const mine = put(join(dataDir, "tool-results", "t1", "1798000000000-41-0-search.json"));
+    const others = put(join(dataDir, "tool-results", "t2", "1798000000000-41-0-search.json"));
     deleteThreads("t1");
     expect([existsSync(dirname(mine)), existsSync(others)]).toEqual([false, true]);
   });

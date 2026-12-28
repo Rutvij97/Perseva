@@ -1,7 +1,7 @@
 // A page and an MCP app shown in a room: two members' real room turns put them there through the internal card route
 // and the MCP gate, and the real renderer shows both to the room, view-only. A real mouse click on the page's send
 // button and on the app's server button posts nothing. Needs the pinned agent-browser binary: runs when one resolves
-// (tools directory, OMB_AGENT_BROWSER_PATH or PATH) or OMB_UI_E2E=1 asks for the verified download; otherwise skipped.
+// (tools directory, PSV_AGENT_BROWSER_PATH or PATH) or PSV_UI_E2E=1 asks for the verified download; otherwise skipped.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,19 +13,19 @@ import { afterAll, expect, it } from "vitest";
 import { ROOM_VIEW_ONLY } from "../../shared/app.ts";
 import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
 import { removeTempDir, waitForExit } from "../../server/testing/cleanup.ts";
-import { runControlOmb } from "../control-omb.ts";
-import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-omb-ui.ts";
+import { runControlPsv } from "../control-psv.ts";
+import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-psv-ui.ts";
 import { fixtureApi } from "./preview-fixture.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const FAKE_APP = join(ROOT, "server", "testing", "fake-stdio-app-server.ts");
-const forced = process.env.OMB_UI_E2E === "1";
+const forced = process.env.PSV_UI_E2E === "1";
 const enabled = forced || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
-if (!enabled) console.log("skipping room pages ui e2e: no agent-browser binary resolves; set OMB_UI_E2E=1 to install the pinned release");
+if (!enabled) console.log("skipping room pages ui e2e: no agent-browser binary resolves; set PSV_UI_E2E=1 to install the pinned release");
 const LAUNCH_TIMEOUT_MS = forced ? 600_000 : 180_000;
 
-const evidenceDir = process.env.OMB_UI_EVIDENCE_DIR ? resolve(ROOT, process.env.OMB_UI_EVIDENCE_DIR) : mkdtempSync(join(tmpdir(), "omb-ui-evidence-"));
-afterAll(async () => { if (!process.env.OMB_UI_EVIDENCE_DIR) await removeTempDir(evidenceDir); });
+const evidenceDir = process.env.PSV_UI_EVIDENCE_DIR ? resolve(ROOT, process.env.PSV_UI_EVIDENCE_DIR) : mkdtempSync(join(tmpdir(), "psv-ui-evidence-"));
+afterAll(async () => { if (!process.env.PSV_UI_EVIDENCE_DIR) await removeTempDir(evidenceDir); });
 
 /** The send button sits at a fixed place in the page, so a real mouse can find it inside the frame. What send() did
  * shows in the page and in its height, which the host's frame follows: 300px when it resolved, 240px when refused. */
@@ -50,7 +50,7 @@ document.getElementById("send").onclick = function () {
 </script></body></html>`;
 
 async function launch(env: NodeJS.ProcessEnv): Promise<{ child: ReturnType<typeof spawn>; info: { ui: string; url: string; botId: string; dataDir: string; logPath: string } }> {
-  const child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "control-omb.ts"), "ui", "launch", "--mode", "slow"], {
+  const child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "control-psv.ts"), "ui", "launch", "--mode", "slow"], {
     cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32",
   });
   let stdout = "", stderr = "";
@@ -79,13 +79,13 @@ async function until<T>(probe: () => Promise<T> | T, what: string, timeoutMs = 3
 }
 
 (enabled ? it : it.skip)("shows a member's page and another member's MCP app to the room, and a click in either posts nothing", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "omb-room-pages-"));
+  const scratch = mkdtempSync(join(tmpdir(), "psv-room-pages-"));
   const gate = join(scratch, "finish");
   const { child, info } = await launch({ ...process.env, FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_VERSION: "2.1.270" });
   let engineSide: ChildProcessWithoutNullStreams | undefined;
   try {
     const api = fixtureApi(info.url, { headers: { origin: info.url } });
-    const ui = (verb: string, ...args: string[]) => runControlOmb(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
+    const ui = (verb: string, ...args: string[]) => runControlPsv(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const browser = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
     const mouse = (...args: string[]) => agentBrowser(browser.binary, sessionEnv(browser), ["mouse", ...args]);
@@ -108,7 +108,7 @@ async function until<T>(probe: () => Promise<T> | T, what: string, timeoutMs = 3
     const transcript = async (): Promise<any[]> => (await api("GET", `/api/threads/${room.threadId}/messages`)).messages;
     const roomTurn = (botId: string) => until(() => {
       const env = dump()?.mcpConfig?.mcpServers?.agents?.env;
-      return env?.OMB_BOT_ID === botId && env?.OMB_THREAD_ID === room.threadId ? { token: env.OMB_COMMS_TOKEN as string, mounts: dump().mcpConfig.mcpServers } : null;
+      return env?.PSV_BOT_ID === botId && env?.PSV_THREAD_ID === room.threadId ? { token: env.PSV_COMMS_TOKEN as string, mounts: dump().mcpConfig.mcpServers } : null;
     }, `${botId}'s room turn`, 60_000);
     const settled = async () => {
       writeFileSync(gate, "finish");

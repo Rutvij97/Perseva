@@ -1,6 +1,6 @@
 import { localSwitch } from "./local-choice";
 
-export const AFFILIATE_LINKS_KEY = "omb-affiliate-links";
+export const AFFILIATE_LINKS_KEY = "psv-affiliate-links";
 
 const choice = localSwitch(AFFILIATE_LINKS_KEY, true);
 

@@ -83,6 +83,58 @@ const WHOLE_PROMPT_SHARE = 0.5;
 /** Parts whose every sending adds to the ones before it. */
 const ADDING_PARTS: ReadonlySet<string> = new Set(["# Recalled from memory"]);
 
+const headingOf = (key: string) => key.slice(2).replace(/#\d+$/, "");
+/** The headed parts of the changing half that were held and are in it no longer, by heading. */
+const partsGone = (before: Readonly<Record<string, string>>, now: Readonly<Record<string, string>>) =>
+  Object.keys(before).filter((key) => key.startsWith("v:# ") && before[key] && !(key in now)).map(headingOf);
+
+export interface VolatileUpdate {
+  /** The changing half's parts as the session holds them once this is sent. */
+  sections: Record<string, string>;
+  /** What to tell the session, or null when it holds every part as it is. `whole`: all of the half, which is empty when
+   * nothing of it is left. Otherwise only the parts that changed, and the names of the ones that went. */
+  say: { whole: boolean; text: string } | null;
+}
+
+/**
+ * The changing half for a session that keeps its history, against the parts it was last sent (`sent`; null when it was
+ * sent none, or no longer holds them). One changed part is said as that part: said whole, every change of a line would
+ * add the half to the history again, and each later call would read all the copies. A part that only ever adds is not
+ * withdrawn by being absent, so the half is never said whole over one the session still holds.
+ */
+export function volatileUpdate(volatile: string, sent: Readonly<Record<string, string>> | null, whole = false): VolatileUpdate {
+  const parts = sectionsOf("v", volatile), sections = sectionDigests(parts), text = volatile.trim();
+  if (sent === null || whole) return { sections, say: text || (sent !== null && Object.values(sent).some(Boolean)) ? { whole: true, text } : null };
+  const changed = parts.filter((part) => sent[part.key] !== sections[part.key]);
+  const lost = Object.keys(sent).filter((key) => sent[key] && !(key in sections)), adds = lost.filter((key) => ADDING_PARTS.has(headingOf(key)));
+  if (!changed.length && lost.length === adds.length) return { sections, say: null };
+  if (changed.length === parts.length && !adds.length) return { sections, say: { whole: true, text } };
+  const gone = partsGone(sent, sections).filter((heading) => !ADDING_PARTS.has(heading));
+  const said = [...changed.map((part) => part.text), ...(gone.length ? [`${GONE_SECTIONS_LEAD} ${gone.join("; ")}.`] : [])].join("\n\n");
+  return { sections, say: said ? { whole: false, text: said } : null };
+}
+
+/** The parts a sent note carried, by digest ("" for one it withdrew); `whole` when it carried all of them. A driver that
+ * replays its own notes reads what the model holds back from the ones still replayed, never from what it once sent. */
+export interface CarriedParts { whole: boolean; parts: Record<string, string> }
+
+export function carriedParts(update: VolatileUpdate, held: Readonly<Record<string, string>> | null): CarriedParts {
+  if (update.say?.whole !== false) return { whole: true, parts: update.sections };
+  return { whole: false, parts: {
+    ...Object.fromEntries(Object.keys(held ?? {}).filter((key) => !(key in update.sections)).map((key) => [key, ""])),
+    ...Object.fromEntries(Object.entries(update.sections).filter(([key, value]) => held?.[key] !== value)),
+  } };
+}
+
+export const heldAfter = (held: Readonly<Record<string, string>> | null, carried: CarriedParts): Record<string, string> =>
+  carried.whole ? { ...carried.parts } : { ...held, ...carried.parts };
+
+/** The update in the words a driver without its own convention puts before the message. */
+export function volatileUpdateNote(say: VolatileUpdate["say"], hadVolatile: boolean): string {
+  if (!say) return "";
+  return say.whole ? volatileContextNote(say.text, hadVolatile) : CHANGED_SECTIONS_NOTE_PREFIX + "\n\n" + say.text;
+}
+
 const receiptPath = (scope: string, key: string) =>
   join(DATA_DIR, "prompt-split", digest(JSON.stringify([scope, key])) + ".json");
 
@@ -154,7 +206,7 @@ export function splitSessionPrompt(
     return { text: withContextNote(note, text), receipt: bare };
   }
   // A part that only ever adds (what was recalled for a message) is not withdrawn by being absent this turn.
-  const gone = Object.keys(before ?? {}).filter((key) => key.startsWith("v:# ") && !(key in fingerprints.sections)).map((key) => key.slice(2).replace(/#\d+$/, "")).filter((heading) => !ADDING_PARTS.has(heading));
+  const gone = partsGone(before ?? {}, fingerprints.sections).filter((heading) => !ADDING_PARTS.has(heading));
   const parts = [...standingChanged, ...changingChanged].map((section) => section.text);
   if (gone.length) parts.push(`${GONE_SECTIONS_LEAD} ${gone.join("; ")}.`);
   return { text: withContextNote(parts.length ? CHANGED_SECTIONS_NOTE_PREFIX + "\n\n" + parts.join("\n\n") : "", text), receipt: bare };
@@ -167,12 +219,14 @@ export function splitSessionPrompt(
  * in one block, a short message after a long note was read as one more line of the note, and the
  * model answered as if nothing had been asked. For the same reason the line that says when the
  * message was sent rides at the end of the note. */
-export function volatileNoteBlocks(text: string, volatile: string, launch = false): string[] {
-  const body = !volatile.trim()
-    ? "The notes that were in your instructions when this session started have been cleared."
-    : launch
-      ? `This part of your instructions changes from turn to turn, so it arrives here instead of in the system prompt. It replaces any earlier copy:\n\n${volatile.trim()}`
-      : `This part of your instructions changed since this session started. It replaces the earlier copy:\n\n${volatile.trim()}`;
+export function volatileNoteBlocks(text: string, say: NonNullable<VolatileUpdate["say"]>, launch = false): string[] {
+  const body = !say.whole
+    ? `${CHANGED_SECTIONS_NOTE_PREFIX}\n\n${say.text}`
+    : !say.text
+      ? "The notes that were in your instructions when this session started have been cleared."
+      : launch
+        ? `This part of your instructions changes from turn to turn, so it arrives here instead of in the system prompt. It replaces any earlier copy:\n\n${say.text}`
+        : `This part of your instructions changed since this session started. It replaces the earlier copy:\n\n${say.text}`;
   const clockEnds = text.startsWith(TURN_CLOCK_LEAD) ? text.indexOf("\n\n") : -1;
   const [clock, message] = clockEnds < 0 ? ["", text] : [text.slice(0, clockEnds), text.slice(clockEnds + 2)];
   const note = `<system-reminder>\n${body}${clock ? `\n\n${clock}` : ""}\n</system-reminder>`;

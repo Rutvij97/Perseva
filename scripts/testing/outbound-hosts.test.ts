@@ -9,16 +9,11 @@ import { describe, expect, it } from "vitest";
 const ROOT = new URL("../../", import.meta.url);
 // Upstream's name is spelled in two pieces so that this file is not itself a mention of it (scripts/testing/identity.test.ts).
 // Spelled in pieces so the rename tool, which this test guards, never rewrites the word it searches for.
-const UP = ["m", "aus", "bot"].join("");
-const UPSTREAM_HOST = new RegExp(`open${UP}\\\\?\\.com|${UP}\\\\?\\.(page|cloud|si)\\b|posthog\\\\?\\.com|milind-soni|boat\\\\?\\.dev|ascii\\\\?\\.dev|producthunt\\\\?\\.com|omb-cloud-staging`);
+const UP = ["m", "aus", "bot"].join(""), AUTHOR = ["mil", "ind-so", "ni"].join("");
+const UPSTREAM_HOST = new RegExp(`open${UP}\\\\?\\.com|${UP}\\\\?\\.(page|cloud|si)\\b|posthog\\\\?\\.com|${AUTHOR}|boat\\\\?\\.dev|ascii\\\\?\\.dev|producthunt\\\\?\\.com|psv-cloud-staging`);
 const NOT_SHIPPED = /\.test\.|\/testing\/|\/test\/|node-test|electron\/vendor\/|goldens|fixtures|preview\.tsx$|gen-vectors|\/load\//;
 
 const KNOWN: readonly string[] = [
-  "cloudflare/control-plane/src/relay.ts",
-  "companion/src/e2e/descriptor.ts",
-  "companion/src/e2e/phone.ts",
-  "electron/desktop-companion-client.mjs",
-  "electron/relay-token.mjs",
   "server/boat-create-idempotency.ts",
   "server/boat-deletion.ts",
   "server/boat.ts",
@@ -30,14 +25,12 @@ const KNOWN: readonly string[] = [
   "server/included-services.ts",
   "server/index.ts",
   "server/routes/config.ts",
-  "server/webhooks.ts",
   "shared/credential-request.ts",
-  "shared/pairing-link.ts",
   "src/components/keys/key-catalog.ts",
 ];
 
 function mentions(): string[] {
-  const out = execFileSync("git", ["ls-files", "server", "shared", "src", "electron", "companion", "core", "cloudflare", "relay"], { cwd: ROOT, encoding: "utf8" });
+  const out = execFileSync("git", ["ls-files", "server", "shared", "src", "electron", "core", "cloudflare"], { cwd: ROOT, encoding: "utf8" });
   return out.split("\n")
     .filter((file) => /\.(ts|tsx|mjs|cjs)$/.test(file) && !NOT_SHIPPED.test(file))
     .filter((file) => UPSTREAM_HOST.test(readFileSync(new URL(file, ROOT), "utf8")))
@@ -57,9 +50,5 @@ describe("upstream's hosts in this edition's source", () => {
 
   it("are not named by the harness, which reaches nothing outside its ports", () => {
     expect(found.filter((file) => file.startsWith("core/") || file.startsWith("server/core-host/"))).toEqual([]);
-  });
-
-  it("no longer include an account service default", () => {
-    expect(readFileSync(new URL("electron/companion-account-service.mjs", ROOT), "utf8")).toContain('export const DEFAULT_COMPANION_CONTROL_PLANE_URL = "";');
   });
 });

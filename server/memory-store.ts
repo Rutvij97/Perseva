@@ -1,9 +1,8 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 
-import { writeFileAtomic } from "./atomic.ts";
 import { readRegularFile, RegularFileError } from "./regular-file.ts";
 import { redactSecretsInText } from "./redact.ts";
 import {
@@ -13,6 +12,7 @@ import {
   ensureWorkspace,
   isMemoryTopicName,
   workspaceDir,
+  writeOwnFile,
 } from "./workspace.ts";
 
 export const MEMORY_INDEX = "MEMORY.md";
@@ -182,10 +182,11 @@ function listMarkdown(dir: string, prefix: string): MemoryFileInfo[] {
  * something filled, which would otherwise be read whole into the server's memory on every look. */
 export const MEMORY_DOC_MAX_BYTES = 8 * 1024 * 1024;
 
-/** A bot writes its own memory folder, so a file there is read only as an ordinary file of a sane size. */
-function readBotFile(absolute: string, path: string): string {
+/** A bot writes its own memory folder, so a file there is read only as an ordinary file of a sane size that is still
+ * inside the bot's own folder once opened: `memory/` swapped for a link after its check reads nobody else's notes. */
+function readBotFile(botId: string, absolute: string, path: string): string {
   try {
-    return readRegularFile(absolute, MEMORY_DOC_MAX_BYTES);
+    return readRegularFile(absolute, MEMORY_DOC_MAX_BYTES, workspaceDir(botId));
   } catch (error) {
     if (!(error instanceof RegularFileError)) throw error;
     throw new MemoryStoreError("path", 400, error.refusal === "too-large"
@@ -199,7 +200,7 @@ export function memoryOverview(botId: string): MemoryOverview {
   const root = workspaceDir(botId);
   let raw = "";
   try {
-    raw = readBotFile(resolveMemoryPath(botId, MEMORY_INDEX), MEMORY_INDEX);
+    raw = readBotFile(botId, resolveMemoryPath(botId, MEMORY_INDEX), MEMORY_INDEX);
   } catch (error) {
     if (error instanceof MemoryStoreError) throw error;
     raw = "";
@@ -223,7 +224,7 @@ export interface MemoryDoc {
 export function readMemoryDoc(botId: string, path: string): MemoryDoc {
   const absolute = resolveMemoryPath(botId, path);
   try {
-    const text = readBotFile(absolute, path);
+    const text = readBotFile(botId, absolute, path);
     return { path, text, hash: hashMemoryText(text), exists: true };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -248,7 +249,7 @@ export function writeMemoryDoc(
   const ref = parseMemoryPath(path);
   ensureWorkspace(botId);
   if (ref.kind === "log") mkdirSync(join(workspaceDir(botId), "memory", "log"), { recursive: true, mode: 0o700 });
-  const absolute = resolveMemoryPath(botId, path);
+  resolveMemoryPath(botId, path);
   const after = redactSecretsInText(text);
   const bytes = Buffer.byteLength(after, "utf8");
   if (bytes > MEMORY_FILE_MAX_BYTES) {
@@ -267,7 +268,7 @@ export function writeMemoryDoc(
       { currentHash: current.hash, current: current.text },
     );
   }
-  writeFileAtomic(absolute, after, { mode: 0o600 });
+  writeOwnFile(botId, join(...relativeSegments(ref)), after);
   return { path, before: current.exists ? current.text : null, after, hash: hashMemoryText(after) };
 }
 
@@ -276,9 +277,9 @@ export function deleteMemoryDoc(botId: string, path: string): { path: string; be
   if (ref.kind === "index") {
     throw new MemoryStoreError("forbidden", 400, "MEMORY.md cannot be deleted — clear its text instead");
   }
-  const absolute = resolveMemoryPath(botId, path);
+  resolveMemoryPath(botId, path);
   const current = readMemoryDoc(botId, path);
-  if (current.exists) unlinkSync(absolute);
+  if (current.exists) writeOwnFile(botId, join(...relativeSegments(ref)), null);
   return { path, before: current.exists ? current.text : null };
 }
 

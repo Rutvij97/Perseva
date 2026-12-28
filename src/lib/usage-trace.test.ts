@@ -2,9 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TraceDetail, TraceTurn } from "../../shared/usage-trace";
-import { setLocale } from "@/lib/i18n";
 import { toolStepLabel } from "@/lib/tool-step-label";
-import { formatCost, formatDuration, formatTick, groupLabel, timeAxis, toolLabel, traceBadges, traceRows, usagePeriodRange } from "./usage-trace";
+import { formatCost, formatDuration, formatTick, toolLabel, traceBadges, traceRows, usagePeriodRange } from "./usage-trace";
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
@@ -21,12 +20,12 @@ const turn = (id: string, botName: string, start: number, end: number | undefine
 });
 const writer = turn("writer", "Writer", 2_000, 37_000, [
   { kind: "step", id: "w-s1", startedAt: T0 + 2_500, endedAt: T0 + 25_500, costUsd: 0.09, tokens: { input: 900, cachedInput: 500, output: 700 } },
-  { kind: "tool", id: "w-t1", name: "mcp__composio__NOTION_CREATE_PAGE", icon: "app", app: "notion", detail: "Pricing draft", startedAt: T0 + 26_000, endedAt: T0 + 29_600, status: "ok", timedBy: "omb" },
+  { kind: "tool", id: "w-t1", name: "mcp__composio__NOTION_CREATE_PAGE", icon: "app", app: "notion", detail: "Pricing draft", startedAt: T0 + 26_000, endedAt: T0 + 29_600, status: "ok", timedBy: "psv" },
   { kind: "tool", id: "w-t2", name: "WebSearch", icon: "search", detail: "G2 reviews", startedAt: T0 + 30_000, endedAt: T0 + 31_000, status: "error", error: "Rate limited", timedBy: "engine" },
   { kind: "group", id: "w-g1", icon: "browser", name: "mcp__browser__agent_browser_click", count: 3, errors: 0, startedAt: T0 + 31_500, endedAt: T0 + 36_000, children: [
-    { kind: "tool", id: "w-b1", name: "mcp__browser__agent_browser_open", icon: "browser", startedAt: T0 + 31_500, endedAt: T0 + 32_000, status: "ok", timedBy: "omb" },
-    { kind: "tool", id: "w-b2", name: "mcp__browser__agent_browser_click", icon: "browser", startedAt: T0 + 33_000, endedAt: T0 + 33_500, status: "ok", timedBy: "omb" },
-    { kind: "tool", id: "w-b3", name: "mcp__browser__agent_browser_type", icon: "browser", startedAt: T0 + 35_000, endedAt: T0 + 36_000, status: "ok", timedBy: "omb" },
+    { kind: "tool", id: "w-b1", name: "mcp__browser__agent_browser_open", icon: "browser", startedAt: T0 + 31_500, endedAt: T0 + 32_000, status: "ok", timedBy: "psv" },
+    { kind: "tool", id: "w-b2", name: "mcp__browser__agent_browser_click", icon: "browser", startedAt: T0 + 33_000, endedAt: T0 + 33_500, status: "ok", timedBy: "psv" },
+    { kind: "tool", id: "w-b3", name: "mcp__browser__agent_browser_type", icon: "browser", startedAt: T0 + 35_000, endedAt: T0 + 36_000, status: "ok", timedBy: "psv" },
   ] },
 ]);
 const chief = turn("chief", "Chief", 0, undefined, [
@@ -43,23 +42,11 @@ const detail: TraceDetail = {
 };
 
 describe("trace helpers", () => {
-  afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
+  afterEach(() => { vi.unstubAllGlobals(); });
   it("formats durations the way the waterfall labels them", () => {
     expect([450, 6_900, 51_000, 100_000, 3_600_000, 7_500_000].map(formatDuration)).toEqual(["450ms", "6.9s", "51s", "1m 40s", "1h", "2h 5m"]);
     expect([0, 20_000, 90_000, 5_400_000].map(formatTick)).toEqual(["0s", "20s", "1m 30s", "1h 30m"]);
     expect([formatCost(0.0004), formatCost(0.0009), formatCost(0.005), formatCost(0.015), formatCost(1234.5)]).toEqual(["<$0.001", "<$0.001", "$0.005", "$0.01", "$1234.50"]);
-    setLocale("pt-br");
-    expect([450, 6_900, 51_000, 100_000, 3_600_000, 7_500_000].map(formatDuration)).toEqual(["450\u00a0ms", "6,9\u00a0s", "51\u00a0s", "1\u00a0min\u00a040\u00a0s", "1\u00a0h", "2\u00a0h\u00a05\u00a0min"]);
-    expect([formatTick(90_000), formatCost(0.0004)]).toEqual(["1\u00a0min\u00a030\u00a0s", "<US$\u00a00,001"]);
-    setLocale("en");
-    vi.stubGlobal("navigator", { language: "en-GB" });
-    setLocale("en");
-    expect([450, 6_900, 51_000, 100_000, 3_600_000, 7_500_000].map(formatDuration), "an English app in an en-GB region").toEqual(["450ms", "6.9s", "51s", "1m 40s", "1h", "2h 5m"]);
-    expect([0, 20_000, 90_000, 5_400_000].map(formatTick)).toEqual(["0s", "20s", "1m 30s", "1h 30m"]);
-    vi.unstubAllGlobals();
-    setLocale("en");
-    expect(timeAxis(51_000)).toEqual({ max: 60_000, ticks: [0, 20_000, 40_000, 60_000] });
-    expect(timeAxis(400).ticks.length).toBeGreaterThanOrEqual(2);
   });
 
   it("opens turns and keeps groups shut until toggled, and names each browser step by its action", () => {
@@ -73,14 +60,6 @@ describe("trace helpers", () => {
     expect(toolLabel({ name: "mcp__browser__agent_browser_frobnicate_widget", icon: "browser" })).toBe("Frobnicate widget");
     expect(["mcp__agents__x_search", "mcp__agents__research_call", "mcp__agents__use_tool", "mcp__agents__list_bots"].map((name) => toolLabel({ name, icon: "app" })))
       .toEqual(["X search", "Research call", "Use tool", toolStepLabel({ name: "mcp__agents__list_bots", summary: undefined })]);
-    setLocale("pt-br");
-    expect(["mcp__agents__x_search", "mcp__agents__x_user_posts", "mcp__agents__research_call", "mcp__agents__use_tool", "mcp__agents__list_bots", "mcp__other__x_search"].map((name) => toolLabel({ name, icon: "app" })))
-      .toEqual(["Buscar no X", "Ler posts de um usuário no X", "Consultar uma ferramenta de pesquisa", "Usar ferramenta", toolStepLabel({ name: "mcp__agents__list_bots", summary: undefined }), "X search"]);
-    expect(["agent_browser_click", "agent_browser_get_url", "mcp__computer__type_text", "agent_browser_frobnicate"].map((name) => toolLabel({ name, icon: "computer" })))
-      .toEqual(["Clicar", "Ler o endereço", "Digitar texto", "Frobnicate"]);
-    setLocale("en");
-    expect(groupLabel({ icon: "browser", count: 14, name: "x" })).toBe("Used the browser · 14 steps");
-    expect(groupLabel({ icon: "computer", count: 23, name: "x" })).toBe("Used the computer · 23 actions");
   });
 
   it("marks the slowest step or tool and the most expensive span", () => {

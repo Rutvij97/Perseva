@@ -4,7 +4,7 @@ import { localChoice, localStore } from "./local-choice";
 import { hasPriorRun } from "./prior-run";
 import { SIMPLE_ONLY } from "./simple-only";
 
-export const ADVANCED_MODE_KEY = "omb-advanced-mode";
+export const ADVANCED_MODE_KEY = "psv-advanced-mode";
 
 const choice = localChoice<boolean>(
   ADVANCED_MODE_KEY,

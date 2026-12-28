@@ -61,7 +61,7 @@ function fakeStore(rooms: string[] = []) {
 
 function setup(rooms: string[] = [], maxBytes?: number) {
   const fake = fakeStore(rooms);
-  const docs = new AppDocs(join(mkdtempSync(join(tmpdir(), "omb-chat-apps-")), "app-docs"), maxBytes ? { maxBytes } : {});
+  const docs = new AppDocs(join(mkdtempSync(join(tmpdir(), "psv-chat-apps-")), "app-docs"), maxBytes ? { maxBytes } : {});
   const call = (input: Record<string, unknown>, thread = THREAD, authored?: (id: string) => void) =>
     createAppCard({ store: fake.store, docs, bot: SCOUT, threadId: thread, input, ...(authored ? { authored } : {}) });
   const row = (id: string, thread = THREAD) => fake.rows(thread).find((message) => message.id === id)!;
@@ -224,7 +224,7 @@ describe("a jsx page", () => {
 
 describe("a folder page", () => {
   function folders() {
-    const base = mkdtempSync(join(tmpdir(), "omb-folder-pages-"));
+    const base = mkdtempSync(join(tmpdir(), "psv-folder-pages-"));
     const mine = join(base, "scout"), theirs = join(base, "other");
     for (const [dir, files] of [[join(mine, "dash"), { "index.html": "<h1>Dash</h1><script src=\"app.js\"></script>", "app.js": "draw()", "data.parquet": "PAR1 PAR1" }],
       [join(theirs, "secret"), { "index.html": "<h1>Theirs</h1>" }]] as const) {
@@ -552,7 +552,7 @@ describe("createChatApps", () => {
     try {
       const fake = fakeStore();
       const refs = vi.fn((): string[] => []);
-      const apps = createChatApps({ store: fake.store, dataDir: mkdtempSync(join(tmpdir(), "omb-chat-apps-")), references: refs });
+      const apps = createChatApps({ store: fake.store, dataDir: mkdtempSync(join(tmpdir(), "psv-chat-apps-")), references: refs });
       opened.push(apps);
       expect(apps.createAppCard({ bot: SCOUT, threadId: THREAD, input: { tool: "show_html", html: PAGE, title: "Sales" } })).toEqual({ ok: true, messageId: "m1" });
       expect(apps.appDocument(THREAD, "m1")?.csp).toBe(BOT_HTML_CSP);
@@ -577,14 +577,14 @@ describe("createChatApps", () => {
 describe("a live folder page", () => {
   function liveSetup(maxBytes?: number, paused?: () => boolean, liveRoots?: (threadId: string, botId: string | undefined) => readonly string[] | null) {
     const fake = fakeStore();
-    const base = mkdtempSync(join(tmpdir(), "omb-live-pages-"));
+    const base = mkdtempSync(join(tmpdir(), "psv-live-pages-"));
     const dash = join(base, "dash");
     mkdirSync(dash, { recursive: true });
     writeFileSync(join(dash, "index.html"), "<h1>Dash</h1><script src=\"app.js\"></script>");
     writeFileSync(join(dash, "app.js"), "draw()");
     writeFileSync(join(dash, "data.csv"), "day,sales\n1,10\n");
     const live = vi.fn((): Array<{ threadId: string; messageId: string }> => []);
-    const apps = createChatApps({ store: fake.store, dataDir: mkdtempSync(join(tmpdir(), "omb-chat-apps-")), sweeps: false, liveRows: live, ...(maxBytes ? { maxBytes } : {}), ...(paused ? { paused } : {}), ...(liveRoots ? { liveRoots } : {}) });
+    const apps = createChatApps({ store: fake.store, dataDir: mkdtempSync(join(tmpdir(), "psv-chat-apps-")), sweeps: false, liveRows: live, ...(maxBytes ? { maxBytes } : {}), ...(paused ? { paused } : {}), ...(liveRoots ? { liveRoots } : {}) });
     opened.push(apps);
     const folders = async () => ({ roots: [base], vmWorkspace: null });
     const show = (input: Record<string, unknown>) => apps.createAppCard({ bot: SCOUT, threadId: THREAD, input: { tool: "show_html", title: "Dash", ...input }, folders });
@@ -629,7 +629,7 @@ describe("a live folder page", () => {
     writeFileSync(join(dash, "data.csv"), "day,sales\n1,12\n");
     expect(await apps.refreshLive()).toBe(1);
     // The conversation's working folder moved elsewhere: the card keeps the page it shows, and is no longer live.
-    roots = [mkdtempSync(join(tmpdir(), "omb-live-elsewhere-"))];
+    roots = [mkdtempSync(join(tmpdir(), "psv-live-elsewhere-"))];
     writeFileSync(join(dash, "data.csv"), "day,sales\n1,13\n");
     expect(await apps.refreshLive()).toBe(0);
     expect(row("m1").app).toMatchObject({ rev: 1 });

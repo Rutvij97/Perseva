@@ -495,12 +495,12 @@ export class EngineMemory {
 /** Where the gate runs: a Linux server installed as a service (the installer says so in its environment), where every
  * bot's engine, browser and desktop share one machine's memory with the server itself. Without it nothing stops more
  * work starting than the machine holds, and a small server swaps until the kernel kills something.
- * OMB_ENGINE_MEMORY=on or off decides for any other Linux server. */
+ * PSV_ENGINE_MEMORY=on or off decides for any other Linux server. */
 export function engineMemoryGate(env: Record<string, string | undefined> = process.env, platform: string = process.platform): boolean {
   if (platform !== "linux") return false;
-  const asked = env.OMB_ENGINE_MEMORY?.trim().toLowerCase();
+  const asked = env.PSV_ENGINE_MEMORY?.trim().toLowerCase();
   if (asked === "on" || asked === "off") return asked === "on";
-  return env.OMB_INSTALL === "service";
+  return env.PSV_INSTALL === "service";
 }
 
 export const engineMemory = new EngineMemory({ enabled: engineMemoryGate() });

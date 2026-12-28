@@ -80,6 +80,13 @@ function permits(scope: ToolScope | undefined, tool: ToolIdentity, args?: unknow
   return named.some((names) => permitsNamed(scope, tool, names));
 }
 
+/** One answer for each call the name can make: a name that does two things widens when either one becomes allowed. */
+function permitsEachCall(scope: ToolScope | undefined, tool: ToolIdentity): boolean[] {
+  if (!validName(tool.name) || (tool.kind === "mcp" && !SERVER_NAME.test(tool.server))) return [false];
+  const named = tool.kind === "mcp" && tool.server === "agents" ? agentsCallIdentities(tool.name) : [[tool.name]];
+  return named.map((names) => permitsNamed(scope, tool, names));
+}
+
 /** Whether the selection lets this tool run: with the call's arguments, this call; without them, any call it makes. */
 export function allowsTool(scope: unknown, tool: ToolIdentity, args?: unknown): boolean {
   const parsed = parseToolScope(scope);
@@ -136,7 +143,8 @@ export function toolScopeWidens(previous: unknown, next: unknown): boolean {
     for (const name of names) {
       const tool: ToolIdentity = namespace === "native" ? { kind: "native", name }
         : { kind: "mcp", server: namespace.slice(4), name };
-      if (permits(after.scope, tool) && (!before.ok || !permits(before.scope, tool))) return true;
+      const was = before.ok ? permitsEachCall(before.scope, tool) : [];
+      if (permitsEachCall(after.scope, tool).some((allowed, call) => allowed && !was[call])) return true;
     }
   }
   return false;

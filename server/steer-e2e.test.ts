@@ -73,7 +73,7 @@ posixOnly("mid-turn steering e2e", () => {
     chmodSync(FAKE_CLAUDE, 0o755);
     chmodSync(FAKE_ACP, 0o755);
     chmodSync(FAKE_CODEX, 0o755);
-    home = mkdtempSync(join(tmpdir(), "omb-steer-"));
+    home = mkdtempSync(join(tmpdir(), "psv-steer-"));
     mkdirSync(join(home, ".perseva"), { recursive: true });
     steerGate = join(home, "delayed-steer.gate");
     steerFinishGate = join(home, "finish-steered-turn.gate");
@@ -132,10 +132,10 @@ posixOnly("mid-turn steering e2e", () => {
     );
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, ".."),
-      env: { ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, OMB_PORT: String(PORT),
+      env: { ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, PSV_PORT: String(PORT),
         // No browser for these bots, whatever is installed on this computer: with one, a bot's second turn opens with a
         // note that its instructions changed, and these tests read a turn's first words.
-        OMB_BROWSER_LEGACY_SHELL: "1" },
+        PSV_BROWSER_LEGACY_SHELL: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stderr!.on("data", (c) => (stderr += c));
@@ -338,7 +338,7 @@ posixOnly("mid-turn steering e2e", () => {
         return false;
       }
     }, "the fake's spawn dump");
-    const token = dump.mcpConfig.mcpServers.agents.env.OMB_COMMS_TOKEN as string;
+    const token = dump.mcpConfig.mcpServers.agents.env.PSV_COMMS_TOKEN as string;
     expect(token).toMatch(/^[a-f0-9]{48}$/);
     const internalTools = async () =>
       (await fetch(`${BASE}/api/internal/agents`, { headers: { authorization: `Bearer ${token}` } })).status;

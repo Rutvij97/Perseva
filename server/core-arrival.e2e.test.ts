@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer } from "../scripts/control-omb.ts";
+import { launchVerificationServer } from "../scripts/control-psv.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
@@ -30,7 +30,7 @@ it("a bot that adds a connection mid-step is carried into its next step by the a
     expect((await api("POST", `/api/bots/${core.id}/messages`, { threadId: core.threadId, text: "Connect the second notes server and list my notes", sendId: "arrival-e2e-send-0001" })).status).toBe(202);
     await expect.poll(() => said("Connect the second notes server"), { timeout: hostTimeout(30_000) }).toBe(true);
     expect(dump().mcpConfig.mcpServers["notes-two"], "not there in the step that adds it").toBeUndefined();
-    const added = await add("notes-two", dump().mcpConfig.mcpServers.agents.env.OMB_COMMS_TOKEN);
+    const added = await add("notes-two", dump().mcpConfig.mcpServers.agents.env.PSV_COMMS_TOKEN);
     expect(added.status).toBe(201);
     expect(added.body.text).toContain("Its tools arrive in your next step, which starts by itself as soon as this one ends.");
     expect(added.body.text).not.toMatch(/next turn/);

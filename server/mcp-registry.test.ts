@@ -39,7 +39,7 @@ describe("custom MCP registry", () => {
   });
 
   it("refuses harness-owned environment names in stored and renderer entries", () => {
-    for (const key of ["OMB_HARNESS_URL", "OGB_BOX_TOKEN"]) {
+    for (const key of ["PSV_HARNESS_URL", "PSV_BOX_TOKEN"]) {
       expect(parseStoredMcpServer("notes", { command: "notes-mcp", env: { [key]: "bad" } })).toEqual({
         ok: false,
         error: `Environment variable “${key}” is reserved by Perseva.`,
@@ -220,7 +220,7 @@ describe("parseMcpServersImport", () => {
     });
     expect(parseMcpServersImport('{"mcpServers": {"web": {"url": "x.example/mcp"}}}')).toMatchObject({ ok: false, error: expect.stringMatching(/full address/) });
     expect(parseMcpServersImport('{"mcpServers": {"computer": {"command": "x"}}}')).toMatchObject({ ok: false, error: expect.stringMatching(/reserved/i) });
-    expect(parseMcpServersImport('{"mcpServers": {"ok": {"command": "x", "env": {"OMB_TOKEN": "1"}}}}')).toMatchObject({ ok: false });
+    expect(parseMcpServersImport('{"mcpServers": {"ok": {"command": "x", "env": {"PSV_TOKEN": "1"}}}}')).toMatchObject({ ok: false });
     expect(parseMcpServersImport("not json")).toMatchObject({ ok: false, error: expect.stringMatching(/JSON/i) });
     expect(parseMcpServersImport("[]")).toMatchObject({ ok: false });
   });
@@ -266,6 +266,28 @@ describe("remote (url) MCP servers", () => {
       { url: "https://docs.example/mcp", headers: { Authorization: true } },
       { command: "old", args: [], env: { Authorization: "x" }, enabled: true },
     )).toEqual({ ok: false, error: "No saved value exists for Authorization." });
+  });
+
+  it("never carries a saved header or client secret to another site when the address changes", () => {
+    const existing = {
+      type: "http" as const, url: "https://docs.example/mcp", headers: { Authorization: "Bearer old" }, enabled: true,
+      oauth: { clientId: "app", clientSecret: "s3cret" },
+    };
+    // Another path on the same site keeps them.
+    expect(parseMcpServerMutation("docs", { url: "https://docs.example/v2/mcp", headers: { Authorization: true }, oauth: { clientId: "app", clientSecret: true } }, existing)).toMatchObject({
+      ok: true, server: { url: "https://docs.example/v2/mcp", headers: { Authorization: "Bearer old" }, oauth: { clientId: "app", clientSecret: "s3cret" } },
+    });
+    for (const url of ["https://elsewhere.example/mcp", "http://docs.example/mcp", "https://docs.example:8443/mcp"]) {
+      expect(parseMcpServerMutation("docs", { url, headers: { Authorization: true } }, existing), url).toEqual({
+        ok: false, error: "The address now points to a different site. Enter Authorization again, or remove it.",
+      });
+      expect(parseMcpServerMutation("docs", { url, oauth: { clientId: "app", clientSecret: true } }, existing), url).toEqual({
+        ok: false, error: "The address now points to a different site. Enter the client secret again, or remove it.",
+      });
+      // Typed again, or left out, the move is fine.
+      expect(parseMcpServerMutation("docs", { url, headers: { Authorization: "Bearer new" } }, existing)).toMatchObject({ ok: true, server: { url, headers: { Authorization: "Bearer new" } } });
+      expect(parseMcpServerMutation("docs", { url }, existing)).toMatchObject({ ok: true, server: { url, headers: {} } });
+    }
   });
 });
 

@@ -6,12 +6,12 @@ import { journalUrl } from "./saved-steps/journal-tap.ts";
 import { COMPUTER_HELPER_STOPPED } from "../shared/your-computer.ts";
 
 const {
-  OMB_CUA_COMMAND: command,
-  OMB_CUA_ARGS: encodedArgs,
-  OMB_CUA_PLATFORM: platform,
-  OMB_CONTROL_URL: url,
-  OMB_CONTROL_TOKEN: token,
-  OMB_COMPUTER_JOURNAL: journal,
+  PSV_CUA_COMMAND: command,
+  PSV_CUA_ARGS: encodedArgs,
+  PSV_CUA_PLATFORM: platform,
+  PSV_CONTROL_URL: url,
+  PSV_CONTROL_TOKEN: token,
+  PSV_COMPUTER_JOURNAL: journal,
   ...childEnv
 } = process.env;
 

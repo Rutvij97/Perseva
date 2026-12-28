@@ -1,6 +1,6 @@
 // Runs inside a bot box as the engine's "computer" MCP server: dials the desktop door (desktop-door.ts) on the box's own
 // loopback, names its ticket, and from then on is only a pipe between the engine's stdio and the bridge the server runs.
-//   OMB_DESKTOP_DOOR=<ticket> node desktop-dial.js <port>
+//   PSV_DESKTOP_DOOR=<ticket> node desktop-dial.js <port>
 // The ticket rides in the environment, not argv, which `ps` shows for the process's whole life.
 import { connect, type Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
@@ -43,9 +43,9 @@ export function dialDoor(options: DialOptions): Promise<void> {
 
 if (process.argv[1] && /desktop-dial\.[jt]s$/.test(process.argv[1])) {
   const port = Number(process.argv[2]);
-  const ticket = process.env.OMB_DESKTOP_DOOR ?? "";
+  const ticket = process.env.PSV_DESKTOP_DOOR ?? "";
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !ticket) {
-    process.stderr.write("desktop-dial: needs a port and OMB_DESKTOP_DOOR\n");
+    process.stderr.write("desktop-dial: needs a port and PSV_DESKTOP_DOOR\n");
     process.exit(2);
   }
   dialDoor({ port, ticket, input: process.stdin, output: process.stdout }).then(

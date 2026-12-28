@@ -54,7 +54,7 @@ export function usePersevaWelcomeDue(viewer: WelcomeViewer | null): { bot: Bot |
   // The app tour runs only when Settings starts it; one never taken does not hold this back.
   const touring = state.tourOpen;
   const onboardingDue = !viewer || welcomeDue(state.config, {
-    remoteClient: window.ogb?.remoteClient?.active === true, legacyDone: emailGateDone(),
+    legacyDone: emailGateDone(),
     hosted: viewer.hosted, canSave: viewer.canSave,
   });
   const due = Boolean(state.config) && persevaWelcomeDue({ bot, onboardingDue, welcomeOpen: state.welcomeOpen, tourOpen: touring })

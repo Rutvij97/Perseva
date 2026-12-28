@@ -6,7 +6,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, type InstanceInfo, type useStore } from "@/state/store";
 import { EngineSetup } from "./EngineSetup";
 
@@ -26,14 +25,13 @@ const pasted = { state: "unavailable" as const, reason: `\`${CURL}\` is not Curs
 let host: HTMLDivElement;
 let root: Root;
 function render(engine: InstanceInfo, cloudHome: boolean): string {
-  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("psv", undefined);
   const store = { state: { config: cloudHome ? { cloudHome: true } : {} }, dispatch: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;
 }
 
 beforeEach(() => {
-  setLocale("en");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

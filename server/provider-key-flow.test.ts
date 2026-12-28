@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { launchVerificationServer } from "../scripts/control-omb.ts";
+import { launchVerificationServer } from "../scripts/control-psv.ts";
 import { fixtureApi } from "../scripts/testing/preview-fixture.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -51,6 +51,18 @@ it("saving and replacing a workspace key reaches an existing bot's next request 
     expect(JSON.stringify(status)).not.toContain("fixture-first-key");
     expect(await api("POST", "/api/keys/test", { provider: "openaiCompat" }))
       .toEqual({ ok: true, check: "models", models: ["fixture-model"] });
+    // The saved key goes only to its saved address: an address named with no key typed beside it is not used.
+    const stray: string[] = [];
+    const elsewhere = createServer((req, res) => { stray.push(req.headers.authorization ?? req.url ?? ""); res.writeHead(401).end(); });
+    await new Promise<void>((resolve) => elsewhere.listen(0, "127.0.0.1", resolve));
+    try {
+      const port = (elsewhere.address() as { port: number }).port;
+      expect(await api("POST", "/api/keys/test", { provider: "openaiCompat", url: `http://127.0.0.1:${port}/v1` }))
+        .toEqual({ ok: true, check: "models", models: ["fixture-model"] });
+      expect(stray).toEqual([]);
+    } finally {
+      await new Promise<void>((resolve) => elsewhere.close(() => resolve()));
+    }
     for (const key of ["", "   ", 123]) {
       const response = await fetch(`${fixture.info.url}/api/keys/test`, {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider: "openaiCompat", key }),

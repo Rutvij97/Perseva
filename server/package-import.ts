@@ -1,4 +1,5 @@
 // Packages are untrusted: import only adds new records, sets every privilege-bearing field itself, and rolls back on any failure.
+import { earlierForm } from "../shared/earlier-names.ts";
 import { createHash, randomUUID } from "node:crypto";
 
 import { mcpServerNameError, MAX_MCP_SERVERS, parseStoredMcpServer } from "./mcp-registry.ts";
@@ -120,7 +121,8 @@ export interface PackageImportResult {
 export type ImportResult = PackageImportResult | { alreadyAdded: true; installId: string };
 
 export function orgInstallId(adminOrigin: string, organizationId: string, packageId: string): string {
-  return createHash("sha256").update(`omb-install:v1\n${adminOrigin}\n${organizationId}\n${packageId}`, "utf8").digest("hex").slice(0, 32);
+  // The label as it was first written: the id of a package already installed must come out the same.
+  return createHash("sha256").update(`${earlierForm("psv-install:v1")}\n${adminOrigin}\n${organizationId}\n${packageId}`, "utf8").digest("hex").slice(0, 32);
 }
 
 export function memberFromAgent(agent: PackageAgent): TeamManifestMember {

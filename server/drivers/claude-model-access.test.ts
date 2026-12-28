@@ -8,14 +8,14 @@ import { ensureDirs } from "../config.ts";
 import type { ModelCatalog, ProviderInstance } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
-import { addServerLinePacks, setConversationLanguage } from "../server-lines.ts";
+import { setConversationLanguage } from "../server-lines.ts";
 import { claudeAccountFiles, createOrgModelBlocks, modelSwapNotice, otherModelAnswered, parseCliKnownModels, parseOrgBlockedModels, withCliKnownModels, withOrgBlocks } from "./claude-model-access.ts";
 import { ClaudeDriver } from "./claude.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-claude-cli.ts");
 const scratch: string[] = [];
 const tempDir = () => {
-  const dir = mkdtempSync(join(tmpdir(), "omb-model-access-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-model-access-"));
   scratch.push(dir);
   return dir;
 };
@@ -33,7 +33,6 @@ const catalog: ModelCatalog = {
 afterEach(async () => {
   for (const dir of scratch.splice(0)) await removeTempDir(dir);
   setConversationLanguage(() => undefined);
-  addServerLinePacks({ de: {} });
   vi.unstubAllEnvs();
 });
 
@@ -175,12 +174,6 @@ describe("a turn answered by another model", () => {
 
   it("ignores a subagent's model", () => {
     expect(modelSwapNotice({}, "t", "claude-fable-5-1", { parent_tool_use_id: "toolu_1", message: { model: "claude-haiku-5-5" } }, catalog)).toBeNull();
-  });
-
-  it("speaks the conversation's language", () => {
-    addServerLinePacks({ de: { "server.model.otherAnswered": "Gewählt: {picked}, geantwortet: {answered}." } });
-    setConversationLanguage(() => "de");
-    expect(modelSwapNotice({}, "t", "claude-sonnet-5", { message: { model: "claude-opus-5-5" } }, catalog)).toBe("Gewählt: Claude Sonnet 5, geantwortet: Claude Opus 5.5.");
   });
 });
 

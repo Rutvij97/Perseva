@@ -6,7 +6,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DataCard, DataPage, DataSheet, DataTable } from "../../../shared/data-surface";
 import type { Bot } from "@/state/store";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({
   sheets: {} as Record<string, DataSheet>,
@@ -81,7 +80,6 @@ const resizePanel = (height: number) => {
 };
 
 beforeEach(() => {
-  setLocale("en");
   vi.clearAllMocks();
   fixture.sheets = {};
   fixture.tables = {};

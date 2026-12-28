@@ -1,5 +1,5 @@
 // Composer dictation in a plain browser, through the browser's own speech recognition. It speaks the same contract as
-// window.ogb's speech bridge. Chrome and Edge send the audio to their vendor's speech service (Chrome 139, Edge 139);
+// window.psv's speech bridge. Chrome and Edge send the audio to their vendor's speech service (Chrome 139, Edge 139);
 // Safari 18 recognises on the device where the language is installed.
 import { t } from "./i18n";
 import type { SpeechBridge } from "./fish-speech";

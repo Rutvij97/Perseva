@@ -2,13 +2,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { EmailSignIn } from "../account-signin.ts";
 import { json, readBody } from "../harness/http.ts";
-import { labelFromUserAgent, requestOrigin, requestSource, serializeSessionCookie } from "../request-auth.ts";
+import { endCookieSessions, labelFromUserAgent, requestOrigin, requestSource, serializeSessionCookie } from "../request-auth.ts";
 import { cookieMaxAgeSeconds, type SessionRegistry } from "../sessions.ts";
 import { refusalBody, userError } from "../user-errors.ts";
 
 export interface EmailSignInRouteDeps {
   emailSignIn: EmailSignIn;
-  sessions: Pick<SessionRegistry, "attemptAllowed" | "noteFailure" | "clearFailures" | "issue">;
+  sessions: Pick<SessionRegistry, "attemptAllowed" | "noteFailure" | "clearFailures" | "issue" | "authenticate" | "revoke">;
   cookieName: string;
   environment(): unknown;
   /** The host a sign-in code from here is for: never one a request merely claims on the open internet. */
@@ -56,9 +56,12 @@ export async function emailSignInRoute(deps: EmailSignInRouteDeps, req: Incoming
     return true;
   }
   sessions.clearFailures(source);
-  const issued = sessions.issue({ label: label.trim() || labelFromUserAgent(req.headers["user-agent"]), scopes: verified.scopes, userId: verified.userId, email: verified.email });
+  const issued = sessions.issue({ label: label.trim() || labelFromUserAgent(req.headers["user-agent"]), scopes: verified.scopes, userId: verified.userId, email: verified.email, cookieOnly: true });
+  // The browser's earlier sign-in ends here, so signing out of this one does not bring it back. The new one is made
+  // first and stands whatever happens to the earlier one: the browser is never left with neither.
+  const ended = endCookieSessions(deps.cookieName, req.headers.cookie, sessions).slice(1);
   const secure = requestOrigin(req)?.startsWith("https://") === true;
-  res.setHeader("set-cookie", serializeSessionCookie(deps.cookieName, issued.token, { secure, maxAgeSeconds: cookieMaxAgeSeconds(issued.session) }));
+  res.setHeader("set-cookie", [serializeSessionCookie(deps.cookieName, issued.token, { secure, maxAgeSeconds: cookieMaxAgeSeconds(issued.session) }), ...ended]);
   json(res, 200, { session: issued.session, environment: deps.environment() });
   return true;
 }

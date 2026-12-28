@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { RARE_ROW_INDEXES } from "./message-db-rare.ts";
+export { appDocRefs, liveAppRows, openRescueMessages, workingGoalRunMessages } from "./message-db-rare.ts";
 
 import { DATA_DIR } from "./config.ts";
 import { peerProvenanceAuthor, type WorkOrigin } from "./peer-provenance.ts";
@@ -15,6 +17,7 @@ import { MessageSearchWorker } from "./message-search-worker.ts";
 import { searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
 import type { Notification, NotificationLogEntry } from "../shared/notification.ts";
 import { redactSecretsInText } from "../shared/redact.ts";
+import { clearThreadDeletes, noteThreadDeletes, unfinishedThreadDeletes } from "./thread-delete-journal.ts";
 export type { SearchHit } from "./message-search-query.ts";
 
 const DB_FILE = () => join(DATA_DIR, "messages.db");
@@ -64,6 +67,7 @@ function open(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS messages_work_at ON messages(kind, at) WHERE ${WORK_KINDS};
     CREATE INDEX IF NOT EXISTS messages_cards_at ON messages(kind, at) WHERE ${CARD_KINDS};
     CREATE INDEX IF NOT EXISTS messages_failed_at ON messages(at) WHERE ${FAILED_CALL};
+    ${RARE_ROW_INDEXES}
     CREATE TABLE IF NOT EXISTS thread_state (
       thread_id TEXT PRIMARY KEY,
       active_leaf_id TEXT
@@ -464,27 +468,6 @@ export function updateMessage(threadId: string, message: Message): void {
   prepared("UPDATE messages SET at = ?, role = ?, kind = ?, text = ?, json = ?, search_text = ? WHERE thread_id = ? AND id = ?").run(message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), cjkSearchText(message.text), threadId, message.id);
 }
 
-export function workingGoalRunMessages(): Array<{ threadId: string; message: Message }> {
-  const rows = db()
-    .prepare(
-      "SELECT thread_id, json FROM messages " +
-      "WHERE kind = 'goal.run' AND json_extract(json, '$.goalRun.status') = 'working'",
-    )
-    .all() as Array<{ thread_id: string; json: string }>;
-  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
-}
-
-/** First-reply rescue rows that never settled or ended: at boot, every one of them belongs to a turn that is gone. */
-export function openRescueMessages(): Array<{ threadId: string; message: Message }> {
-  const rows = db()
-    .prepare(
-      "SELECT thread_id, json FROM messages WHERE kind = 'activity' AND json_extract(json, '$.tool.rescue') IS NOT NULL " +
-      "AND json_extract(json, '$.tool.rescue.settled') IS NULL AND json_extract(json, '$.tool.rescue.over') IS NULL",
-    )
-    .all() as Array<{ thread_id: string; json: string }>;
-  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
-}
-
 const MULTI_EXECUTE_INPUT = "CASE WHEN json_extract(json, '$.tool.name') LIKE '%MULTI\\_EXECUTE%' ESCAPE '\\' THEN json_extract(json, '$.tool.input') END AS input";
 
 /** One tool call or turn summary in a time window, with only the fields the Today page reads. JSON booleans read as 1 or 0. */
@@ -530,7 +513,6 @@ export interface AttentionRow {
   input: string | null;
   card: string | null;
 }
-
 
 export function attentionRows(since: number): AttentionRow[] {
   const columns = attentionSelect(MULTI_EXECUTE_INPUT);
@@ -649,9 +631,12 @@ export function deleteThread(threadId: string): void {
   deleteThreads([threadId]);
 }
 
-/** One transaction: every listed thread goes, or none does; `beforeCommit` throwing keeps them all. */
+/** One transaction: every listed thread goes, or none does; `beforeCommit` throwing keeps them all. With `beforeCommit`
+ * the delete is noted first and stays noted until its caller has cleared up everything else (`threadDeletesDone`). */
 export function deleteThreads(threadIds: readonly string[], beforeCommit?: () => void): void {
   if (threadIds.length === 0 && !beforeCommit) return;
+  // Only a delete that saves something else on the way can end with that saved and the rows still here.
+  if (beforeCommit) noteThreadDeletes(threadIds);
   writeFollowups((connection) => {
     const statements = [
       connection.prepare("DELETE FROM chat_followups WHERE thread_id = ?"),
@@ -664,6 +649,19 @@ export function deleteThreads(threadIds: readonly string[], beforeCommit?: () =>
   });
 }
 
+export const threadDeletesDone = clearThreadDeletes;
+
+/** At start: removes the rows of every conversation whose delete was not seen through and that nothing owns any more,
+ * and returns those, for the caller to clear up the rest of and then call `threadDeletesDone`. One still owned was
+ * never taken out of the registry, so its delete did not happen and its rows stay. */
+export function finishThreadDeletes(owned: (threadId: string) => boolean): string[] {
+  const left = unfinishedThreadDeletes();
+  const gone = left.filter((id) => !owned(id));
+  deleteThreads(gone);
+  clearThreadDeletes(left.filter(owned));
+  return gone;
+}
+
 const JSON_FALSY = (path: string) => `coalesce(json_extract(json, '${path}'), 0) IN (0, '')`;
 
 /** Option-card rows still open (a request id, not answered, not dismissed) whose card names one of `tools`, oldest first. */
@@ -673,16 +671,6 @@ export function openOptionCardsForTools(tools: readonly string[]): Array<{ threa
     `AND NOT ${JSON_FALSY("$.card.requestId")} AND ${JSON_FALSY("$.card.answered")} AND ${JSON_FALSY("$.card.dismissed")} ORDER BY rowid`)
     .all(...tools) as Array<{ thread_id: string; id: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
-}
-
-export function appDocRefs(): string[] {
-  const rows = db().prepare("SELECT json_extract(json, '$.app.doc') AS doc FROM messages WHERE kind = 'app' UNION SELECT h.value FROM messages m, json_each(m.json, '$.app.history') h WHERE m.kind = 'app'").all() as Array<{ doc: unknown }>;
-  return rows.flatMap((row) => (typeof row.doc === "string" && row.doc ? [row.doc] : []));
-}
-
-/** Pages shown with show_html `live`, newest first: the rows a server picks up again after a restart. */
-export function liveAppRows(limit = 100): Array<{ threadId: string; messageId: string }> {
-  return db().prepare("SELECT thread_id AS threadId, id AS messageId FROM messages WHERE kind = 'app' AND json_extract(json, '$.app.live') = 1 ORDER BY rowid DESC LIMIT ?").all(limit) as Array<{ threadId: string; messageId: string }>;
 }
 
 export function threadsReferencing(fragment: string): string[] {

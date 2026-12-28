@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { SessionState } from "./session";
 import {
   connectPhoneEntry,
@@ -9,7 +9,6 @@ import {
   pairedDestination,
   phoneDestinations,
   phonePairingSettingsAction,
-  phonePairingTarget,
   resetPhonePairingAccess,
   revealPhonePairing,
   takePhonePairingRequest,
@@ -21,26 +20,16 @@ const admin: SessionState = { kind: "session", id: "s", label: "Mac", scopes: ["
 const chatOnly: SessionState = { kind: "session", id: "s", label: "Staff phone", scopes: ["client"], expiresAt: 1 };
 const access = (session: SessionState | null, pairingCodes = true): PhonePairingAccess => ({ session, pairingCodes });
 const subtitle = (entry: ReturnType<typeof connectPhoneEntry>) => (entry ? t(entry.subtitleKey) : null);
-
-beforeEach(() => setLocale("en"));
 afterEach(() => {
   vi.unstubAllGlobals();
   resetPhonePairingAccess();
 });
 
 describe("where Connect your phone pairs", () => {
-  it("pairs with this computer only in the desktop app's own window", () => {
-    expect(phonePairingTarget({ companion: true, remoteClient: false })).toBe("computer");
-    expect(phonePairingTarget({ companion: false, remoteClient: false })).toBe("server");
-    expect(phonePairingTarget({ companion: true, remoteClient: true })).toBe("server");
-  });
-
   it("reads the window's bridges", () => {
-    vi.stubGlobal("window", { ogb: { companion: {} } });
+    vi.stubGlobal("psv", { reach: {} });
     expect(currentPhonePairingTarget()).toBe("computer");
-    vi.stubGlobal("window", { ogb: { companion: {}, remoteClient: { active: true } } });
-    expect(currentPhonePairingTarget()).toBe("server");
-    vi.stubGlobal("window", {});
+    vi.stubGlobal("psv", {});
     expect(currentPhonePairingTarget()).toBe("server");
   });
 });

@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { ToolBudget } from "../../../shared/tool-budget";
 
 const fixture = vi.hoisted(() => ({ budget: null as ToolBudget | null, asked: [] as string[] }));
@@ -23,7 +22,6 @@ const settle = async () => {
 };
 
 beforeEach(() => {
-  setLocale("en");
   fixture.budget = null;
   fixture.asked = [];
   host = document.createElement("div");

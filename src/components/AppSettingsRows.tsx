@@ -2,8 +2,7 @@ import { useState } from "react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { builtInBrowserEnabled, showToolCallsEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
-import { localeChoices } from "@/locales";
-import { activeLocale, activePackComplete, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { withTourReset } from "@/lib/guided-tour";
 import { completionPatch } from "@/lib/onboarding";
 import { updaterMessage, useUpdaterState } from "@/lib/updater";
@@ -23,12 +22,11 @@ import { setPinnedCircles, setUniversalPins, usePinnedCircles, useUniversalPins 
 import { setShowRunCard, useShowRunCard } from "@/lib/run-card-preferences";
 import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
 import { alternateSendLabel, parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from "@/lib/follow-up";
-import { effectiveLanguage, setLanguageChoice, useLanguageChoice } from "@/lib/language-preference";
 import { Select } from "./Select";
 
 export function UpdatesRow({ title = t("settings.updates.title") }: { title?: string }) {
   const s = useUpdaterState();
-  const updater = window.ogb?.updater;
+  const updater = window.psv?.updater;
   if (!s || !updater) return null;
   const label =
     s.status === "checking"
@@ -205,31 +203,6 @@ export function ReplayTourRow() {
           {t("settings.welcome.replay")}
         </button>
       </div>
-    </SettingRow>
-  );
-}
-
-export function LanguageRow({ simple = false }: { simple?: boolean }) {
-  const { state } = useStore();
-  const current = effectiveLanguage(useLanguageChoice(), state.config?.language);
-
-  return (
-    <SettingRow
-      title={t("settings.language.title")}
-      subtitle={activePackComplete() ? t("settings.language.subtitleComplete") : simple ? activeLocale() === "en" ? undefined : t("settings.simple.language.partial") : t("settings.language.subtitle")}
-    >
-      <Select size="sm" variant={simple ? "ghost" : "field"} className={simple ? undefined : "w-full max-w-[240px]"}
-        value={current}
-        aria-label={t("settings.language.aria")}
-        onChange={(event) => setLanguageChoice(event.target.value)}
-      >
-        <option value="">{t(simple ? "settings.simple.language.system" : "settings.language.system")}</option>
-        {localeChoices.map(({ code, label }) => (
-          <option key={code} value={code}>
-            {label}
-          </option>
-        ))}
-      </Select>
     </SettingRow>
   );
 }

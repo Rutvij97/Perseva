@@ -94,7 +94,6 @@ export function createLendingIndicator({ Tray, Menu, nativeImage, iconPath, onPa
       }
       draw(next);
     },
-    relabel() { if (tray && !tray.isDestroyed() && shown) draw(shown); },
     destroy() { for (const timer of noticeTimers.values()) clearTimer(timer); noticeTimers.clear(); if (tray && !tray.isDestroyed()) tray.destroy(); tray = null; shown = null; },
   };
 }

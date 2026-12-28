@@ -1,3 +1,4 @@
+import { earlierForms } from "../../shared/earlier-names.ts";
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
@@ -17,7 +18,8 @@ const BY_PHASE: Array<[readonly string[], LocaleKey[]]> = [
 ];
 
 /** Servers of the app's own tools: their work reads as what it does, never as "Working in …". */
-const OWN_SERVERS = new Set(["ogb", "agents", "omb", "perseva", "computer", "browser", "harness"]);
+// A step kept from before the tool server was renamed carries its earlier name, and reads the same.
+const OWN_SERVERS = new Set(["psv", ...earlierForms("psv"), "agents", "perseva", "computer", "browser", "harness"]);
 
 /** The outside service a tool call works in, by its MCP server or a connected-app tool's name, as a person names it. */
 export function toolService(name: string | undefined): string | null {

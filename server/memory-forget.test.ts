@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { withoutMentionedLines } from "./about-me.ts";
 import { passageMatcher } from "./memory-entries.ts";
-import { forgetInNotes, ownersOwnAsk, withoutLogLines, withoutMentions } from "./memory-forget.ts";
-import { appendMemoryLog, readMemoryText, updateMemory, workspaceDir } from "./workspace.ts";
+import { forgetInNotes, withoutLogLines, withoutMentions } from "./memory-forget.ts";
+import { appendMemoryLog, listMemoryTopics, readMemoryText, updateMemory, workspaceDir, writeMemoryTopic } from "./workspace.ts";
 
 const mentions = (passage: string) => passageMatcher(passage)!;
 
@@ -33,6 +33,17 @@ describe("withoutMentions", () => {
     expect(withoutMentions(notes, mentions("long answers")).removed).toEqual(["The person likes long answers"]);
   });
 
+  it("drops a dated entry whole when the passage is on a line under it", () => {
+    const notes = [
+      "- 2026-10-27 · The person's gym locker",
+      "  code MOSS-42, second row",
+      "- 2026-10-28 · The person ships on Thursdays",
+    ].join("\n");
+    const kept = withoutMentions(notes, mentions("MOSS-42"));
+    expect(kept.text).toBe("- 2026-10-28 · The person ships on Thursdays");
+    expect(kept.removed).toEqual(["The person's gym locker"]);
+  });
+
   it("keeps a topic's frontmatter and headings, and drops a hand-written line that mentions it", () => {
     const topic = "---\ntitle: work\naliases: [IST, hours]\n---\n# Hours\n- Works in IST, 10 to 7\n- Ships on Thursdays\n";
     expect(withoutMentions(topic, mentions("IST"))).toEqual({
@@ -49,15 +60,6 @@ describe("withoutMentionedLines", () => {
       text: "I live in Pune.\n- 2026-10-27 · learned by Short Answers Bot · The person is in India (IST)",
       removed: ["I like short answers.", "The person prefers short answers"],
     });
-  });
-});
-
-describe("ownersOwnAsk", () => {
-  it("is true only when the person's own words started the turn", () => {
-    expect(ownersOwnAsk([{ role: "user", kind: "text" }, { role: "bot", kind: "text" }])).toBe(true);
-    expect(ownersOwnAsk([{ role: "user", kind: "text", sender: { name: "Asha" } }])).toBe(false);
-    expect(ownersOwnAsk([{ role: "user", kind: "text", peerAsk: true }])).toBe(false);
-    expect(ownersOwnAsk([{ role: "bot", kind: "text" }])).toBe(false);
   });
 });
 
@@ -85,5 +87,18 @@ describe("forgetting, in the daily log", () => {
     const after = readMemoryText(join(workspaceDir(bot), "memory", "log", "2026-11-16.md"));
     expect(after).not.toContain("77319");
     expect(after).toContain("Booked the fitter.");
+  });
+});
+
+describe("forgetting, in a topic note", () => {
+  const header = "---\ntitle: bluefin\naliases: [staging project]\n---\n\n";
+
+  it("removes a topic left with nothing in it, so its title stops naming what was forgotten", () => {
+    const bot = "bot-forget-topic-test";
+    writeMemoryTopic(bot, "bluefin.md", `${header}- 2026-12-24 · from chat "Names" · The staging project is called Bluefin.\n`);
+    writeMemoryTopic(bot, "clients.md", "---\ntitle: clients\n---\n\n- 2026-12-24 · from chat \"Names\" · Bluefin is due in March.\n- 2026-12-24 · from chat \"Names\" · Invoices go out on the 1st.\n");
+    expect(forgetInNotes(bot, mentions("Bluefin"))).toEqual(["The staging project is called Bluefin.", "Bluefin is due in March."]);
+    expect(listMemoryTopics(bot).map((topic) => topic.name)).toEqual(["clients.md"]);
+    expect(readMemoryText(join(workspaceDir(bot), "memory", "clients.md"))).toContain("Invoices go out on the 1st.");
   });
 });

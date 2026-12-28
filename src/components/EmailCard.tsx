@@ -168,7 +168,7 @@ export function EmailCard({ refreshKey = 0, onConnection }: {
       </div>
       <div className="flex flex-col gap-3 ps-[52px]">
         {done && <p role="status" className="mt-1.5 text-[12px] text-ink-secondary">{done}</p>}
-        {accounts.map((account) => <EmailMailbox key={`${account.address}:${account.connectedAt}`} compact account={account} onChanged={load} />)}
+        {accounts.map((account) => <EmailMailbox key={`${account.address}:${account.connectedAt}`} compact chooseUsers account={account} onChanged={load} />)}
         {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
         {open && <EmailConnectForm submit={connect} footer={<p className="text-[12px] leading-relaxed text-ink-secondary">{t("email.help")}</p>} />}
         {connected && !open && (

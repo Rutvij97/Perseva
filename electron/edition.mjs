@@ -9,7 +9,7 @@ export const NO_HOSTED_CLOUD = "This edition has no hosted Cloud.";
 const FORK = ["m", "aus", "bot"].join("");
 const FORKED_FROM = new RegExp([
   `(^|[./])open${FORK}\\.`, `(^|[./])${FORK}\\.(com|cloud|si)`, `github(usercontent)?\\.com/${["milind", "soni"].join("-")}`,
-  `cal\\.com/${["milind", "soni"].join("-")}`, `/${FORK}(/|$)`, `omb-cloud-${"staging"}`, `discord\\.gg/${["9Wb8", "MEpXRs"].join("")}`,
+  `cal\\.com/${["milind", "soni"].join("-")}`, `/${FORK}(/|$)`, `psv-cloud-${"staging"}`, `discord\\.gg/${["9Wb8", "MEpXRs"].join("")}`,
 ].join("|"), "i");
 
 /** An address of the project this app was forked from. The shell opens none of them, whatever asks. */

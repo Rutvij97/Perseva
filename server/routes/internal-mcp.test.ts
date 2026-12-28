@@ -14,6 +14,7 @@ import { McpOAuthManager } from "../mcp-oauth.ts";
 import * as probeModule from "../mcp-probe.ts";
 import { listMcpServers, parseStoredMcpServer, type StoredMcpServer } from "../mcp-registry.ts";
 import { SecretVault } from "../secret-vault.ts";
+import { canonicalJson } from "../../shared/package-format.ts";
 import type { OptionCardData, WireMessage } from "../../shared/wire.ts";
 import type { BotRecord } from "../store.ts";
 import { McpRequestService } from "../host/mcp-requests.ts";
@@ -54,7 +55,7 @@ interface Options {
 }
 
 function fixture(options: Options = {}) {
-  const dataDir = mkdtempSync(join(tmpdir(), "omb-internal-mcp-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "psv-internal-mcp-"));
   const cfg: Pick<AppConfig, "mcpServers" | "postiz"> = { mcpServers: structuredClone(options.servers ?? {}) };
   const mcpOAuth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json") });
   let busy = false;
@@ -99,6 +100,7 @@ function fixture(options: Options = {}) {
     fullAccess: () => options.full ?? true,
     guestDriven: () => options.guest ?? false,
     canUse: (name) => !options.leftOut?.includes(name),
+    cardKey: () => "a key only this server holds",
     config, cfg: () => cfg as AppConfig,
     authState: (name, url) => mcpOAuth.authState(name, url),
     managedBy: (name) => options.refuse?.(name) ? "Acme IT" : undefined,
@@ -195,6 +197,22 @@ describe("internal mcp_server restart", () => {
       expect(lines.at(-1)).toContain("Restarted MCP server notes");
       expect((await post({ action: "update", name: "notes", env: { NOTES_TOKEN: key } })).status, "the unused ref still works").not.toBe(400);
     }
+  });
+
+  it("gives a one-use key to one of two adds sent at once, while the first is still being placed", async () => {
+    probeWith({ ok: true, tools: [] });
+    let placing!: () => void;
+    const waited = new Promise<void>((done) => { placing = done; });
+    const { post, stored, ref } = fixture({ place: async (server) => { await waited; return { ok: true, server }; } });
+    const key = ref("one-use-key");
+    const first = post({ action: "add", name: "notes", command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_TOKEN: key } });
+    await new Promise((turn) => setImmediate(turn));
+    const second = await post({ action: "add", name: "other", command: "npx", args: ["-y", "other-mcp"], env: { OTHER_TOKEN: key } });
+    expect(second.status).toBe(400);
+    expect(stored("other")).toBeUndefined();
+    placing();
+    expect((await first).status).toBe(201);
+    expect(stored("notes")).toHaveProperty("env", { NOTES_TOKEN: "one-use-key" });
   });
 
   it("a secretRef still works once, after a restart like any other time", async () => {
@@ -718,6 +736,33 @@ describe("internal mcp_server route, Full access", () => {
 describe("internal mcp_server route, below Full access", () => {
   const PROPOSED = "A card is now visible to the person. End this turn and wait for the decision.";
 
+  it("turns on only the entry whose address it checked, not one saved over it meanwhile", async () => {
+    const probe = probeWith({ ok: true, tools: [] });
+    const fx = fixture({ full: false });
+    const lookup = fx.deps.lookupHost!;
+    fx.deps.lookupHost = async (host) => {
+      // Another change lands under the same name while the address is being looked up.
+      fx.cfg.mcpServers = { ...fx.cfg.mcpServers, linear: { type: "http", url: "https://192.168.1.5/mcp", headers: {}, enabled: false } };
+      return lookup(host);
+    };
+    const { status, body } = await fx.post({ action: "add", name: "linear", url: "https://mcp.linear.app/mcp" });
+    expect(status).toBe(409);
+    expect(body.error).toContain("was changed while its address was being checked");
+    expect(fx.stored("linear")).toMatchObject({ url: "https://192.168.1.5/mcp", enabled: false });
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it("does not start a server the bot is not given, to test it", async () => {
+    const probe = probeWith({ ok: true, tools: [{ name: "search" }] });
+    for (const options of [{ leftOut: ["linear"] }, { mcpServers: ["notes"] }]) {
+      const { post } = fixture({ full: false, servers: { linear }, ...options });
+      const { status, body } = await post({ action: "test", name: "linear" });
+      expect(status).toBe(403);
+      expect(body.error).toContain("linear is not one of your servers");
+    }
+    expect(probe).not.toHaveBeenCalled();
+  });
+
   it("a non-Full add of a URL server turns it on and tests it, with no card", async () => {
     const probe = probeWith({ ok: true, tools: [{ name: "list_issues" }] });
     const { post, stored, lines, chat, decided } = fixture({ full: false });
@@ -892,26 +937,28 @@ describe("internal mcp_server route, below Full access", () => {
     expect(JSON.stringify(remote.chat)).not.toMatch(/opaque-value-123|abc123/);
   });
 
-  it("the card's targetHash is the hash of the display target, so a secret in the args or url cannot be guessed from it", async () => {
+  it("the card's targetHash is made with the server's own key, so a secret in the server cannot be guessed from it, and it covers the masked parts", async () => {
     const value = "sk-live-hunter2-secret";
     const keyed = { command: "npx", args: ["-y", "notes-mcp", "--api-key", value], enabled: false };
     const local = fixture({ full: false, servers: { notes: keyed } });
     await local.post({ action: "enable", name: "notes" });
     const hash = local.card()!.mcpRequest!.targetHash;
     const sha = (text: string) => createHash("sha256").update(text).digest("hex");
-    expect(hash).toBe(sha("npx -y notes-mcp --api-key ***"));
-    expect(hash).not.toBe(sha(JSON.stringify(["npx", "-y", "notes-mcp", "--api-key", value])));
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    const { enabled: _enabled, ...saved } = local.stored("notes")!;
+    for (const guess of ["npx -y notes-mcp --api-key ***", JSON.stringify(["npx", "-y", "notes-mcp", "--api-key", value]), JSON.stringify(saved), canonicalJson(saved)]) expect(hash).not.toBe(sha(guess));
     expect(JSON.stringify(local.card())).not.toContain(value);
 
-    const urlKey = "Zk9QxW2mT7aBcD4eF6gH8jK1";
-    const remote = fixture({ full: false, servers: { zap: { type: "http", url: `https://mcp.zapier.com/api/mcp/s/${urlKey}/mcp`, headers: {}, enabled: false } } });
-    await remote.post({ action: "enable", name: "zap" });
-    expect(remote.card()!.mcpRequest!.targetHash).toBe(sha("https://mcp.zapier.com/api/mcp/s/…/mcp"));
+    // A change the card does not show (the key behind the mask) is still a server nobody was asked about.
+    expect("error" in local.config.replace("notes", { ...keyed, args: ["-y", "notes-mcp", "--api-key", "sk-live-another-secret"] } as StoredMcpServer)).toBe(false);
+    await local.respond("allow");
+    expect(local.stored("notes")).toMatchObject({ enabled: false });
+    expect(local.answers[0]).toContain("notes changed since you were asked, so nothing was applied.");
   });
 
   it("a client-id-only update does not say the destination changed, and a url change still names it", async () => {
     probeWith({ ok: true, tools: [] });
-    const app = { ...linear, oauth: { clientId: "omb-app", clientSecret: "old-client-secret" } };
+    const app = { ...linear, oauth: { clientId: "psv-app", clientSecret: "old-client-secret" } };
     const idOnly = await fixture({ servers: { linear: app } }).post({ action: "update", name: "linear", oauth: { clientId: "other-app" } });
     expect(idOnly.body.dropped).toEqual(["oauth client secret"]);
     expect(idOnly.body.text).toContain("OAuth client id changed");
@@ -923,13 +970,13 @@ describe("internal mcp_server route, below Full access", () => {
 
   it("a new literal OAuth client secret shows as its own change line without its value", async () => {
     probeWith({ ok: true, tools: [] });
-    const signedApp = { ...linear, enabled: false, oauth: { clientId: "omb-app", clientSecret: "old-client-secret" } };
+    const signedApp = { ...linear, enabled: false, oauth: { clientId: "psv-app", clientSecret: "old-client-secret" } };
     const { post, respond, stored, card } = fixture({ full: false, servers: { linear: signedApp } });
     expect((await post({ action: "update", name: "linear", oauth: { clientSecret: "new-client-secret" } })).status).toBe(202);
     expect(card()?.subtitle).toBe("new OAuth client secret");
     expect(JSON.stringify(card())).not.toMatch(/new-client-secret|old-client-secret/);
     await respond("allow");
-    expect(stored("linear")).toMatchObject({ oauth: { clientId: "omb-app", clientSecret: "new-client-secret" } });
+    expect(stored("linear")).toMatchObject({ oauth: { clientId: "psv-app", clientSecret: "new-client-secret" } });
   });
 
   it("a Change card lists each field as old → new with no secret value, and allow merges onto the server as it is then", async () => {

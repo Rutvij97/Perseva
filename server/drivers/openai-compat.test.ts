@@ -4,6 +4,7 @@ import { buildTurnContext, replaysNatively } from "../turn-context.ts";
 import { instanceConfigs } from "../config.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 import { flushNativeLogs } from "./native.ts";
+import { CHANGED_SECTIONS_NOTE_PREFIX } from "./prompt-split.ts";
 
 describe("OpenAICompatDriver", () => {
   const savedUrl = process.env.OPENAI_COMPAT_URL;
@@ -99,7 +100,7 @@ describe("OpenAICompatDriver", () => {
     const before = process.env.OPENAI_COMPAT_MODEL;
     process.env.OPENAI_COMPAT_MODEL = "meta-llama/llama-3.3-70b-instruct";
     try {
-      const config = OpenAICompatDriver.decodeConfig({ url: "https://api.openai.com/v1", apiKeyEnv: "OMB_OPENAI_API_KEY", catalog: "openai" });
+      const config = OpenAICompatDriver.decodeConfig({ url: "https://api.openai.com/v1", apiKeyEnv: "PSV_OPENAI_API_KEY", catalog: "openai" });
       expect(config).toMatchObject({ url: "https://api.openai.com/v1", catalog: "openai" });
       expect(config.model).toBeUndefined();
       const inst = await OpenAICompatDriver.create({
@@ -128,8 +129,8 @@ describe("OpenAICompatDriver", () => {
     ] }), { status: 200 })));
     const inst = await OpenAICompatDriver.create({
       instanceId: "openai", displayName: "OpenAI", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.openai.com/v1", apiKeyEnv: "OMB_OPENAI_API_KEY", catalog: "openai" }),
-      environment: { OMB_OPENAI_API_KEY: "sk-fixture" },
+      config: OpenAICompatDriver.decodeConfig({ url: "https://api.openai.com/v1", apiKeyEnv: "PSV_OPENAI_API_KEY", catalog: "openai" }),
+      environment: { PSV_OPENAI_API_KEY: "sk-fixture" },
     });
     await vi.waitFor(() => expect(inst.models.options.map((option) => option.id)).toEqual(["gpt-5", "o3", "gpt-4.1"]));
     expect(inst.models.options.every((option) => !option.custom)).toBe(true);
@@ -221,7 +222,7 @@ describe("OpenAICompatDriver", () => {
   });
 
   it("keeps the desktop store's workspace key away from an instance with its own URL", async () => {
-    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
+    vi.stubEnv("PSV_DESKTOP_PARENT", "1");
     process.env.OPENAI_COMPAT_API_KEY = "sk-or-STORE";
     const seen: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
@@ -895,6 +896,21 @@ describe("OpenAICompatDriver", () => {
         role: "user",
         content: "The Perseva context notes from earlier in this conversation have been cleared; the standing instructions still apply.\n\nagain",
       });
+      await done();
+    });
+
+    it("sends only the part of the context that changed, and all of it once the message that carried the rest is gone", async () => {
+      const { send, done } = await fixture();
+      const context = (goal: string) => `# Working memory\nlikes tea\n\n# Goal\n${goal}`;
+      const first = await send({ text: "hello", volatile: context("step 1"), transcript: [] });
+      expect(first.at(-1)).toEqual({ role: "user", content: NOTE + context("step 1") + "\n\nhello" });
+      const second = await send({ text: "next", volatile: context("step 2"), transcript: [{ role: "user", text: "hello" }, { role: "assistant", text: "hi" }] });
+      expect(second.slice(0, first.length)).toEqual(first);
+      expect(second.at(-1)).toEqual({ role: "user", content: `${CHANGED_SECTIONS_NOTE_PREFIX}\n\n# Goal\nstep 2\n\nnext` });
+      // The first message has left the window, and the working memory with it: the model is given all of it again.
+      const trimmed = await send({ text: "again", volatile: context("step 2"), transcript: [{ role: "user", text: "next" }, { role: "assistant", text: "hi" }] });
+      expect(trimmed[1]).toEqual(second.at(-1));
+      expect(trimmed.at(-1)).toEqual({ role: "user", content: `${CHANGED_SECTIONS_NOTE_PREFIX}\n\n# Working memory\nlikes tea\n\nagain` });
       await done();
     });
 

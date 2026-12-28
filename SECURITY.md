@@ -33,8 +33,8 @@ You'll get a response as soon as possible, normally within a few days.
   log line, argv visible in `ps` — is a vulnerability.
 - Agents run real CLIs (`claude`, `codex`) with the user's own privileges, and the permission broker
   is the consent layer for risky actions. Bypasses of the broker (approving without a user decision,
-  spoofing the broker socket) are vulnerabilities unless that bot is explicitly set to **Full
-  access**. Full access is a standing user decision to approve provider permission requests; it must
+  spoofing the broker socket) are vulnerabilities unless that bot is at **Full access**, the level a
+  new bot starts at until its owner picks another. Full access approves provider permission requests; it must
   never answer questions or silently broaden product-level confirmations such as credentials,
   routines, skills, or peer communication.
 - Spawning must never route user-influenced strings through a shell. Report any `shell: true` /

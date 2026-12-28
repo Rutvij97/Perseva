@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { elementPath, treeDegraded, wholeTree, type WireElement } from "./driver-wire.ts";
-import { KEY_TOOLS, holdsTypedText, type AppIdentity, type ElementIdentity, type RecipeStep } from "./rules.ts";
+import { KEY_TOOLS, holdsTypedText, pressesReturn, type AppIdentity, type ElementIdentity, type RecipeStep } from "./rules.ts";
+import { namesFinalAction } from "./screen-words.ts";
 
 /** `gate`: the computer's control gate refused the call (a person holds it, another turn has it): the step was not tried. */
 export type CallOutcome = { ok: true; structured: Record<string, unknown> } | { ok: false; error: string; gate?: true };
@@ -135,7 +136,9 @@ export async function resolveStep(step: RecipeStep, caller: ComputerCaller, sign
   const windowId = matchWindow(windows.structured.windows, pid.value, window);
   if (!windowId.ok) return windowId.reason === "none" ? missing(`no window titled "${window.title}"`) : fail(`more than one window titled "${window.title}"`);
   args.window_id = windowId.value;
-  if (!element) return { ok: true, args };
+  // Return presses a window's default button, so it is sent only into a window read now, as it was when saved.
+  const returns = !element && pressesReturn(step.tool, step.args);
+  if (!element && !returns) return { ok: true, args };
 
   const state = await caller.call("get_window_state", { pid: pid.value, window_id: windowId.value, include_screenshot: false }, signal);
   if (!state.ok) return state;
@@ -143,6 +146,10 @@ export async function resolveStep(step: RecipeStep, caller: ComputerCaller, sign
   if (tree.pid !== pid.value || tree.window_id !== windowId.value) return fail("the computer answered for a different window");
   if (treeDegraded(tree)) return fail(`${window.title} could not be read reliably`);
   if (!wholeTree(tree)) return fail(`only part of ${window.title} could be read`);
+  if (!element) {
+    const final = (tree.elements as WireElement[] | undefined ?? []).some((shown) => namesFinalAction(shown.label));
+    return final ? fail(`${window.title} now shows a final action, so Return was not pressed`) : { ok: true, args };
+  }
   const found = matchElement(tree.elements, element);
   const target = `"${element.label}" (${element.role}) in ${window.title}`;
   if (!found.ok) return found.reason === "none" ? missing(`no ${target}`) : fail(`more than one ${target}`);

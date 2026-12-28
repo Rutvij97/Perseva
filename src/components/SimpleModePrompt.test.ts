@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { ADVANCED_MODE_KEY, readAdvancedMode, setAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
 import { SIMPLE_MODE_PROMPT_KEY, simpleModePromptSeen } from "@/lib/simple-mode-prompt";
 
@@ -28,7 +27,6 @@ const memoryStorage = () => {
 };
 
 beforeEach(() => {
-  setLocale("en");
   vi.stubGlobal("localStorage", memoryStorage());
   onClose.mockReset();
   opener = document.createElement("button");

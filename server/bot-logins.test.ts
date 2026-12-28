@@ -58,7 +58,7 @@ describe("a login kept to some bots, and bots that share a browser", () => {
   ];
   const onePassword = { id: "1password", label: "1Password", fresh: async () => {}, items: () => [], read: async () => ({}), markUsed: () => {} } as unknown as OnePasswordLogins;
   const world = () => {
-    const store = new VaultStore({ dataDir: mkdtempSync(join(tmpdir(), "omb-bot-logins-")) });
+    const store = new VaultStore({ dataDir: mkdtempSync(join(tmpdir(), "psv-bot-logins-")) });
     const logins = new BotLogins(store, onePassword, () => bots);
     const place = { site: "capacity.example", hosts: ["capacity.example"], exactHost: false };
     return { store, logins, place };
@@ -69,6 +69,20 @@ describe("a login kept to some bots, and bots that share a browser", () => {
     expect(browserMatesOf(bots, "notes")).toEqual([]);
     expect(browserMatesOf(bots, "audit")).toEqual([]);
     expect(browserMatesOf(bots, "scout")).toEqual([]);
+  });
+
+  it("fills in a browser a project's bots share only a login every one of them may use, and keeps a card's login to them all", async () => {
+    const store = new VaultStore({ dataDir: mkdtempSync(join(tmpdir(), "psv-bot-logins-")) });
+    const logins = new BotLogins(store, onePassword, () => bots, () => {}, (threadId) => (threadId === "huddle" ? ["notes", "audit"] : []));
+    const place = { site: "capacity.example", hosts: ["capacity.example"], exactHost: false };
+    store.create({ ...place, username: "only-notes", password: "x", source: "settings", bots: ["notes"] });
+    store.create({ ...place, username: "both", password: "x", source: "settings", bots: ["notes", "audit"] });
+    // In its own browser the bot has both; in the shared one a sign-in reaches audit too, so only the login audit may use.
+    expect((await logins.candidates("notes", "capacity.example", "own")).map((login) => login.username).sort()).toEqual(["both", "only-notes"]);
+    expect((await logins.candidates("notes", "capacity.example", "huddle")).map((login) => login.username)).toEqual(["both"]);
+    expect(logins.sitesFor("notes", "huddle").map((login) => login.username)).toEqual(["both"]);
+    expect(logins.cardBots("notes", "huddle")).toEqual(["notes", "audit"]);
+    expect(logins.cardBots("payroll", "huddle")).toEqual(["payroll", "infra", "notes", "audit"]);
   });
 
   it("keeps a login saved from a sign-in card to every bot that browser signs in, so it fills for the bot that asked", async () => {
@@ -124,7 +138,7 @@ describe("the secrets a bot may use", () => {
       ],
       read: async (id: string, field?: string) => { reads.push(`${id}/${field ?? ""}`); return { value: `value-of-${id}-${field ?? "main"}` }; },
     };
-    const store = new VaultStore({ dataDir: mkdtempSync(join(tmpdir(), "omb-bot-logins-")) });
+    const store = new VaultStore({ dataDir: mkdtempSync(join(tmpdir(), "psv-bot-logins-")) });
     store.saveSecret({ name: "Stripe key", value: "sk_fake-saved", source: "card", bots: ["notes"], refOnly: true });
     const logins = new BotLogins(store, provider as unknown as OnePasswordLogins, () => [], (value) => held.push(value));
     expect(logins.secretNamesFor("notes")).toEqual([{ name: "Stripe key", refOnly: true }, { name: "Deploy key" }, { name: "Deploy key user" }]);

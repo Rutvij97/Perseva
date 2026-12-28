@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { overBudget } from "../core/testing/budgets.ts";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 
 const agents = (name: string, input: Record<string, unknown>) => ({ name, server: "agents", input });
 
@@ -24,7 +24,7 @@ async function world(env: NodeJS.ProcessEnv) {
   };
   return {
     fixture, api, dataDir,
-    control: (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>,
+    control: (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>,
     goals: (): any[] => { try { return JSON.parse(readFileSync(join(dataDir, "core", "goals.json"), "utf8")).goals; } catch { return []; } },
     card: async (threadId: string) => ((await api("GET", `/api/threads/${threadId}/messages?limit=200`)).body.messages as any[]).filter((message) => message.kind === "goal.run")[0]?.goalRun,
   };
@@ -182,7 +182,7 @@ it("engine-surface-clean: a bot's turn is launched without the engine's own sche
     for (const tool of ["EnterWorktree", "ExitWorktree", "NotebookEdit", "DesignSync"]) expect(clean.off).toContain(tool);
     expect(clean.off.some((rule) => rule.startsWith("Skill("))).toBe(false);
     // What the bot does its work with is still there: nothing of its own is on the list.
-    for (const needed of ["Read", "Write", "Edit", "Bash", "Skill", "WebSearch", "mcp__agents", "mcp__ogb"]) expect(clean.off).not.toContain(needed);
+    for (const needed of ["Read", "Write", "Edit", "Bash", "Skill", "WebSearch", "mcp__agents", "mcp__psv"]) expect(clean.off).not.toContain(needed);
 
     // A bot the owner gave a folder to work in keeps the engine's skills and its tools for code; only the
     // second scheduler goes.

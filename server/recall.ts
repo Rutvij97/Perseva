@@ -1,11 +1,10 @@
 // Recall rides in front of the turn's message, never the system prompt; fence markers are neutralised so a note cannot close the block.
 import { recallMessages, recallTerms, type MemoryHit, type RecallHit } from "./message-db.ts";
-import { parseTopicHeader, readTopicHead, topicBody, topicWords } from "./memory-topics.ts";
-import { listMemoryTopics, memoryDate, readMemoryTopic, searchMemoryFiles, workspaceDir } from "./workspace.ts";
+import { parseTopicHeader, topicBody, topicWords } from "./memory-topics.ts";
+import { listMemoryTopics, memoryDate, readMemoryTopic, readMemoryTopicHead, searchMemoryFiles } from "./workspace.ts";
 import { withoutExpired, withoutSuperseded } from "./memory-entries.ts";
 import { isForgotten } from "./profile-learned.ts";
 import { hasCjk } from "./cjk-search.ts";
-import { join } from "node:path";
 
 type RecallOwner = { id: string; threadId: string; tasks?: readonly { threadId: string }[] };
 type RecallRoom = { threadId: string; memberIds: readonly string[]; tasks?: readonly { threadId: string }[] };
@@ -138,12 +137,11 @@ function sameWord(term: string, word: string): boolean {
 export function topicPassages(botId: string, query: string): RecallPassage[] {
   const terms = recallTerms(query);
   if (!terms.length) return [];
-  const dir = join(workspaceDir(botId), "memory");
   const out: RecallPassage[] = [];
   try {
     for (const topic of listMemoryTopics(botId)) {
       if (topic.name === "archive.md") continue;
-      const words = topicWords(topic.name, parseTopicHeader(readTopicHead(join(dir, topic.name))));
+      const words = topicWords(topic.name, parseTopicHeader(readMemoryTopicHead(botId, topic.name)));
       if (!terms.some((term) => words.some((word) => sameWord(term, word)))) continue;
       const body = topicBody(withoutSuperseded(withoutExpired(readMemoryTopic(botId, topic.name) ?? "", memoryDate()).text));
       // As for a matched note: what the person had forgotten is not read back from a topic file either.

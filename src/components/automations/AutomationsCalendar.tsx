@@ -37,7 +37,6 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
   onNew: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const routinesOnly = window.ogb?.remoteClient?.active === true;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
   const [calls, setCalls] = useState<CalendarCall[]>([]);
@@ -56,7 +55,7 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
     try { setCalls((await api("/api/calendar-calls")).calls ?? []); }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   }, []);
-  useEffect(() => { if (!routinesOnly) void loadCalls(); }, [loadCalls, routinesOnly]);
+  useEffect(() => { void loadCalls(); }, [loadCalls]);
 
   const items = useMemo<CalendarEventItem[]>(() => {
     const botIds = new Set(state.bots.map((bot) => bot.id));
@@ -178,8 +177,8 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
           </div>
         )}
       </div>
-      {quick && <><div className="fixed inset-0 z-40 bg-black/25" onMouseDown={() => setQuick(null)} /><QuickComposer seed={quick} bots={routineBots} routinesOnly={routinesOnly} onClose={() => setQuick(null)} onMore={(seed) => { setQuick(null); setEditor(seed); }} onSavedRoutine={(routine) => dispatch({ type: "routinePatched", routine })} onSavedCall={upsertCall} /></>}
-      {editor && <EventEditor seed={editor} bots={routineBots} routinesOnly={routinesOnly} onClose={() => setEditor(null)} onSavedCall={upsertCall} />}
+      {quick && <><div className="fixed inset-0 z-40 bg-black/25" onMouseDown={() => setQuick(null)} /><QuickComposer seed={quick} bots={routineBots} onClose={() => setQuick(null)} onMore={(seed) => { setQuick(null); setEditor(seed); }} onSavedRoutine={(routine) => dispatch({ type: "routinePatched", routine })} onSavedCall={upsertCall} /></>}
+      {editor && <EventEditor seed={editor} bots={routineBots} onClose={() => setEditor(null)} onSavedCall={upsertCall} />}
     </div>
   );
 }

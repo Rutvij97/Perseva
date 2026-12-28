@@ -18,7 +18,6 @@ import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { CloudBackendPicker } from "../CloudBackendPicker";
 import { placeManagedBy, worksOnChoices, WorksOnGrid, worksOnSelected, type WorksOnMode } from "../WorksOnGrid";
 import { Switch } from "../SettingsPrimitives";
-import { PhoneAppsCard } from "./PhoneAppsCard";
 import { ProposalStatus } from "./ProposalStatus";
 import { ToolSelectionCard } from "./ToolSelectionCard";
 import { BotApiCard } from "./BotApiCard";
@@ -45,7 +44,7 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const canPick = Boolean(window.ogb?.pickFolder);
+  const canPick = Boolean(window.psv?.pickFolder);
 
   const save = async (cwd: string | null) => {
     setSaving(true);
@@ -60,7 +59,7 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
     }
   };
   const pick = async () => {
-    const chosen = await window.ogb?.pickFolder?.(bot.cwd);
+    const chosen = await window.psv?.pickFolder?.(bot.cwd);
     if (chosen) void save(chosen);
   };
   return { draft, setDraft, error, saving, canPick, save, pick };
@@ -660,7 +659,7 @@ function DraftWorksOn({ bot, patch, seat }: { bot: Bot; patch: ReturnType<typeof
   </>;
 }
 
-export type AccessPart = "worksOn" | "folder" | "apps" | "phone" | "xResearch" | "mcp" | "tools" | "browser" | "webhooks" | "always";
+export type AccessPart = "worksOn" | "folder" | "apps" | "xResearch" | "mcp" | "tools" | "browser" | "webhooks" | "always";
 
 export function AccessSection({
   bot,
@@ -780,7 +779,6 @@ export function AccessSection({
         )}
       </div>}
 
-      {shows("phone") && <PhoneAppsCard bot={bot} patch={patch} />}
       {shows("mcp") && <McpServersCard bot={bot} patch={patch} />}
       {shows("tools") && <ToolSelectionCard key={bot.id} bot={bot} engineKind={derived.engine?.driverKind} />}
 
@@ -817,7 +815,8 @@ export function AccessSection({
             className="disabled:cursor-not-allowed"
           />
         </div>
-        {!draft && (
+        {/* Perseva's own browser driver saves no steps yet, so the switch would promise what does not happen. */}
+        {!draft && state.config?.browserEngine?.engine !== "chrome" && (
           <RecordStepsRow
             on={bot.recordBrowserSteps === true}
             browserOn={browserEnabled && bot.computer !== "off"}

@@ -56,10 +56,13 @@ export class BotLogins {
   readonly providers: readonly VaultProvider[];
   private readonly bots: () => ReadonlyArray<{ id: string; browserProfile?: string | null }>;
   private readonly hold: (value: string) => void;
+  private readonly sharers: (threadId: string) => readonly string[];
 
-  /** `hold` masks a value read from a linked manager wherever text crosses to a bot or a transcript. */
+  /** `hold` masks a value read from a linked manager wherever text crosses to a bot or a transcript. `sharers`: the
+   * bots that work in the browser a conversation uses, when it is one a project's bots share. */
   constructor(store: VaultStore, onePassword: OnePasswordLogins, bots: () => ReadonlyArray<{ id: string; browserProfile?: string | null }> = () => [],
-    hold: (value: string) => void = () => {}) {
+    hold: (value: string) => void = () => {}, sharers: (threadId: string) => readonly string[] = () => []) {
+    this.sharers = sharers;
     this.store = store;
     this.onePassword = onePassword;
     this.providers = [onePassword];
@@ -67,10 +70,11 @@ export class BotLogins {
     this.hold = hold;
   }
 
-  /** The bot and every other bot that signs in through its browser: who a login saved from its sign-in card is kept
-   * to, since a sign-in there reaches all of them. */
-  cardBots(botId: string): string[] {
-    return [botId, ...browserMatesOf(this.bots(), botId)];
+  /** The bot and every other bot that signs in through its browser, the one its conversation uses when one is named:
+   * who a login saved from its sign-in card is kept to, and who must all be allowed a login before it is filled there,
+   * since a sign-in in that browser reaches all of them. */
+  cardBots(botId: string, threadId?: string): string[] {
+    return [...new Set([botId, ...browserMatesOf(this.bots(), botId), ...(threadId ? this.sharers(threadId) : [])])];
   }
 
   /** The desktop main process's private ask for one login, for Send to My Cloud, or for a connection a move carries. */
@@ -79,8 +83,8 @@ export class BotLogins {
   }
 
   /** Where each login the bot may use fills, with its username. */
-  sitesFor(botId: string): Array<LoginPlace & { username: string }> {
-    const bots = this.cardBots(botId);
+  sitesFor(botId: string, threadId?: string): Array<LoginPlace & { username: string }> {
+    const bots = this.cardBots(botId, threadId);
     return [...this.store.sitesFor(bots), ...this.providers.flatMap((provider) => linkedSites(provider, bots))];
   }
 
@@ -90,9 +94,9 @@ export class BotLogins {
   }
 
   /** Secrets are read only when one is filled. */
-  async candidates(botId: string, pageHost: string): Promise<FillCandidate[]> {
+  async candidates(botId: string, pageHost: string, threadId?: string): Promise<FillCandidate[]> {
     await this.fresh();
-    const bots = this.cardBots(botId);
+    const bots = this.cardBots(botId, threadId);
     return [
       ...this.store.usableFor(pageHost, bots).map((login): FillCandidate => ({
         id: login.id, site: login.site, hosts: login.hosts, exactHost: login.exactHost, username: login.username, source: login.source,

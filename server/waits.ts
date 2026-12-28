@@ -20,6 +20,7 @@ import {
   type PageResult,
   type ProcessEntry,
 } from "./wait-probes.ts";
+import { keepDamagedState } from "./damaged-state.ts";
 
 export const WAIT_LIMITS = { perBot: 10, total: 50 } as const;
 export const WAIT_TICK_MS = 5_000, URL_CHECK_MS = 60_000, URL_BACKOFF_MAX_MS = 15 * 60_000;
@@ -170,7 +171,9 @@ export class WaitManager {
             return record.success ? [record.data as WaitRecord] : [];
           })
         : [];
+      if (!parsed.success) keepDamagedState(this.file);
     } catch {
+      keepDamagedState(this.file);
       this.waits = [];
     }
   }

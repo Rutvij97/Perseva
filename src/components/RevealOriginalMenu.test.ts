@@ -15,12 +15,10 @@ describe("Show in Finder for the original of a bot's attachment", () => {
     expect(canRevealOriginal("/Users/me/Reports/q3.pdf", undefined)).toBe(false);
   });
 
-  it("reads the desktop bridge, and a window connected to another computer has none", () => {
+  it("reads the desktop bridge", () => {
     expect(canRevealOriginal("/Users/me/q3.pdf")).toBe(false);
-    vi.stubGlobal("window", { ogb: { revealInFolder: shown } });
+    vi.stubGlobal("window", { psv: { revealInFolder: shown } });
     expect(canRevealOriginal("/Users/me/q3.pdf")).toBe(true);
-    vi.stubGlobal("window", { ogb: { revealInFolder: shown, remoteClient: { active: true } } });
-    expect(canRevealOriginal("/Users/me/q3.pdf")).toBe(false);
   });
 
   it("says Finder on a Mac and folder elsewhere", () => {
@@ -63,13 +61,11 @@ describe("a folder link in chat opens the folder in the desktop app", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it("does nothing on the web, a phone or a window connected to another computer", async () => {
+  it("does nothing on the web or a phone", async () => {
     const open = vi.fn(async () => "opened" as const);
     expect(await openLinkedFolder("/Users/me/Reports")).toBe(false);
-    vi.stubGlobal("window", { ogb: { openFolder: open, remoteClient: { active: true } } });
-    expect(await openLinkedFolder("/Users/me/Reports")).toBe(false);
     expect(open).not.toHaveBeenCalled();
-    vi.stubGlobal("window", { ogb: { openFolder: open } });
+    vi.stubGlobal("window", { psv: { openFolder: open } });
     expect(await openLinkedFolder("C:\\Users\\me\\Reports")).toBe(true);
   });
 });

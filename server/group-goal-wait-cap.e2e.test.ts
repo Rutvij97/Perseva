@@ -44,7 +44,7 @@ const fixture = (displayName: string, environment: Record<string, string>) => ({
 });
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "omb-goal-wait-cap-"));
+  home = mkdtempSync(join(tmpdir(), "psv-goal-wait-cap-"));
   const data = join(home, ".perseva");
   const staticDir = join(home, "static");
   mkdirSync(data, { recursive: true });
@@ -76,11 +76,11 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(port),
-      OMB_WEBHOOK_PORT: String(port + 1),
-      OMB_STATIC_DIR: staticDir,
+      PSV_PORT: String(port),
+      PSV_WEBHOOK_PORT: String(port + 1),
+      PSV_STATIC_DIR: staticDir,
       // seconds, not minutes: the point of this file is the cap firing
-      OMB_GOAL_WAIT_MAX_MS: "1500",
+      PSV_GOAL_WAIT_MAX_MS: "1500",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

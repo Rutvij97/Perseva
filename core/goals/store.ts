@@ -15,6 +15,8 @@ export interface GoalStore {
   get(id: string): Goal | undefined;
   save(goal: Goal): void;
   all(): readonly Goal[];
+  /** Drops every goal of the conversations named, finished or not: the conversation is gone. */
+  forget(gone: (conversationId: string) => boolean): void;
   /** After a restart nothing runs unattended: every running goal becomes paused, unless resuming was asked for. */
   pauseForRestart(now: number, resumeAfterRestart?: boolean): Goal[];
 }
@@ -44,6 +46,9 @@ export function openGoalStore(fs: FsPort, path: string): GoalStore {
     },
     get: (id) => goals.find((goal) => goal.id === id),
     all: () => goals,
+    forget(gone) {
+      if (goals.some((goal) => gone(goal.conversationId))) write(goals.filter((goal) => !gone(goal.conversationId)));
+    },
     save(goal) {
       const other = goals.find((g) => g.conversationId === goal.conversationId && g.id !== goal.id && !isFinished(g));
       if (other && !isFinished(goal)) throw new Error(`conversation ${goal.conversationId} already has goal ${other.id}`);

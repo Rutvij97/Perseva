@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagedDesktopBridge } from "../../../electron/managed-desktop.mjs";
-import { setLocale } from "@/lib/i18n";
 import type { InstanceInfo } from "@/state/store";
 
 const f = vi.hoisted(() => ({
@@ -56,14 +55,13 @@ const otherWays = async () => {
 };
 
 beforeEach(() => {
-  setLocale("en");
   f.check = () => Promise.resolve({ ok: true });
   f.checks = [];
   f.instances = [engine("grok", "grokAgent", "Grok", false), engine("claude", "claudeAgent", "Claude", false), engine("codex", "codex", "Codex", false)];
   f.dispatch.mockReset(); f.config = {}; f.brand = "default"; f.opened = [];
   f.row = null;
   f.fail = false;
-  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("psv", undefined);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -218,15 +216,15 @@ describe("connecting an AI on the first screen", () => {
     await show();
     await otherWays();
     expect(f.row).toBeNull();
-    vi.stubGlobal("ogb", { organization: bridge });
-    window.ogb = { organization: bridge } as unknown as typeof window.ogb;
+    vi.stubGlobal("psv", { organization: bridge });
+    window.psv = { organization: bridge } as unknown as typeof window.psv;
     await show({ hosted: true });
     expect(f.row).toBeNull();
     await show();
     expect(f.row?.bridge).toBe(bridge);
     f.row!.onOpenSettings();
     expect(f.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "organization" });
-    delete window.ogb;
+    delete window.psv;
   });
 
   it("opens as the Connect an AI dialog, which Escape and a click outside close", async () => {

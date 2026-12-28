@@ -9,7 +9,7 @@ import { DATA_DIR, ensureDirs, loadConfig, parseConfigPatch, parseStoredConfig, 
 import type { RequestOutcome } from "./contracts.ts";
 import { flushDecisionLog, readDecisions } from "./decision-log.ts";
 import { autoVerdict } from "./auto-approve.ts";
-import { bindSafetyFloor, denyAtSafetyFloor, floorBlockForToolCall, heldAtSafetyFloor, safetyFloorBlock, safetyFloorClears, safetyFloorEnabled, safetyFloorOn, shellCommandOfToolCall } from "./safety-floor-gate.ts";
+import { bindSafetyFloor, denyAtSafetyFloor, engineApprovalMode, floorBlockForToolCall, heldAtSafetyFloor, safetyFloorBlock, safetyFloorClears, safetyFloorEnabled, safetyFloorOn, shellCommandOfToolCall } from "./safety-floor-gate.ts";
 import { floorReading } from "./safety-floor.ts";
 
 const ON: AppConfig = { safetyFloor: { enabled: true } };
@@ -23,7 +23,7 @@ const GARBLED = "unreadable-fixture --flag";
 const bindWithBrokenReader = () => bindSafetyFloor(() => ON, (command, platform, home) =>
   command === GARBLED ? { read: false } : floorReading(command, platform, home), HOST);
 // A shell that already exports the switch must not turn the floor on here.
-beforeEach(() => { delete process.env.OMB_SAFETY_FLOOR; });
+beforeEach(() => { delete process.env.PSV_SAFETY_FLOOR; });
 afterEach(() => bindSafetyFloor(() => ({})));
 
 type Decision = { behavior: "allow" | "deny" | "answer"; message?: string };
@@ -73,17 +73,17 @@ function request(command: string | undefined, overrides: { adapter?: ReturnType<
 }
 
 describe("the safetyFloor setting", () => {
-  it("is off until switched on, in config.json or with OMB_SAFETY_FLOOR=1", () => {
+  it("is off until switched on, in config.json or with PSV_SAFETY_FLOOR=1", () => {
     expect(safetyFloorEnabled({}, {})).toBe(false);
     expect(safetyFloorEnabled({ safetyFloor: {} }, {})).toBe(false);
     expect(safetyFloorEnabled({ safetyFloor: { enabled: false } }, {})).toBe(false);
     expect(safetyFloorEnabled({ safetyFloor: { enabled: true } }, {})).toBe(true);
     // the environment switches it on over the file, and nothing else it says counts
-    expect(safetyFloorEnabled({}, { OMB_SAFETY_FLOOR: "1" })).toBe(true);
-    expect(safetyFloorEnabled({ safetyFloor: { enabled: false } }, { OMB_SAFETY_FLOOR: " 1 " })).toBe(true);
+    expect(safetyFloorEnabled({}, { PSV_SAFETY_FLOOR: "1" })).toBe(true);
+    expect(safetyFloorEnabled({ safetyFloor: { enabled: false } }, { PSV_SAFETY_FLOOR: " 1 " })).toBe(true);
     for (const value of ["", "0", "true", "yes", "on"]) {
-      expect(safetyFloorEnabled({}, { OMB_SAFETY_FLOOR: value }), value).toBe(false);
-      expect(safetyFloorEnabled(ON, { OMB_SAFETY_FLOOR: value }), value).toBe(true);
+      expect(safetyFloorEnabled({}, { PSV_SAFETY_FLOOR: value }), value).toBe(false);
+      expect(safetyFloorEnabled(ON, { PSV_SAFETY_FLOOR: value }), value).toBe(true);
     }
   });
 
@@ -98,6 +98,18 @@ describe("the safetyFloor setting", () => {
     expect(loadConfig().safetyFloor).toEqual({ enabled: true });
     saveConfig({ safetyFloor: { enabled: false } });
     expect(loadConfig().safetyFloor).toEqual({ enabled: false });
+  });
+});
+
+describe("the level an engine is started at", () => {
+  it("is the bot's own, except that a Full access engine asks while the floor is on, since one told never to ask shows it nothing", () => {
+    bindSafetyFloor(() => ({}));
+    expect(["full", "auto", "edits", "ask", undefined].map(engineApprovalMode)).toEqual(["full", "auto", "edits", "ask", undefined]);
+    bindSafetyFloor(() => ON);
+    expect(["full", "auto", "edits", "ask", undefined].map(engineApprovalMode)).toEqual(["ask", "auto", "edits", "ask", undefined]);
+    // The floor reads nothing on a Windows server, so asking there would cost a round trip for no protection.
+    bindSafetyFloor(() => ON, floorReading, "win32");
+    expect(engineApprovalMode("full")).toBe("full");
   });
 });
 
@@ -131,14 +143,14 @@ describe("safetyFloorBlock", () => {
     expect(safetyFloorBlock("rm -rf ~")?.rule).toBe("delete-home");
   });
 
-  it("is switched on by OMB_SAFETY_FLOOR=1 alone, whatever the saved config says", () => {
+  it("is switched on by PSV_SAFETY_FLOOR=1 alone, whatever the saved config says", () => {
     bindSafetyFloor(() => ({ safetyFloor: { enabled: false } }), undefined, HOST);
-    process.env.OMB_SAFETY_FLOOR = "1";
+    process.env.PSV_SAFETY_FLOOR = "1";
     try {
       expect(safetyFloorOn()).toBe(true);
       expect(safetyFloorBlock("rm -rf /")?.rule).toBe("delete-root");
     } finally {
-      delete process.env.OMB_SAFETY_FLOOR;
+      delete process.env.PSV_SAFETY_FLOOR;
     }
     expect(safetyFloorOn()).toBe(false);
   });
@@ -448,11 +460,11 @@ describe("on a Windows server", () => {
       // the environment switch counts as "on" too
       vi.resetModules();
       const viaEnv = await import("./safety-floor-gate.ts");
-      process.env.OMB_SAFETY_FLOOR = "1";
+      process.env.PSV_SAFETY_FLOOR = "1";
       try {
         viaEnv.bindSafetyFloor(() => ({}), undefined, "win32");
       } finally {
-        delete process.env.OMB_SAFETY_FLOOR;
+        delete process.env.PSV_SAFETY_FLOOR;
       }
       expect(warnings).toHaveBeenCalledTimes(2);
     } finally {

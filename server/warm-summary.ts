@@ -1,7 +1,7 @@
 // Warm summary: a long conversation is summarized while it sits idle and its prompt cache is still warm, so the next turn
 // starts small and fast instead of summarizing on the person's time.
 //
-// Measured on a Team trial (_plans/team-trial-fixes-2026-10-30/FIRST-ANSWER.md): every first answer slower than 35 s was
+// Measured on a Team trial: every first answer slower than 35 s was
 // Claude Code compacting a conversation of about 162k tokens at the start of the person's turn (35 to 58 s), whatever the
 // cache. A summary written in the idle gap after the turn before takes that off the person's wait.
 //

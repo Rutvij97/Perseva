@@ -130,7 +130,7 @@ describe("canonical thread links", () => {
       `perseva://thread/${uuid}/extra?bot=scout`,
       `perseva://thread/${uuid}?bot=scout&x=1`,
       `perseva://thread/${uuid}?bot=`,
-      `omb://thread/${uuid}?bot=scout`,
+      `psv://thread/${uuid}?bot=scout`,
       "https://thread/" + uuid,
     ]) {
       expect(parseThreadRefUrl(miss)).toBeNull();

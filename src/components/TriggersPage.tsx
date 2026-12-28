@@ -56,7 +56,6 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
   const [department, setDepartment] = useState("all");
   const [newText, setNewText] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ kind: SetUpKind; id?: string; botId?: string } | null>(null);
-  const routinesOnly = window.ogb?.remoteClient?.active === true;
   const visibleBots = state.bots.filter((bot) => !bot.hidden);
   const team = useTeamPeople();
   const botName = (botId: string) => state.bots.find((bot) => bot.id === botId)?.name ?? t("routines.unavailableBot");
@@ -68,8 +67,8 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
   }, [focus]);
   useEffect(() => { titleRef.current?.focus({ preventScroll: true }); }, []);
 
-  const all = useMemo(() => automationsFrom({ routines: state.routines, webhooks: routinesOnly ? [] : state.webhooks, appTriggers: appTriggers.triggers, runs: state.routineRuns, bots: state.bots }),
-    [state.routines, state.webhooks, appTriggers.triggers, state.routineRuns, state.bots, routinesOnly]);
+  const all = useMemo(() => automationsFrom({ routines: state.routines, webhooks: state.webhooks, appTriggers: appTriggers.triggers, runs: state.routineRuns, bots: state.bots }),
+    [state.routines, state.webhooks, appTriggers.triggers, state.routineRuns, state.bots]);
   const departments = filterableDepartments(state.bots, [...new Set([...(state.sections ?? []), ...state.bots.flatMap((bot) => bot.section ? [bot.section] : [])])]);
   const showDepartments = departments.names.length + (departments.hasGeneral ? 1 : 0) > 1;
   const activeDepartment = department === "all" || (department === GENERAL_DEPARTMENT ? departments.hasGeneral : departments.names.includes(department)) ? department : "all";
@@ -222,7 +221,7 @@ export function TriggersPage({ onOpenRoom }: { onOpenRoom: (id: string) => void 
 
 /** While a Mac sleeps no schedule runs: the shell can hold it awake the hour before one is due, plugged in only. */
 function RoutineWakeBar() {
-  const bridge = typeof window !== "undefined" ? window.ogb?.routines : undefined;
+  const bridge = typeof window !== "undefined" ? window.psv?.routines : undefined;
   const [state, setState] = useState<DesktopRoutineWake | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {

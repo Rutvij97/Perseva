@@ -1,4 +1,4 @@
-// Cua-backed Local VM: OMB owns only the sandbox boundary; desktop automation is Cua Driver's (`cua-driver mcp` in the container).
+// Cua-backed Local VM: PSV owns only the sandbox boundary; desktop automation is Cua Driver's (`cua-driver mcp` in the container).
 import { slimImageDockerfile } from "./container-image-slim.ts";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -412,7 +412,7 @@ export function imageLabelsMatch(labels: Record<string, string> | undefined): bo
   );
 }
 
-/** Ownership ignores image/driver versions, so an older OMB container stays removable. */
+/** Ownership ignores image/driver versions, so an older PSV container stays removable. */
 function containerOwnershipLabelsMatch(
   labels: Record<string, string> | undefined,
   target: LocalVmTarget,
@@ -1110,9 +1110,9 @@ export function containerComputerMcp(
     // The control pair rides in env, not argv, which `ps` shows for the bridge's whole life.
     env: {
       ELECTRON_RUN_AS_NODE: "1",
-      OMB_DRIVER_SAVED: SAVED_DRIVER_PATH,
-      ...(asleep ? { OMB_DRIVER_ASLEEP: "1" } : {}),
-      ...(control ? { OMB_CONTROL_URL: control.url, OMB_CONTROL_TOKEN: control.token } : {}),
+      PSV_DRIVER_SAVED: SAVED_DRIVER_PATH,
+      ...(asleep ? { PSV_DRIVER_ASLEEP: "1" } : {}),
+      ...(control ? { PSV_CONTROL_URL: control.url, PSV_CONTROL_TOKEN: control.token } : {}),
     },
   };
 }

@@ -182,7 +182,6 @@ export function createTalkPanel({ BrowserWindow, screen, nativeImage, iconPath, 
   const repaint = () => void paint().catch(() => {});
 
   return {
-    relabel() { if (win && loaded && view) repaint(); },
     render(next) {
       view = next;
       if (!win) {

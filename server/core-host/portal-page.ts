@@ -2,7 +2,7 @@
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import { PORTAL_FORMAT_SCRIPT, PORTAL_FORMAT_STYLE } from "./portal-format.ts";
 
-/** Every line the client's page shows, by its key in the language packs. */
+/** Every line the client's page shows, by its key in the app's words. */
 export const PORTAL_WORDS = [
   "server.portal.title", "server.portal.opening", "server.portal.linkInvalid", "server.portal.signedOut", "server.portal.signOut", "server.portal.signedInAs",
   "server.portal.nothingShared", "server.portal.withAssistant", "server.portal.back", "server.portal.empty", "server.portal.you", "server.portal.team",
@@ -11,12 +11,6 @@ export const PORTAL_WORDS = [
   "server.portal.unavailable", "server.portal.tryAgain", "server.portal.tooLong", "server.portal.tooMany", "server.portal.offline", "server.portal.goalProgress",
   "server.portal.gone", "server.portal.needsScript", "server.portal.earlier",
 ] as const satisfies readonly ServerLineKey[];
-
-/** The language a browser asks for first, as a tag the packs understand. */
-export function portalLanguage(acceptLanguage: string | undefined): string {
-  const first = (acceptLanguage ?? "").split(",")[0]?.split(";")[0]?.trim().toLowerCase() ?? "";
-  return /^[a-z]{2,3}(-[a-z0-9]{2,8}){0,2}$/.test(first) ? first : "en";
-}
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** JSON that is safe inside a script element: nothing in it can close the element or open a comment. */
@@ -347,11 +341,11 @@ ${PORTAL_FORMAT_SCRIPT}
 })();
 `;
 
-/** The client's whole page: one document, nothing fetched from anywhere else, every word from the language packs. */
-export function portalPage(language: string | undefined, nonce: string): string {
-  const words = Object.fromEntries(PORTAL_WORDS.map((key) => [key.slice("server.portal.".length), serverLine(language, key)]));
+/** The client's whole page: one document, nothing fetched from anywhere else, every word from the app's words. */
+export function portalPage(nonce: string): string {
+  const words = Object.fromEntries(PORTAL_WORDS.map((key) => [key.slice("server.portal.".length), serverLine(undefined, key)]));
   return `<!doctype html>
-<html lang="${escapeHtml(language ?? "en")}">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

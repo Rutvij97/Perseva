@@ -2,7 +2,7 @@ import { activeLocale } from "./i18n";
 import { isMacPlatform } from "./keyboard-shortcuts";
 import { localChoice } from "./local-choice";
 
-export const SEND_KEY_KEY = "omb-send-key";
+export const SEND_KEY_KEY = "psv-send-key";
 
 /** The Enter-adds-a-line modes are for input methods that confirm a conversion with Enter (Japanese). */
 export const SEND_KEYS = ["enter", "shift-enter", "mod-enter"] as const;

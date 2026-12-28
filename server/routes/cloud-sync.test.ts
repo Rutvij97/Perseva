@@ -18,7 +18,7 @@ let auth: RequestAuth, cloudHome: boolean, home: string, server: Server, base: s
 
 beforeEach(async () => {
   auth = owner; cloudHome = true;
-  home = mkdtempSync(join(tmpdir(), "omb-sync-routes-"));
+  home = mkdtempSync(join(tmpdir(), "psv-sync-routes-"));
   mkdirSync(join(home, ".perseva"));
   // Never GitHub from a test: a repository that does not exist.
   const clones = createLentClones({ dataDir: join(home, ".perseva"), url: () => `file://${join(home, "no-such-repo.git")}` });
@@ -63,7 +63,7 @@ it("registers, uploads in parts, lists, serves a range, deletes and restores", a
   const ranged = await call("GET", `/api/sync/folders/${id}/file?path=a.txt`, undefined, { range: "bytes=6-" });
   expect(ranged.status).toBe(206);
   expect(ranged.body).toBe("world");
-  expect(ranged.headers.get("x-omb-sha256")).toBe(sha("hello world"));
+  expect(ranged.headers.get("x-psv-sha256")).toBe(sha("hello world"));
   expect((await call("POST", `/api/sync/folders/${id}/ops`, { ops: [{ op: "delete", path: "a.txt", baseSha256: sha("hello world") }] })).body).toEqual({ results: [{ ok: true }] });
   const [entry] = (await call("GET", "/api/sync/trash")).body.entries;
   expect((await call("POST", "/api/sync/trash/restore", { entryId: entry.id })).body).toEqual({ folderId: id, path: "a.txt" });
@@ -120,7 +120,7 @@ it("lent folders: says it keeps their copies, registers one out of bots' reach, 
   expect(change).toMatchObject({ path: "idea.md", sha256: sha("an idea"), baseSha256: null });
   const served = await call("GET", `/api/sync/folders/${folder.id}/staged/${change.id}`);
   expect(served.body).toBe("an idea");
-  expect(served.headers.get("x-omb-sha256")).toBe(sha("an idea"));
+  expect(served.headers.get("x-psv-sha256")).toBe(sha("an idea"));
   expect(served.headers.get("content-disposition")).toBe("attachment");
   expect((await call("POST", `/api/sync/folders/${folder.id}/staged/${change.id}`, { sha256: sha("an idea") })).status).toBe(200);
   expect((await call("GET", `/api/sync/folders/${folder.id}/staged`)).body).toEqual({ staged: [] });

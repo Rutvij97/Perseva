@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { request } from "../scripts/mcp-server.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
@@ -22,12 +22,12 @@ it("a long conversation of a bot on the harness is summarized while idle, and it
   const env = {
     ...process.env, FAKE_CLAUDE_VERSION: "2.1.312", FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_PROMPTS: prompts,
     FAKE_CLAUDE_CONTEXT_GROWTH: "110000:20000", FAKE_CLAUDE_CONTEXT_STATE: join(scratch, "context"), FAKE_CLAUDE_AUTOCOMPACT_AT: "162000",
-    FAKE_CLAUDE_COMPACT_MS: String(COMPACT_MS), FAKE_CLAUDE_COMPACT_DUMP: join(scratch, "compact.json"), OMB_WARM_SUMMARY_TIME_SCALE: "0.01",
+    FAKE_CLAUDE_COMPACT_MS: String(COMPACT_MS), FAKE_CLAUDE_COMPACT_DUMP: join(scratch, "compact.json"), PSV_WARM_SUMMARY_TIME_SCALE: "0.01",
   };
   const session = await launchVerificationServer(env);
   try {
     const url = session.info.url;
-    const cli = (...args: string[]) => runControlOmb(args, { env: { PERSEVA_URL: url } }) as Promise<any>;
+    const cli = (...args: string[]) => runControlPsv(args, { env: { PERSEVA_URL: url } }) as Promise<any>;
     const bot = (await cli("new-bot", "--name", "Long worker")).bot;
     const thread = bot.activeTaskId as string;
     await cli("set-model", "--bot", bot.id, "--instance", "claude", "--model", "claude-opus-5-5");

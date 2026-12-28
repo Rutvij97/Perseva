@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 
 import { readPairingLink, readTyped, serverLabel, serverOrigin } from "../www/pairing.js";
 
-const TOKEN = `omb_pair_${"A".repeat(43)}`;
+const TOKEN = `psv_pair_${"A".repeat(43)}`;
 const link = (fields) => `perseva://pair?${Object.entries(fields).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&")}`;
 const endpoints = (list) => Buffer.from(JSON.stringify(list)).toString("base64url");
 
@@ -61,6 +61,9 @@ describe("a scanned pairing link", () => {
 
   it("reads the browser's own pairing address too", () => {
     assert.deepEqual(readPairingLink("https://bots.example.com/pair#code=ABCD-EFGH-JKLM"), { ok: true, origin: "https://bots.example.com", code: "ABCD-EFGH-JKLM", name: "" });
+    // What the desktop app shows once Same Wi-Fi or Tailscale is on: this computer's own server, on the network.
+    assert.deepEqual(readPairingLink("http://192.168.1.20:8799/pair#code=7KQ2-M9XD-H4TP"), { ok: true, origin: "http://192.168.1.20:8799", code: "7KQ2-M9XD-H4TP", name: "" });
+    assert.deepEqual(readPairingLink("https://mac.tail1234.ts.net/pair#code=7KQ2-M9XD-H4TP"), { ok: true, origin: "https://mac.tail1234.ts.net", code: "7KQ2-M9XD-H4TP", name: "" });
     assert.deepEqual(readPairingLink("https://bots.example.com/pair"), { ok: false, problem: "no-code" });
     assert.deepEqual(readPairingLink("https://bots.example.com/pair#code=%ZZ"), { ok: false, problem: "no-code" }, "a code that cannot be decoded is no code, not a crash");
   });

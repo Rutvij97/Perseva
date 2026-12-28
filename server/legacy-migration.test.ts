@@ -19,7 +19,7 @@ let child: ChildProcess;
 let stderr = "";
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "omb-legacy-test-"));
+  home = mkdtempSync(join(tmpdir(), "psv-legacy-test-"));
   const legacy = join(home, ".opengrokbot");
   mkdirSync(legacy, { recursive: true });
   // A non-product shadow: an empty map would select the full default fleet, whose CLI probes are not part of this test.
@@ -34,9 +34,9 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
-      OMB_WEBHOOK_PORT: String(WEBHOOK_PORT),
-      OMB_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
+      PSV_PORT: String(PORT),
+      PSV_WEBHOOK_PORT: String(WEBHOOK_PORT),
+      PSV_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

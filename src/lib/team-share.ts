@@ -41,7 +41,8 @@ export interface ShareResponse {
 }
 
 
-export const SHARE_DIALOG_DEFAULTS = { includePictures: true, includeMemory: true } as const;
+/** Notes are the person's to add: they can hold client names and other private details a shared file should not carry by default. */
+export const SHARE_DIALOG_DEFAULTS = { includePictures: true, includeMemory: false } as const;
 
 export function notesLine(includeMemory: boolean): string {
   return includeMemory ? t("teamShare.notesIncluded") : t("teamShare.notesExcluded");

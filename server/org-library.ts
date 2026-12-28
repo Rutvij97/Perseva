@@ -567,7 +567,7 @@ export class OrgLibrary {
         };
       } else {
         if (live && teamAlive(live)) this.discardPartial(installId, live);
-        this.failures.set(add.packageId, { packageId: add.packageId, release: add.release, sha256: add.sha256, state: "failed", reason: "import_failed" });
+        this.failures.set(installId, { packageId: add.packageId, release: add.release, sha256: add.sha256, state: "failed", reason: "import_failed" });
       }
       delete this.state.adding[installId];
     }
@@ -634,7 +634,8 @@ export class OrgLibrary {
         ...(install.status === "removed" ? { reason: "removed_locally" as const } : {}),
       });
     }
-    for (const failure of this.failures.values()) if (!reported.has(failure.packageId)) entries.push({ ...failure });
+    // Kept by install id, which names the organization it was tried from: another organization's report has none of them.
+    for (const [installId, failure] of this.failures) if (this.currentInstallId(failure.packageId) === installId && !reported.has(failure.packageId)) entries.push({ ...failure });
     return entries.slice(0, ORG_LIBRARY_REPORT_MAX_ENTRIES);
   }
 
@@ -811,7 +812,7 @@ export class OrgLibrary {
 
     const fail = (outcome: ReturnType<typeof refusal>, reason: NonNullable<OrgLibraryReportEntry["reason"]>) => {
       if (entry.release) {
-        this.failures.set(packageId, { packageId, release: entry.release.version, sha256: entry.release.sha256, state: "failed", reason });
+        this.failures.set(installId, { packageId, release: entry.release.version, sha256: entry.release.sha256, state: "failed", reason });
         this.report();
       }
       return outcome;
@@ -901,7 +902,7 @@ export class OrgLibrary {
       addedAt: now,
       updatedAt: now,
     };
-    this.failures.delete(packageId);
+    this.failures.delete(installId);
     this.save();
     this.report();
     return { ok: true, status: 201, value: { alreadyAdded: false, result } };

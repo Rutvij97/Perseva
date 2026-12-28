@@ -35,7 +35,9 @@ export function handleWithdrawn(context: ReleaseContext): boolean {
     if (install.status === "withdrawn" || (install.status === "removed" && install.withdrawnHandled === install.sha256)) continue;
     const entry = context.entries.find((candidate) => candidate.packageId === install.packageId);
     if (!entry?.withdrawnReleases.some((withdrawn) => withdrawn.sha256 === install.sha256)) continue;
-    switchOff(context.deps, installId);
+    // Marked only once everything it added is off: a skill or routine that could not be switched off is tried again
+    // with the next catalog, not left running under an install called withdrawn.
+    if (!switchOff(context.deps, installId)) continue;
     if (install.status === "installed") install.status = "withdrawn";
     else install.withdrawnHandled = install.sha256;
     install.updatedAt = context.now();
@@ -44,12 +46,15 @@ export function handleWithdrawn(context: ReleaseContext): boolean {
   return changed;
 }
 
-function switchOff(deps: OrgLibraryDeps, installId: string): void {
+/** Whether every skill and routine the install added is now off. */
+function switchOff(deps: OrgLibraryDeps, installId: string): boolean {
+  let all = true;
+  const failed = (what: string) => { all = false; console.warn(`[org-library] ${what}`); };
   for (const bot of deps.store.bots) {
     for (const skill of deps.skills.stamps(bot.id)) {
       if (skill.stamp.installId !== installId || !skill.enabled) continue;
       const result = deps.skills.setEnabled(bot.id, skill.name, false);
-      if ("error" in result) console.warn(`[org-library] could not switch off ${skill.name}: ${result.error}`);
+      if ("error" in result) failed(`could not switch off ${skill.name}: ${result.error}`);
     }
   }
   for (const bot of deps.store.bots) {
@@ -59,7 +64,7 @@ function switchOff(deps: OrgLibraryDeps, installId: string): void {
     for (const skill of deps.skills.list(bot.id)) {
       if (skill.source !== source || !skill.enabled) continue;
       const result = deps.skills.setEnabled(bot.id, skill.name, false);
-      if ("error" in result) console.warn(`[org-library] could not switch off ${skill.name}: ${result.error}`);
+      if ("error" in result) failed(`could not switch off ${skill.name}: ${result.error}`);
     }
   }
   for (const routine of deps.routines.packageStamps()) {
@@ -67,9 +72,10 @@ function switchOff(deps: OrgLibraryDeps, installId: string): void {
     try {
       deps.routines.update(routine.routineId, { enabled: false });
     } catch (error) {
-      console.warn(`[org-library] could not pause a routine: ${error instanceof Error ? error.message : String(error)}`);
+      failed(`could not pause a routine: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
+  return all;
 }
 
 /** Brings each added team up to its catalog release; the ids of the installs it moved to a new release. */

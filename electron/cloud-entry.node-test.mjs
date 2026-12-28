@@ -109,11 +109,11 @@ test("a failed open is contained and a later link still opens", async () => {
   assert.deepEqual(h.calls, ["open", "reveal", "open"]);
 });
 
-test("a consumed launch link is not replayed by the companion or updater relaunch", () => {
+test("a consumed launch link is not replayed by the app's own or the updater's relaunch", () => {
   const argv = ["/fixture/Perseva", "--fixture", "perseva://cloud", "perseva://cloud?ignored"];
   takeCloudDeepLink(argv);
   const calls = [];
-  runInNewContext(`${between("function relaunchAfterDesktopRemoteChange()", 'ipcMain.handle("desktop-remote:state"')}\nrelaunchAfterDesktopRemoteChange();`, {
+  runInNewContext(`${between("function relaunchDesktop()", "const workspaceOnly")}\nrelaunchDesktop();`, {
     desktopShutdownStarted: false, process: { argv }, setTimeout: callback => { callback(); return {}; },
     app: { relaunch: options => calls.push(options.args), quit: () => {} },
   });

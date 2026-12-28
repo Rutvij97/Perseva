@@ -7,10 +7,10 @@ export interface McpChangeRequest {
   threadId: string;
   action: "enable" | "update" | "remove";
   name: string;
-  /** sha256 hex of the server's display target (the masked address, or the command line with secrets hidden), the string
-   * the card and the bot show. An answer applies only while the server still reaches there. Security: the card is stored,
-   * synced to phones and visible to teammates, so the hash must never cover a raw secret a reader could guess offline;
-   * a change confined to a masked part is not detected. */
+  /** A keyed hash (hex) of what the saved server runs or reaches, with which keys, where and for whom: an answer applies
+   * only while the server is still the one the card asked about, headers, env and masked arguments included. Security: the card is stored, synced to
+   * phones and visible to teammates, so the hash is made with a key only the server holds (server/mcp-card-key.ts); a
+   * reader cannot guess a secret in the server from it. */
   targetHash: string;
   result?: { state: "applied" | "denied" | "expired" | "failed"; text: string };
   /** The bot's parked turn took the result. */

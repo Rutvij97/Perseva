@@ -54,7 +54,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const codeField = useRef<HTMLInputElement>(null);
-  const workspaces = window.ogb?.workspaces;
+  const workspaces = window.psv?.workspaces;
   const canProbe = typeof workspaces?.probe === "function";
   const parsed = parseServerInput(address, code);
   const linkHasCode = parsed.ok && !code.trim() && (parsed.code !== null || parsed.credential !== null);
@@ -235,7 +235,7 @@ export function NewLocalWorkspace({ places, onBack, onDone }: { places: readonly
  * on a sheet of its own. */
 export function NewLocalFromMenu() {
   const [open, setOpen] = useState(false);
-  useEffect(() => (window.ogb?.remoteClient?.active ? undefined : window.ogb?.workspaces?.onNewLocal?.(() => setOpen(true))), []);
+  useEffect(() => window.psv?.workspaces?.onNewLocal?.(() => setOpen(true)), []);
   if (!open) return null;
   return <RailSheet focusKey="local" onClose={() => setOpen(false)}>
     <NewLocalWorkspace places={[]} onBack={null} onDone={() => setOpen(false)} />

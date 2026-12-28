@@ -16,7 +16,7 @@ image, and ends by printing how to open it.
   ARM server the script installs everything else and skips the desktops.
 - **4 GB of memory or more.** With 4 GB one bot can use its desktop at a time (the script adds swap); 8 GB runs two
   comfortably. 20 GB of free disk. When memory runs short a turn waits for it instead of the server running out, and
-  the chat says "Waiting for memory on this server" with how many turns are running and ahead (`OMB_ENGINE_MEMORY=off`
+  the chat says "Waiting for memory on this server" with how many turns are running and ahead (`PSV_ENGINE_MEMORY=off`
   in the service's environment switches that off).
 - Root access for the install. Perseva itself then runs as an ordinary user.
 
@@ -104,7 +104,8 @@ desktop is recreated; files in its workspace folder are kept.
 | `--package FILE` | install a `perseva-<version>.tgz` built elsewhere instead of building here (faster on a small server) |
 | `--engines "A B"` | npm packages of the engines to install; `""` for none |
 | `--no-desktops` | skip Podman and the bots' desktops |
-| `--sandbox` | run every bot's engine in a sandbox that hides the server from it; the bots keep their desktops (see below) |
+| `--sandbox` | run every bot's engine in a sandbox that hides the server from it; the bots keep their desktops (see below). A new server installed with `--domain` or `--public` gets it without being asked |
+| `--no-sandbox` | leave the sandbox off, or turn it off on a server that has it |
 | `--user NAME` | the user to create and run as; the install folder is `/opt/NAME` |
 | `--port N` | the server's local port (default 8799) |
 
@@ -138,15 +139,15 @@ creates it; do not run Perseva as root, and do not keep other people's data read
 
 `--sandbox` changes where the engine runs, and nothing about the desktop:
 
-| | The default | With `--sandbox` |
+| | Without the sandbox | With the sandbox |
 |---|---|---|
 | A screen, a browser and installable software of the bot's own | yes, in its container | yes, in its container |
 | The engine's own file and shell tools | run as the `perseva` user: they can read that user's files, the server's data folder included | run in a box ([`docs/bot-box.md`](../../docs/bot-box.md)): the bot's workspace is there, the rest of the data folder, other bots and other processes are not, and the network goes out through a gate that refuses this machine and private addresses |
 | How the engine reaches the desktop | it runs Podman itself | through a door the server keeps: the box never holds Podman, only a ticket for that bot's own desktop |
 
-Use `--sandbox` on any server whose bots take requests from people you do not fully trust, or read what strangers
-wrote (web pages, email). The default is for a server only you talk to, and the script says so when it is run without
-the option.
+A new server installed with `--domain` or `--public` starts with the sandbox, since its bots read what strangers
+wrote (web pages, email); `--no-sandbox` leaves it off. A private server (SSH tunnel only) starts without it, and the
+script says so. Running the script again keeps what the server has: it never adds or removes the sandbox by itself.
 
 With the sandbox on, one bot cannot open another bot's folder. A bot hands a teammate a file with its `give_file`
 tool: the server copies it into `received/<the giving bot>/` in the receiving bot's own folder.

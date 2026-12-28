@@ -28,7 +28,6 @@ import type { WorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { railShown, usePlaces } from "@/lib/places";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { ShortcutHint } from "./ShortcutHint";
-import { useSidebarPhoneStatus } from "./SidebarPhoneButton";
 import { api, useStore } from "@/state/store";
 import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
 import { updaterMessage, useUpdaterState, type UpdaterState } from "@/lib/updater";
@@ -159,7 +158,7 @@ export function simpleUpdateTop(entry: Pick<UpdateEntry, "phase" | "source" | "i
 
 export function useUpdateItem(): UpdateEntry | null {
   const state = useUpdaterState();
-  const updater = window.ogb?.updater;
+  const updater = window.psv?.updater;
   const [pending, setPending] = useState(false);
   const [checkedAt, setCheckedAt] = useState(0);
   const status = state?.status ?? "idle";
@@ -267,12 +266,10 @@ export const PHONE_APP_OFFERED = linked(IOS_APP_STORE_URL) || linked(ANDROID_APK
 
 export function phoneMenuItems({
   destinations,
-  connected,
   onConnect,
   onGetApp,
 }: {
   destinations: PhoneDestination[];
-  connected: boolean;
   onConnect: (destination: PhoneDestination) => void;
   onGetApp: () => void;
 }): SidebarMenuItem[] {
@@ -282,10 +279,6 @@ export function phoneMenuItems({
       label: t("sidebar.menu.connectPhone"),
       subtitle: destination.team ? t("sidebar.menu.connectPhone.team", { team: destination.team }) : t(destination.subtitleKey),
       icon: <Smartphone size={18} />,
-      trailing:
-        destination.target === "computer" && connected ? (
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />
-        ) : undefined,
       onSelect: () => onConnect(destination),
     } satisfies SidebarMenuItem)),
     ...(PHONE_APP_OFFERED ? [{
@@ -331,13 +324,12 @@ export function placeMenuItems(place: Pick<WorkspacePlace, "bridge" | "current" 
   ];
 }
 
-export function simplePhoneItems({ connected, onGetApp }: { connected: boolean; onGetApp: () => void }): SidebarMenuItem[] {
+export function simplePhoneItems({ onGetApp }: { onGetApp: () => void }): SidebarMenuItem[] {
   if (!PHONE_APP_OFFERED) return [];
   return [{
     key: "phone-app",
     label: t("sidebar.menu.getPhoneApp"),
     icon: <Smartphone size={18} />,
-    trailing: connected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" /> : undefined,
     onSelect: onGetApp,
   }];
 }
@@ -475,12 +467,11 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const { state, dispatch } = useStore();
   const simple = account !== undefined;
   const [menuOpen, setMenuOpen] = useState(false);
-  const engineUsage = usePlanUsageSummary(simple && menuOpen && window.ogb?.remoteClient?.active !== true);
-  const phone = useSidebarPhoneStatus();
+  const engineUsage = usePlanUsageSummary(simple && menuOpen);
   const connectPhone = useConnectPhoneEntry();
   const destinations = phoneDestinations(connectPhone);
   const desktopUpdateItem = useUpdateItem(), desktopUpdate = edition.updates ? desktopUpdateItem : null;
-  const serverUpdate = useServerUpdateItem(edition.updates && !window.ogb?.updater);
+  const serverUpdate = useServerUpdateItem(edition.updates && !window.psv?.updater);
   const update = desktopUpdate ?? serverUpdate;
   const [aboutOpen, setAboutOpen] = useState(false);
   const [phoneAppOpen, setPhoneAppOpen] = useState(false);
@@ -498,19 +489,17 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const profile = profileForSession(state.config?.profile, session);
   const name = profileLabel(profile);
   const connectTo = () => dispatch(phonePairingSettingsAction());
-  const remote = window.ogb?.remoteClient?.active === true;
   const besideRail = railShown(usePlaces());
 
   const items = profileMenuItems({
     phone: simple
-      ? simplePhoneItems({ connected: phone.kind === "connected", onGetApp: () => setPhoneAppOpen(true) })
+      ? simplePhoneItems({ onGetApp: () => setPhoneAppOpen(true) })
       : phoneMenuItems({
         destinations,
-        connected: phone.kind === "connected",
         onConnect: connectTo,
         onGetApp: () => setPhoneAppOpen(true),
       }),
-    usage: !remote,
+    usage: true,
     usageSummary: engineUsage,
     update: update?.item ?? null,
     updateTop: simple ? simpleUpdateTop(update) : null,

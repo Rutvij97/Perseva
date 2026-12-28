@@ -5,7 +5,8 @@ WORKDIR /src
 RUN npm install -g pnpm@10.33.0
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY cloudflare/control-plane/package.json ./cloudflare/control-plane/package.json
+# The install runs the package's prepare script, which is this file.
+COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 RUN pnpm install --frozen-lockfile
 COPY . .
 # The native modules the bundle cannot hold (DuckDB, resvg, 1Password), staged for the runtime stage.
@@ -33,11 +34,11 @@ COPY --from=build --chown=perseva:perseva /src/skills ./skills
 ARG ENGINES=""
 RUN if [ -n "$ENGINES" ]; then npm install -g $ENGINES; fi
 ENV HOME=/data \
-    OMB_DUCKDB_DIR=/app/duckdb \
-    OMB_DATA_DIR=/data/.perseva \
-    OMB_STATIC_DIR=/app/dist \
-    OMB_PORT=8799 \
-    OMB_WEBHOOK_PORT=8800 \
+    PSV_DUCKDB_DIR=/app/duckdb \
+    PSV_DATA_DIR=/data/.perseva \
+    PSV_STATIC_DIR=/app/dist \
+    PSV_PORT=8799 \
+    PSV_WEBHOOK_PORT=8800 \
     NODE_ENV=production
 USER perseva
 # Starts dist-server/index.js again when it asks to (server/restart.ts).

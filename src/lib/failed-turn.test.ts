@@ -3,7 +3,7 @@ import type { Bot, InstanceInfo } from "@/state/store";
 
 vi.hoisted(() => vi.stubGlobal("window", {}));
 const { activityPreview, botEngine, failedTurnCause, signedOutEngine } = await import("./failed-turn");
-const { setLocale } = await import("./i18n");
+await import("./i18n");
 
 const engine = (patch: Partial<InstanceInfo> = {}, snapshot: Partial<InstanceInfo["snapshot"]> = {}): InstanceInfo => ({
   instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
@@ -60,7 +60,7 @@ describe("failed turn text", () => {
   });
 
   it("previews a tool step in plain words and a status row without its marker", () => {
-    expect(activityPreview({ name: "mcp__omb__computer_batch", ok: true }, engine())).toBe("Use the screen");
+    expect(activityPreview({ name: "mcp__psv__computer_batch", ok: true }, engine())).toBe("Use the screen");
     expect(activityPreview({ name: "GITHUB_GET_A_COMMIT", ok: true }, engine())).toBe("Get a commit");
     expect(activityPreview({ name: "notice: This thread now uses Sonnet.", ok: true }, engine())).toBe("This thread now uses Sonnet.");
     expect(activityPreview({ name: "recovery: Automatic recovery: trying Codex once.", ok: true }, engine())).toBe("Automatic recovery: trying Codex once.");
@@ -68,7 +68,7 @@ describe("failed turn text", () => {
   });
 
   it("keeps technical tool names in Advanced mode and Data titles in both modes", () => {
-    const tool = { name: "mcp__omb__computer_batch", ok: true };
+    const tool = { name: "mcp__psv__computer_batch", ok: true };
     expect(activityPreview(tool, engine(), undefined, true)).toBe(tool.name);
     expect(activityPreview({ name: "notice: Switched model" }, engine(), undefined, true)).toBe("notice: Switched model");
     const dataResult = { botId: "bot", cardId: "result", title: "Revenue", kind: "chart" as const };
@@ -87,18 +87,5 @@ describe("failed turn text", () => {
     const bot = { modelSelection: { instanceId: "claude", model: "sonnet" } } as Bot;
     expect(botEngine(bot, [claude])).toBe(claude);
     expect(botEngine(undefined, [claude])).toBeUndefined();
-  });
-});
-
-describe("a failed turn the server words as a notice", () => {
-  const restarted = { name: "error: turn interrupted — Perseva restarted", ok: false as const, nameCode: "chat.notice.restartInterrupted" };
-  it("previews in the person's language with its code, and in English without one", () => {
-    setLocale("pt-br");
-    try {
-      expect(activityPreview(restarted, undefined)).toBe("Sessão interrompida: o Perseva reiniciou.");
-      expect(activityPreview({ name: restarted.name, ok: false }, undefined)).toBe("turn interrupted — Perseva restarted");
-    } finally {
-      setLocale("en");
-    }
   });
 });

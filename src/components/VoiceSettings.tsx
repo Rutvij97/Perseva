@@ -7,15 +7,6 @@ import { api, useStore, type Bot, type ConfigStatus } from "@/state/store";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { speaker } from "@/lib/tts";
 import { useSpeech } from "@/lib/tts/useSpeech";
-import {
-  listLocalSystemVoices,
-  localSystemVoicesAvailable,
-  remoteSystemVoice,
-  remoteVoiceProvider,
-  setRemoteSystemVoice,
-  setRemoteVoiceProvider,
-  type RemoteVoiceProvider,
-} from "@/lib/local-voice";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { voiceKeyDraftValue, type VoiceKeyDraft } from "@/lib/voice-key-draft";
@@ -33,11 +24,9 @@ type FishModel = (typeof FISH_MODELS)[number]["value"];
 export function VoiceSettings({
   bot,
   onPatch,
-  workspaceConfigurationLocked = false,
 }: {
   bot: Bot;
   onPatch: (patch: Partial<Pick<Bot, "voice" | "speakReplies" | "voiceNotes" | "voiceNoteEveryReply">>) => void;
-  workspaceConfigurationLocked?: boolean;
 }) {
   const { state, dispatch } = useStore();
   const tts = state.config?.tts;
@@ -62,12 +51,8 @@ export function VoiceSettings({
   const { capabilities } = useDesktopCapabilities();
   const speech = useSpeech();
   const preparingSample = speech.status === "preparing" && speech.botId === bot.id && !speech.messageId;
-  const localMacClient = workspaceConfigurationLocked && localSystemVoicesAvailable();
-  const [deviceProvider, setDeviceProvider] = useState<RemoteVoiceProvider>(() => remoteVoiceProvider());
-  const [deviceVoice, setDeviceVoice] = useState(() => remoteSystemVoice(bot.id));
-  const usesLocalSystem = localMacClient && deviceProvider === "system";
   const provider = tts?.provider ?? "elevenlabs";
-  const searchable = (provider === "fish" || provider === "elevenlabs" || provider === "gemini") && !usesLocalSystem;
+  const searchable = provider === "fish" || provider === "elevenlabs" || provider === "gemini";
   const voiceSearch = searchable && provider !== "gemini" ? searchedQuery : "";
   const pickedVoice = searchable && provider !== "gemini" ? (bot.voice ?? "") : "";
   const cloudProvider = provider === "gemini"
@@ -93,30 +78,16 @@ export function VoiceSettings({
         }
       : null;
   const key = cloudProvider ? voiceKeyDraftValue(keyDraft, cloudProvider.id) : "";
-  const hostProviderLabel = provider === "gemini" ? t("voice.hostLabel", { provider: "Gemini" }) : provider === "fish"
-    ? t("voice.hostLabel", { provider: t("voice.fish.label") })
-    : provider === "elevenlabs"
-      ? t("voice.hostLabel", { provider: t("voice.elevenlabs.label") })
-      : provider === "chatterbox"
-        ? t("voice.hostLabel", { provider: t("voice.chatterboxLabel") })
-        : provider === "openai" ? t("voice.hostLabel", { provider: "OpenAI" })
-          : provider === "xai" ? t("voice.grok.host") : t("voice.host");
   const systemVoicesAvailable = capabilities.host.platform === "darwin";
-  const hostConfigured = Boolean(tts?.configured);
+  const configured = Boolean(tts?.configured);
   const included = Boolean(tts?.included);
-  const configured = usesLocalSystem || hostConfigured;
-
-  useEffect(() => {
-    setDeviceVoice(remoteSystemVoice(bot.id));
-  }, [bot.id]);
 
   useEffect(() => { currentBot.current = { id: bot.id, voice: bot.voice }; }, [bot.id, bot.voice]);
 
-  const sampleVoice = usesLocalSystem ? deviceVoice : bot.voice;
   useEffect(() => () => {
     const playing = speaker.state;
     if (playing.status !== "idle" && playing.botId === bot.id && !playing.messageId) speaker.stop();
-  }, [bot.id, sampleVoice, provider]);
+  }, [bot.id, bot.voice, provider]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchedQuery(voiceQuery.trim()), 300);
@@ -136,16 +107,10 @@ export function VoiceSettings({
     setKeyDraft({ provider: null, value: "" });
   }, [provider]);
 
-  useEffect(() => setVoices([]), [provider, usesLocalSystem]);
+  useEffect(() => setVoices([]), [provider]);
 
   useEffect(() => {
-    if (usesLocalSystem) {
-      const load = () => setVoices(listLocalSystemVoices());
-      load();
-      window.speechSynthesis.addEventListener("voiceschanged", load);
-      return () => window.speechSynthesis.removeEventListener("voiceschanged", load);
-    }
-    if (!hostConfigured) {
+    if (!configured) {
       setVoices([]);
       return;
     }
@@ -166,20 +131,9 @@ export function VoiceSettings({
     return () => {
       alive = false;
     };
-  }, [hostConfigured, provider, usesLocalSystem, voiceSearch, pickedVoice]);
-
-  const chooseDeviceProvider = (next: RemoteVoiceProvider) => {
-    setRemoteVoiceProvider(next);
-    setDeviceProvider(next);
-    setError(null);
-  };
+  }, [configured, provider, voiceSearch, pickedVoice]);
 
   const chooseVoice = (voiceId: string) => {
-    if (usesLocalSystem) {
-      setRemoteSystemVoice(bot.id, voiceId);
-      setDeviceVoice(voiceId);
-      return;
-    }
     currentBot.current = { id: bot.id, voice: voiceId };
     onPatch({ voice: voiceId });
   };
@@ -234,8 +188,8 @@ export function VoiceSettings({
     if (!nextKey || !cloudProvider || keyDraft.provider !== cloudProvider.id) return Promise.resolve();
     setSaving(true);
     setError(null);
-    const request = window.ogb?.setCredential
-      ? window.ogb.setCredential(cloudProvider.credential, nextKey)
+    const request = window.psv?.setCredential
+      ? window.psv.setCredential(cloudProvider.credential, nextKey)
       : api("/api/config", {
           method: "PUT",
           body: JSON.stringify({ tts: { [cloudProvider.configField]: nextKey } }),
@@ -276,8 +230,8 @@ export function VoiceSettings({
 
   if (!tts) return null;
 
-  const selectedVoice = usesLocalSystem ? deviceVoice : (bot.voice ?? "");
-  const ready = usesLocalSystem || (hostConfigured && Boolean(selectedVoice || tts.voice));
+  const selectedVoice = bot.voice ?? "";
+  const ready = configured && Boolean(selectedVoice || tts.voice);
   const selectedDescription = voices.find((voice) => voice.id === selectedVoice)?.description;
   const providerName = cloudProvider?.name ?? (provider === "xai" ? "Grok" : provider === "chatterbox" ? "Chatterbox" : t("voice.macBuiltIn"));
   const everyReply = bot.voiceNoteEveryReply ?? tts?.everyReply === true;
@@ -285,81 +239,48 @@ export function VoiceSettings({
   return (
     <div className="ui-card p-4">
       <div className="text-[15px] font-medium text-ink">{t("voice.title")}</div>
-      {(localMacClient || workspaceConfigurationLocked) && (
-        <div className="mt-0.5 text-[13px] text-ink-secondary">{t(localMacClient ? "voice.macChoice" : "voice.agentChoice")}</div>
-      )}
-      {!localMacClient && !workspaceConfigurationLocked && provider === "system" && !systemVoicesAvailable && (
+      {provider === "system" && !systemVoicesAvailable && (
         <div className="mt-0.5 text-[13px] text-ink-secondary first-letter:uppercase">{t("voice.macUnavailable")}</div>
       )}
 
-      {localMacClient && (
-        <div className="mt-4">
-          <div className="mb-2 text-[13px] text-ink-secondary">{t("voice.macOutput")}</div>
-          <div className="inline-flex rounded-xl bg-inset p-1" role="radiogroup" aria-label={t("voice.macOutput")}>
-            {([
-              { value: "system", label: t("voice.macBuiltIn"), available: true },
-              { value: "host", label: hostProviderLabel, available: hostConfigured },
-            ] as const).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={deviceProvider === option.value}
-                disabled={!option.available}
-                title={!option.available ? t("voice.hostNotConfigured") : undefined}
-                onClick={() => chooseDeviceProvider(option.value)}
-                className={cn(
-                  "rounded-lg px-3.5 py-1.5 text-[13px] transition-colors disabled:opacity-50",
-                  deviceProvider === option.value ? "bg-raised text-ink" : "text-ink-secondary hover:text-ink",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="mt-4">
+        <div className="mb-1.5 text-[13px] text-ink-secondary">{t("voice.engine")}</div>
+        <Select
+          value={providerDraft ?? provider}
+          onPointerDown={() => { providerByKeys.current = false; }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") commitProviderDraft();
+            else providerByKeys.current = true;
+          }}
+          onChange={(event) => {
+            const next = event.target.value as Parameters<typeof setProvider>[0];
+            // Arrow keys step through a closed list one provider at a time, and each switch clears every bot's voice.
+            if (providerByKeys.current) setProviderDraft(next);
+            else { setProviderDraft(null); setProvider(next); }
+          }}
+          onBlur={commitProviderDraft}
+          disabled={switching}
+          aria-label={t("voice.engine")}
+          data-voice-provider
+          className="w-full"
+        >
+          {([
+            { value: "elevenlabs", label: t("voice.elevenlabs.label"), available: true },
+            { value: "fish", label: t("voice.fish.label"), available: true },
+            { value: "openai", label: "OpenAI", available: true },
+            { value: "xai", label: t("voice.grok.label"), available: true },
+            { value: "gemini", label: "Gemini", available: true },
+            { value: "system", label: t("voice.macBuiltIn"), available: systemVoicesAvailable },
+            { value: "chatterbox", label: t("voice.chatterboxLocal"), available: true },
+          ] as const).map((option) => (
+            <option key={option.value} value={option.value} disabled={!option.available} title={!option.available ? t("voice.macOnly") : undefined}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </div>
 
-      {!workspaceConfigurationLocked && (
-        <div className="mt-4">
-          <div className="mb-1.5 text-[13px] text-ink-secondary">{t("voice.engine")}</div>
-          <Select
-            value={providerDraft ?? provider}
-            onPointerDown={() => { providerByKeys.current = false; }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") commitProviderDraft();
-              else providerByKeys.current = true;
-            }}
-            onChange={(event) => {
-              const next = event.target.value as Parameters<typeof setProvider>[0];
-              // Arrow keys step through a closed list one provider at a time, and each switch clears every bot's voice.
-              if (providerByKeys.current) setProviderDraft(next);
-              else { setProviderDraft(null); setProvider(next); }
-            }}
-            onBlur={commitProviderDraft}
-            disabled={switching}
-            aria-label={t("voice.engine")}
-            data-voice-provider
-            className="w-full"
-          >
-            {([
-              { value: "elevenlabs", label: t("voice.elevenlabs.label"), available: true },
-              { value: "fish", label: t("voice.fish.label"), available: true },
-              { value: "openai", label: "OpenAI", available: true },
-              { value: "xai", label: t("voice.grok.label"), available: true },
-              { value: "gemini", label: "Gemini", available: true },
-              { value: "system", label: t("voice.macBuiltIn"), available: systemVoicesAvailable },
-              { value: "chatterbox", label: t("voice.chatterboxLocal"), available: true },
-            ] as const).map((option) => (
-              <option key={option.value} value={option.value} disabled={!option.available} title={!option.available ? t("voice.macOnly") : undefined}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-      )}
-
-      {!workspaceConfigurationLocked && cloudProvider && (
+      {cloudProvider && (
         <div className="mt-4">
         <div className="mb-1.5 flex items-center gap-2 text-[13px] text-ink-secondary">
           <span className={cn("size-1.5 rounded-full", configured ? "bg-success" : "bg-raised-hover")} />
@@ -398,7 +319,7 @@ export function VoiceSettings({
         </div>
       )}
 
-      {!workspaceConfigurationLocked && provider === "fish" && (
+      {provider === "fish" && (
         <div className="mt-4">
           <div className="mb-1.5 text-[13px] text-ink-secondary">{t("voice.fish.model")}</div>
           <Select
@@ -421,17 +342,17 @@ export function VoiceSettings({
       {provider === "openai" && (
         <div className="mt-4 space-y-1.5 text-[13px] leading-relaxed text-ink-secondary">
           <p>{t("voice.openai.description")}</p>
-          {!hostConfigured && <p>{t("voice.openai.missingKey")} <KeysLink id="openai" /></p>}
+          {!configured && <p>{t("voice.openai.missingKey")} <KeysLink id="openai" /></p>}
         </div>
       )}
 
       {provider === "xai" && (
         <p className="mt-4 text-[13px] text-ink-secondary">
-          {hostConfigured ? t("voice.grok.ready") : <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></>}
+          {configured ? t("voice.grok.ready") : <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></>}
         </p>
       )}
 
-      {!workspaceConfigurationLocked && provider === "chatterbox" && (
+      {provider === "chatterbox" && (
         <div className="mt-4">
         <div className="mb-1.5 flex items-center gap-2 text-[13px] text-ink-secondary">
           <span className={cn("size-1.5 rounded-full", configured ? "bg-success" : "bg-raised-hover")} />
@@ -483,7 +404,7 @@ export function VoiceSettings({
         </div>
       )}
 
-      {!workspaceConfigurationLocked && provider === "gemini" && (
+      {provider === "gemini" && (
         <label className="mt-4 block text-[13px] text-ink-secondary">
           {t("voice.gemini.model")}
           <Select value={tts.model || "gemini-3.8-flash-lite-tts"} className="mt-2 w-full" onChange={(event) => {
@@ -525,11 +446,9 @@ export function VoiceSettings({
                 <option value="">
                   {loadingVoices
                     ? t("voice.loading")
-                    : usesLocalSystem
-                      ? t("voice.macDefault")
-                      : tts.voice
-                        ? t("voice.yourVoice", { provider: providerName })
-                        : t("voice.pick")}
+                    : tts.voice
+                      ? t("voice.yourVoice", { provider: providerName })
+                      : t("voice.pick")}
                 </option>
                 {selectedVoice && !voices.some((voice) => voice.id === selectedVoice) && (
                   <option value={selectedVoice}>{t("voice.current")}</option>
@@ -556,7 +475,7 @@ export function VoiceSettings({
           {!searchable && selectedDescription && (
             <div className="mt-1.5 text-[12px] leading-relaxed text-ink-secondary">{selectedDescription}</div>
           )}
-          {!usesLocalSystem && (selectedVoice || tts.voice) && (
+          {(selectedVoice || tts.voice) && (
             <div data-voice-whose className="mt-1.5 text-[12px] leading-relaxed text-ink-secondary">
               {selectedVoice ? t("voice.usesOwn") : t("voice.usesYours", { provider: providerName })}
             </div>

@@ -1,5 +1,5 @@
 # Perseva harness server — hosted/self-hosted tenant image, and the
-# OMB Cloud Pro home machine (docs/cloud-pro.md).
+# PSV Cloud Pro home machine (docs/cloud-pro.md).
 #
 # Build the renderer + the self-contained server bundle, then ship only those
 # artifacts on a slim Node runtime. The runtime stage holds what changes
@@ -13,7 +13,7 @@
 #
 #   docker build -t perseva .
 #   docker build --build-arg ENGINES="@anthropic-ai/claude-code @openai/codex" -t perseva .
-#   docker build --target cloud-home -t omb-cloud-home .
+#   docker build --target cloud-home -t psv-cloud-home .
 #   docker buildx build --platform linux/arm64 -t perseva .   # Raspberry Pi 4/5, ARM servers
 #
 # HOME is the /data volume, so engine CLI logins (~/.claude, ~/.codex, ~/.grok,
@@ -48,8 +48,6 @@ RUN npm install -g pnpm@10.33.0
 # The image never runs Electron, so skip its ~100MB postinstall download.
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# every workspace member's manifest must exist before install resolves the lockfile
-COPY cloudflare/control-plane/package.json ./cloudflare/control-plane/package.json
 # package.json's `prepare` runs during install. The script itself is written to
 # no-op without a .git (it exits 0 here), but node still has to be able to LOAD
 # it, and .dockerignore keeps .git out — so copy it in before install or the
@@ -67,7 +65,7 @@ RUN pnpm build:server && NODE_OPTIONS=--max-old-space-size=6144 pnpm exec vite b
 # (pnpm-workspace.yaml supportedArchitectures).
 ARG TARGETARCH
 RUN arch=x64 && if [ "$TARGETARCH" = arm64 ]; then arch=arm64; fi \
-  && OMB_DUCKDB_ARCH=$arch node scripts/prepare-duckdb.mjs \
+  && PSV_DUCKDB_ARCH=$arch node scripts/prepare-duckdb.mjs \
   && mv "dist-native/duckdb/linux-$arch" dist-native/duckdb/target && chmod -R go-w dist-native/duckdb
 
 FROM node:24-bookworm-slim AS runtime
@@ -117,13 +115,13 @@ RUN echo "agent-browser ${AGENT_BROWSER_VERSION}, Chrome for Testing ${CHROME_CA
 # which may be an existing mounted volume. Session state still lives in HOME,
 # which each image sets after its last build step, so no build step writes
 # into what a fresh volume starts with.
-#  OMB_DUCKDB_DIR: the DuckDB binding tree the server requires (no node_modules here).
+#  PSV_DUCKDB_DIR: the DuckDB binding tree the server requires (no node_modules here).
 ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/perseva-browser/chrome \
-    OMB_DUCKDB_DIR=/app/duckdb \
-    OMB_DATA_DIR=/data/.perseva \
-    OMB_STATIC_DIR=/app/dist \
-    OMB_PORT=8799 \
-    OMB_WEBHOOK_PORT=8800 \
+    PSV_DUCKDB_DIR=/app/duckdb \
+    PSV_DATA_DIR=/data/.perseva \
+    PSV_STATIC_DIR=/app/dist \
+    PSV_PORT=8799 \
+    PSV_WEBHOOK_PORT=8800 \
     NODE_ENV=production
 WORKDIR /app
 
@@ -141,19 +139,19 @@ ARG TARGETARCH
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 poppler-utils unzip bubblewrap socat \
   && rm -rf /var/lib/apt/lists/* \
-  && HOME=/tmp/omb-build-home npm install -g pnpm@10.33.0 \
+  && HOME=/tmp/psv-build-home npm install -g pnpm@10.33.0 \
   && uv_arch=x86_64 && if [ "$TARGETARCH" = arm64 ]; then uv_arch=aarch64; fi \
   && mkdir -p /tmp/uv-install \
   && curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${uv_arch}-unknown-linux-gnu.tar.gz" | tar -xz -C /tmp/uv-install --strip-components=1 \
   && install -m 0755 /tmp/uv-install/uv /tmp/uv-install/uvx /usr/local/bin/ \
-  && bwrap --version && socat -V | head -1 && HOME=/tmp/omb-build-home pnpm --version && uv --version | grep -qF "uv ${UV_VERSION}" \
-  && rm -rf /tmp/omb-build-home /tmp/uv-install /tmp/node-compile-cache
+  && bwrap --version && socat -V | head -1 && HOME=/tmp/psv-build-home pnpm --version && uv --version | grep -qF "uv ${UV_VERSION}" \
+  && rm -rf /tmp/psv-build-home /tmp/uv-install /tmp/node-compile-cache
 # Caddy and Grok are pinned, so they sit beneath the engines, which change
 # more often.
 COPY --from=edge /caddy /usr/local/bin/caddy
 COPY --from=tunnel /cloudflared /usr/local/bin/cloudflared
 # cloudflared's own user: its token rides its environment, which perseva can't read.
-RUN useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin omb-tunnel
+RUN useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin psv-tunnel
 # Grok Build, the grok.com subscription engine: xAI's own installer, pinned to
 # the version the Grok driver is verified against (server/drivers/acp/grok.ts).
 # People sign it in from the app with a device code; its login lands in
@@ -179,8 +177,8 @@ RUN if [ -n "$GROK_VERSION" ]; then \
 ARG CLOUD_HOME_ENGINES="@anthropic-ai/claude-code @openai/codex"
 ARG ENGINES_CACHE_TAG=""
 RUN echo "engines: ${CLOUD_HOME_ENGINES:-none} ${ENGINES_CACHE_TAG}" \
-  && if [ -n "$CLOUD_HOME_ENGINES" ]; then HOME=/tmp/omb-build-home npm install -g $CLOUD_HOME_ENGINES; fi \
-  && rm -rf /tmp/omb-build-home /tmp/node-compile-cache
+  && if [ -n "$CLOUD_HOME_ENGINES" ]; then HOME=/tmp/psv-build-home npm install -g $CLOUD_HOME_ENGINES; fi \
+  && rm -rf /tmp/psv-build-home /tmp/node-compile-cache
 COPY deploy/fly/Caddyfile deploy/fly/Caddyfile.tls deploy/fly/Caddyfile.tunnel deploy/fly/edge-routes.caddy /app/cloud/
 # The root supervisor runs /app's code and hands the server its secrets, so
 # no file there may be one `perseva` can change: unlike the server image's, these
@@ -192,18 +190,18 @@ COPY --from=build /src/dist-server ./dist-server
 COPY --from=build /src/dist ./dist
 # The bundled skills (server/skill-library.ts reads ./skills from /app).
 COPY --from=build /src/skills ./skills
-RUN export HOME=/tmp/omb-build-home \
+RUN export HOME=/tmp/psv-build-home \
  && chmod go-w /app/cloud /app/cloud/Caddyfile /app/cloud/Caddyfile.tls /app/cloud/Caddyfile.tunnel /app/cloud/edge-routes.caddy \
  && caddy version \
  && cloudflared version \
- && OMB_CLOUD_PUBLIC_HOST=validate.fly.dev caddy validate --config /app/cloud/Caddyfile --adapter caddyfile \
- && OMB_CLOUD_PUBLIC_HOST=validate.example.com OMB_CLOUD_EDGE_STORAGE=/tmp/omb-build-home/edge caddy validate --config /app/cloud/Caddyfile.tls --adapter caddyfile \
- && OMB_CLOUD_PUBLIC_HOST=validate.example.com OMB_CLOUD_EDGE_STORAGE=/tmp/omb-build-home/edge OMB_CLOUD_EDGE_CERT_ISSUERS="$(OMB_CLOUD_EDGE_ACME_EMAIL=validate@example.com node --input-type=module -e 'import { edgeCertIssuers } from "/app/dist-server/cloud-home-start.js"; process.stdout.write(edgeCertIssuers(process.env));')" caddy validate --config /app/cloud/Caddyfile.tls --adapter caddyfile \
- && OMB_CLOUD_PUBLIC_HOST=validate.example.com caddy validate --config /app/cloud/Caddyfile.tunnel --adapter caddyfile \
+ && PSV_CLOUD_PUBLIC_HOST=validate.fly.dev caddy validate --config /app/cloud/Caddyfile --adapter caddyfile \
+ && PSV_CLOUD_PUBLIC_HOST=validate.example.com PSV_CLOUD_EDGE_STORAGE=/tmp/psv-build-home/edge caddy validate --config /app/cloud/Caddyfile.tls --adapter caddyfile \
+ && PSV_CLOUD_PUBLIC_HOST=validate.example.com PSV_CLOUD_EDGE_STORAGE=/tmp/psv-build-home/edge PSV_CLOUD_EDGE_CERT_ISSUERS="$(PSV_CLOUD_EDGE_ACME_EMAIL=validate@example.com node --input-type=module -e 'import { edgeCertIssuers } from "/app/dist-server/cloud-home-start.js"; process.stdout.write(edgeCertIssuers(process.env));')" caddy validate --config /app/cloud/Caddyfile.tls --adapter caddyfile \
+ && PSV_CLOUD_PUBLIC_HOST=validate.example.com caddy validate --config /app/cloud/Caddyfile.tunnel --adapter caddyfile \
  && test -f /app/dist-server/cloud-home-start.js \
  && untrusted="$(find /app /usr/local/bin/caddy /usr/local/bin/cloudflared \( ! -user root -o ! -type l -perm /022 \) -print)" \
  && if [ -n "$untrusted" ]; then echo "not root's, or writable by others:" >&2; echo "$untrusted" >&2; exit 1; fi \
- && rm -rf /tmp/omb-build-home
+ && rm -rf /tmp/psv-build-home
 ENV HOME=/data
 VOLUME ["/data"]
 EXPOSE 8080
@@ -221,15 +219,15 @@ CMD ["node", "/app/dist-server/cloud-home-start.js"]
 FROM runtime AS server
 # Optional engine CLIs baked into the image (space-separated npm packages).
 ARG ENGINES=""
-RUN if [ -n "$ENGINES" ]; then HOME=/tmp/omb-build-home npm install -g $ENGINES && rm -rf /tmp/omb-build-home /tmp/node-compile-cache; fi
+RUN if [ -n "$ENGINES" ]; then HOME=/tmp/psv-build-home npm install -g $ENGINES && rm -rf /tmp/psv-build-home /tmp/node-compile-cache; fi
 COPY --from=build --chown=perseva:perseva /src/dist-native/duckdb/target ./duckdb
 COPY --from=build --chown=perseva:perseva /src/dist-server ./dist-server
 COPY --from=build --chown=perseva:perseva /src/dist ./dist
 COPY --from=build --chown=perseva:perseva /src/skills ./skills
-# `docker compose exec omb perseva pair`: the commands the CLI prints start the same way.
+# `docker compose exec psv perseva pair`: the commands the CLI prints start the same way.
 RUN printf '#!/bin/sh\nexec node /app/dist-server/perseva.js "$@"\n' > /usr/local/bin/perseva && chmod 0755 /usr/local/bin/perseva
 ENV HOME=/data \
-    OMB_CLI_PREFIX="docker compose exec omb perseva"
+    PSV_CLI_PREFIX="docker compose exec psv perseva"
 VOLUME ["/data"]
 USER perseva
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

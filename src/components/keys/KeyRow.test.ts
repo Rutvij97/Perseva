@@ -1,7 +1,6 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { ConfigStatus, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ config: {} as Partial<ConfigStatus>, instances: [] as InstanceInfo[] }));
@@ -17,7 +16,6 @@ beforeEach(() => {
   fixture.config = {};
   fixture.instances = [];
   vi.stubGlobal("window", {});
-  setLocale("en");
 });
 afterEach(() => vi.unstubAllGlobals());
 

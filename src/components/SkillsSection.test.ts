@@ -1,12 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { filterLibrarySkills, LibrarySkillMeta } from "./SkillsSection";
 import type { SkillsLibrarySkillWire } from "../../shared/wire";
-
-afterEach(() => setLocale("en"));
 
 const skill = (overrides: Partial<SkillsLibrarySkillWire> = {}): SkillsLibrarySkillWire => ({
   name: "order-audit",

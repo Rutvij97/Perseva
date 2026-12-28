@@ -33,6 +33,7 @@ export interface BeginRequest {
   /** Default "resume"; external runtimes use "poll". */
   reply?: Reply;
   goalRunId?: string;
+  hostStep?: boolean;
 }
 
 const BRIEF_MAX = 12_000;
@@ -135,6 +136,7 @@ export class Runtime {
       level: req.level, levelSource: "own", executions: 1, restarts: 0, createdAt: now, startedAt: now, lastActivityAt: now,
       result: "", rework: false, budgets: { since: now, requests: 0, executions: 1, wakes: 0 }, version: 1,
       ...(req.goalRunId ? { goalRunId: req.goalRunId } : {}),
+      ...(req.hostStep ? { hostStep: true as const } : {}),
     };
     this.store.transaction(() => {
       this.store.insert(root, { kind: "enqueued", at: now, detail: "queued: root" });
@@ -170,6 +172,10 @@ export class Runtime {
   /** Remove terminal trees that finished before `before`. Returns rows removed. */
   prune(before: number): number {
     return this.store.prune(before);
+  }
+
+  forgetThread(threadId: string): number {
+    return this.store.forgetThread(threadId);
   }
 
   /** Hand work to a teammate from a running node. Never throws. */

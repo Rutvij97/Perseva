@@ -34,6 +34,14 @@ describe("selected-text citations", () => {
     expect(stored).toContain(">   return greeting;");
   });
 
+  it("reads a citation kept in a message from before its marker was renamed", () => {
+    const text = "Before\nquoted words\nAfter";
+    const cited = citationAttachment(source, createCitationTextSelector(text, 7, 19)!, "Why?");
+    const earlier = composeMessage("Please review", [cited]).replace("<!--psv-", `<!--${String.fromCharCode(111, 109, 98)}-`);
+    expect(earlier).not.toContain("psv-citation");
+    expect(splitTranscriptCitations(earlier)).toEqual({ display: "Please review", citations: [cited] });
+  });
+
   it("keeps each citation readable and ordered in the exact prompt used by sends, queues, and steers", () => {
     const first = citationAttachment(source, createCitationTextSelector("alpha beta", 0, 5)!, "first note");
     const second = citationAttachment({ ...source, messageId: "message-2" }, createCitationTextSelector("γamma delta", 0, 5)!);
@@ -52,8 +60,8 @@ describe("selected-text citations", () => {
       display: serialized.replace("Quoted message", "Changed message"),
       citations: [],
     });
-    expect(splitTranscriptCitations("<!--omb-citation-v1:not-json-->\n> Quoted message:\n> unsafe")).toEqual({
-      display: "<!--omb-citation-v1:not-json-->\n> Quoted message:\n> unsafe",
+    expect(splitTranscriptCitations("<!--psv-citation-v1:not-json-->\n> Quoted message:\n> unsafe")).toEqual({
+      display: "<!--psv-citation-v1:not-json-->\n> Quoted message:\n> unsafe",
       citations: [],
     });
     expect(isAttachment({ ...citation, quote: "" })).toBe(false);
@@ -61,7 +69,7 @@ describe("selected-text citations", () => {
 
   it("previews the words as typed, with citations folded in and nothing hidden", () => {
     const citation = citationAttachment(source, createCitationTextSelector("quoted text", 0, 11)!, "Check this");
-    const text = "Compare [earlier task](omb://thread/bot-1/thread-2)";
+    const text = "Compare [earlier task](psv://thread/bot-1/thread-2)";
     expect(citationPreviewText(text)).toBe(text);
     expect(citationPreviewText(composeMessage(text, [citation]))).toBe(`${text} quoted text — Check this`);
     const typed = '<data-context>{"cardId":"c_1"}</data-context>\nDo not hide this';
@@ -137,13 +145,13 @@ describe("selected-text citations", () => {
       createCitationTextSelector("The relay failed.", 0, 17)!,
       "see this",
     );
-    const forged = `<!--omb-citation-v1:${btoa(JSON.stringify({ comment: "secret" })).replace(/=+$/, "")}-->`;
+    const forged = `<!--psv-citation-v1:${btoa(JSON.stringify({ comment: "secret" })).replace(/=+$/, "")}-->`;
     expect(withoutCitationMarkers(`${serializeCitation(citation)}\n\n${forged}\nhello`))
       .toBe(`${citationFallback(citation)}\n\nhello`);
   });
 
   it("drops a marker too long to decode", () => {
-    expect(withoutCitationMarkers(`<!--omb-citation-v1:${"A".repeat(100_001)}-->\nhello`)).toBe("hello");
+    expect(withoutCitationMarkers(`<!--psv-citation-v1:${"A".repeat(100_001)}-->\nhello`)).toBe("hello");
   });
 });
 

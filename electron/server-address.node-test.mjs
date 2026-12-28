@@ -60,19 +60,19 @@ test("a code alone is moved, not refused without a word", () => {
 test("the wrong kind of code says what it is, in either field", () => {
   assert.equal(parseServerInput("1234 5678").problem, "emailCode");
   assert.equal(parseServerInput("123456").problem, "oldCode");
-  assert.equal(parseServerInput("omb_sess_abc").problem, "scriptKey");
+  assert.equal(parseServerInput("psv_sess_abc").problem, "scriptKey");
   assert.equal(parseServerInput("perseva.example.com", "12345678").problem, "emailCode");
   assert.equal(parseServerInput("perseva.example.com", "654321").problem, "oldCode");
   assert.equal(parseServerInput("perseva.example.com", "nope").problem, "notACode");
   assert.equal(parseServerInput("https://perseva.example.com/pair#code=").problem, "notACode");
   assert.equal(parseServerInput("https://perseva.example.com/pair#code=%").problem, "notACode");
-  assert.deepEqual(readPairingCode(`omb_pair_${"a".repeat(43)}`), { kind: "credential", credential: `omb_pair_${"a".repeat(43)}` });
+  assert.deepEqual(readPairingCode(`psv_pair_${"a".repeat(43)}`), { kind: "credential", credential: `psv_pair_${"a".repeat(43)}` });
 });
 
 test("app links naming a server are read; a phone's link to a computer is named", () => {
   const parsed = parseServerInput(`perseva://pair?address=${encodeURIComponent("https://perseva.example.com")}&code=${CODE}`);
   assert.deepEqual(parsed, { ok: true, candidates: ["https://perseva.example.com"], code: CODE, credential: null });
-  const token = `omb_pair_${"b".repeat(43)}`;
+  const token = `psv_pair_${"b".repeat(43)}`;
   assert.equal(parseServerInput(`perseva://pair?address=${encodeURIComponent("http://192.168.1.20:8799")}&token=${token}`).credential, token);
   assert.equal(parseServerInput("perseva://pair?address=192.168.1.20&port=8810&token=x").problem, "phoneLink");
 });

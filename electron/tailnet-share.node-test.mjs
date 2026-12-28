@@ -170,7 +170,7 @@ test("quitting while serve is still settling ends it and tells the server nothin
 });
 
 test("a serve a crash left behind is ended at the next launch, even with the share off, and a reused pid is left alone", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "omb-tailnet-marker-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "psv-tailnet-marker-"));
   const file = path.join(dir, "marker");
   try {
     const ours = "/usr/bin/tailscale serve --https=443 http://127.0.0.1:8799";

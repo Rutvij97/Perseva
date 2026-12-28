@@ -154,7 +154,7 @@ function WidgetCard({ botId, threadId, messageId, payload, viewOnly }: { botId: 
     setSent(undefined);
     setPending(ref);
     // Pending bot settings save before the press starts a turn; if that save fails, nothing is posted.
-    const saved: Promise<unknown> = Promise.resolve().then(() => flushBotPatches(botId));
+    const saved: Promise<unknown> = Promise.resolve().then(() => flushBotPatches(botId, true));
     const unsaved = (): WidgetSendResult => ({ ok: false, refused: false });
     void saved.then(() => sendWidgetAction({ botId, threadId, messageId, ref, rev: payload.rev ?? 0, values: sending, other: sendingOther, sendId }), unsaved).then((result) => {
       sendingNow.current = false;

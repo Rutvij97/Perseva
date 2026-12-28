@@ -1,11 +1,13 @@
 import type { IncomingMessage } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { earlierForms } from "../shared/earlier-names.ts";
 import {
-  acceptLegacyOrigins, BROWSER_SIGN_IN, clearSessionCookie, fromBrowser, adminOnlyBotSetting, clientBotPatchViolation, clientGroupPatchViolation,
+  acceptLegacyOrigins, BROWSER_SIGN_IN, clearSessionCookie, endCookieSessions, fromBrowser, clientBotPatchViolation, clientGroupPatchViolation,
   ipcPeer, isAllowedOrigin, isLoopbackHost, isProxied, isSameOrigin, provesSameOrigin, parseCookies, requestOrigin, requestSource, requiredScope,
   resolveLoopbackTrust, resolveRequestAuth, sanitizeSource, serializeSessionCookie, sessionCookieName,
 } from "./request-auth.ts";
@@ -49,12 +51,18 @@ describe("origin and cookies", () => {
     expect(isSameOrigin(request({ host: "a.example", origin: "https://evil.example" }))).toBe(false);
   });
   it("parses cookies and names the session cookie per port and environment", () => {
-    expect(parseCookies("a=1; omb_session_8799_abc=tok; b = 2")).toEqual(new Map([["a", "1"], ["omb_session_8799_abc", "tok"], ["b", "2"]]));
+    expect(parseCookies("a=1; psv_session_8799_abc=tok; b = 2")).toEqual(new Map([["a", "1"], ["psv_session_8799_abc", "tok"], ["b", "2"]]));
     expect(parseCookies(undefined).size).toBe(0);
-    expect(sessionCookieName(8799, "3f2a-uuid-like-id")).toBe("omb_session_8799_3f2auuidlike");
+    expect(sessionCookieName(8799, "3f2a-uuid-like-id")).toBe("psv_session_8799_3f2auuidlike");
     expect(serializeSessionCookie("c", "t", { secure: true, maxAgeSeconds: 60 })).toBe("c=t; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure");
     expect(serializeSessionCookie("c", "t", { secure: false, maxAgeSeconds: 60 })).not.toContain("Secure");
     expect(clearSessionCookie("c")).toContain("Max-Age=0");
+    // Signing out ends the session under the cookie's earlier name too, and clears both.
+    const earlier = earlierForms("psv_session_1_a")[0]!;
+    const revoked: string[] = [];
+    const cleared = endCookieSessions("psv_session_1_a", `psv_session_1_a=new; ${earlier}=old; other=x`, { authenticate: (token) => ({ id: `id-${token}` }), revoke: (id) => revoked.push(id) });
+    expect(revoked).toEqual(["id-new", "id-old"]);
+    expect(cleared.map((header) => header.split("=")[0])).toEqual(["psv_session_1_a", ...earlierForms("psv_session_1_a")]);
   });
 });
 
@@ -150,7 +158,6 @@ describe("scopes", () => {
       ["POST", "/api/bots/x/slack-management"], ["GET", "/api/bots/x/slack-management/extra"],
       ["PUT", "/api/config"], ["POST", "/api/auth/pairing"], ["GET", "/api/auth/sessions"], ["DELETE", "/api/auth/sessions/abc"],
       ["POST", "/api/live/session"], ["POST", "/api/live/call/end"], ["GET", "/api/live/call"], ["PATCH", "/api/live/settings"],
-      ["POST", "/api/live/device-revoked"],
       ["POST", "/api/auth/pair"],
       ["GET", "/api/something-new"],
       ["POST", "/api/bots/x/sign-in-cards/m/provide"], ["POST", "/api/browser-engine/install"],
@@ -201,78 +208,29 @@ describe("scopes", () => {
     expect(clientBotPatchViolation({ section: "" })).toBe("section");
     for (const method of ["POST", "PUT"]) expect(requiredScope(method, "/api/sidebar-sections"), method).toBe("admin");
   });
-
-  it("lets a bot's maker without the admin scope say who it is and how it looks, never what it may do or whom it directs", () => {
-    const profile = { name: "Scout", title: "Trips", soul: "Plans trips.", color: "teal", avatarCrop: "square", voice: "alloy", modelSelection: { instanceId: "claude", model: "m" } };
-    expect(adminOnlyBotSetting(profile)).toBeNull();
-    for (const field of ["approvalMode", "autoApprove", "alwaysAllow", "chiefOfStaff", "managedSections", "computer", "cwd",
-      "mcpServers", "browserProfile", "toolScope", "composio", "browser", "section", "visibility", "reportsTo", "preset", "defaultBot", "installedPackage"]) {
-      expect(adminOnlyBotSetting({ ...profile, [field]: true }), field).toBe(field);
-    }
-  });
 });
 
 describe("resolveRequestAuth", () => {
   let dir: string;
   let sessions: SessionRegistry;
-  const cookieName = "omb_session_8799_env";
+  const cookieName = "psv_session_8799_env";
   const resolve = (headers: Record<string, string>, path = "/api/bots", method = "GET") =>
     resolveRequestAuth(request(headers, method), { sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://x") });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "omb-auth-"));
+    dir = mkdtempSync(join(tmpdir(), "psv-auth-"));
     sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("accepts authenticated relay mutations without exposing the desktop owner capability", () => {
-    const headers = {
-      host: "127.0.0.1:8799",
-      "x-perseva-companion": "1",
-      "x-perseva-companion-device": "phone-1",
-      "x-perseva-companion-auth": "relay-secret",
-    };
-    const check = (method: string, path: string, overrides: Record<string, string> = {}, relay = "relay-secret") =>
-      resolveRequestAuth(request({ ...headers, ...overrides }, method), {
-        sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://localhost"),
-        loopbackMutationToken: "desktop-secret", companionMutationToken: relay,
+  it("gives nothing to the headers the retired phone helper used to send", () => {
+    const headers = { host: "127.0.0.1:8799", "x-perseva-companion": "1", "x-perseva-companion-device": "phone-1", "x-perseva-companion-auth": "relay-secret" };
+    for (const [method, path] of [["POST", "/api/bots"], ["POST", "/api/bots/b/messages"], ["PATCH", "/api/bots/b/profile"], ["POST", "/api/pair"]]) {
+      const gate = resolveRequestAuth(request(headers, method), {
+        sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://localhost"), loopbackMutationToken: "desktop-secret",
       });
-    for (const [method, path] of [
-      ["POST", "/api/bots"], ["POST", "/api/bots/b/messages"],
-      ["POST", "/api/bots/b/read"], ["POST", "/api/bots/b/respond"],
-      ["POST", "/api/bots/b/secret-cards/card/provide"],
-      ["GET", "/api/events"], ["PATCH", "/api/bots/b/profile"],
-      ["GET", "/api/bots/b/browser/live"], ["POST", "/api/bots/b/browser/action"],
-    ]) expect(check(method, path).auth?.kind, path).toBe("loopback");
-    expect(check("GET", "/api/phones/self/jobs").auth).toEqual({ kind: "loopback", scopes: ["admin", "client"], companionDevice: "phone-1" });
-    const plain = resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-perseva-companion": "1", "x-perseva-companion-device": "phone-1" }, "GET"), {
-      sessions, cookieName, streamPath: "/api/events", url: new URL("/api/phones/self/jobs", "http://localhost"),
-      loopbackMutationToken: "desktop-secret", companionMutationToken: "relay-secret",
-    });
-    expect(plain.auth).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
-    for (const [method, path] of [
-      ["POST", "/api/bots/b/browser/live"], ["GET", "/api/bots/b/browser/action"],
-      ["POST", "/api/bots/b/browser/restart"],
-    ]) expect(check(method, path).auth?.kind, path).not.toBe("loopback");
-    const forged: Record<string, string>[] = [
-      { "x-perseva-companion-auth": "" },
-      { "x-perseva-companion-auth": "desktop-secret" },
-      { "x-perseva-companion-device": "" },
-      { "x-perseva-companion": "0" },
-      { origin: "https://evil.example" },
-      { "x-forwarded-for": "203.0.113.1" },
-      { host: "remote.example" },
-    ];
-    for (const overrides of forged) expect(check("POST", "/api/bots/b/read", overrides).auth).toBeNull();
-    expect(check("POST", "/api/bots/b/read", {}, "").auth).toBeNull();
-    for (const [method, path] of [
-      ["PUT", "/api/config"], ["POST", "/api/auth/pairing"],
-      ["POST", "/api/internal/anything"], ["GET", "/api/auth/sessions"],
-      ["POST", "/api/not-yet-supported"],
-    ]) expect(check(method, path).auth, path).toBeNull();
-    expect(check("POST", "/api/live/device-revoked").auth?.kind).toBe("loopback");
-    for (const overrides of forged) expect(check("POST", "/api/live/device-revoked", overrides).auth).toBeNull();
-    expect(check("GET", "/api/live/device-revoked").auth).toBeNull();
+      expect(gate.auth, path).toBeNull();
+    }
   });
 
   function pairedToken(scopes: Array<"admin" | "client"> = ["admin", "client"]): string {
@@ -281,6 +239,22 @@ describe("resolveRequestAuth", () => {
     if (!result.ok) throw new Error(result.error);
     return result.token;
   }
+
+  it("keeps a device signed in whose token and cookie were issued under the earlier prefix", () => {
+    const earlier = String.fromCharCode(111, 109, 98);
+    const issued = pairedToken();
+    const before = `${earlier}${issued.slice(3)}`;
+    const file = join(dir, "sessions.json");
+    const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+    writeFileSync(file, readFileSync(file, "utf8").replace(digest(issued), digest(before)));
+    sessions = new SessionRegistry({ file });
+
+    expect(resolve({ host: "100.64.0.9:8799", authorization: `Bearer ${issued}` }).auth).toBeNull();
+    expect(resolve({ host: "100.64.0.9:8799", authorization: `Bearer ${before}` }).auth?.kind).toBe("session");
+    const cookie = `${earlier}${cookieName.slice(3)}=${before}`;
+    expect(resolve({ host: "100.64.0.9:8799", cookie }).auth?.kind).toBe("session");
+    expect(resolve({ host: "100.64.0.9:8799", cookie: `${cookieName}=${before}` }).auth?.kind).toBe("session");
+  });
 
   it("keeps the loopback owner path exactly as before", () => {
     expect(resolve({ host: "127.0.0.1:8799" }).auth).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
@@ -430,32 +404,32 @@ describe("resolveRequestAuth", () => {
     if (!browser.ok) throw new Error(browser.error);
     // What the old address's forwarder sends: Host rewritten to this home's name, the page's own Origin kept.
     const forwarded = (origin: string, cookie = token, extra: Record<string, string> = {}) => ({
-      host: "omb-u-1.homes.example", "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.9", "x-forwarded-host": "omb-u-1.fly.dev",
+      host: "psv-u-1.homes.example", "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.9", "x-forwarded-host": "psv-u-1.fly.dev",
       cookie: `${cookieName}=${cookie}`, origin, ...extra,
     });
     const page = { "sec-fetch-site": "same-origin", "sec-fetch-dest": "empty" };
     try {
-      acceptLegacyOrigins(["https://omb-u-1.fly.dev"]);
-      expect(resolve(forwarded("https://omb-u-1.fly.dev"), "/api/bots", "POST").auth?.kind).toBe("session");
-      expect(resolve(forwarded("https://OMB-U-1.fly.dev "), "/api/bots", "POST").auth?.kind).toBe("session");
-      expect(resolve(forwarded("https://omb-u-1.fly.dev", browser.token, page), "/api/bots", "POST").auth?.kind).toBe("session");
-      expect(resolve(forwarded("https://omb-u-1.fly.dev"), "/api/events").auth?.kind).toBe("session");
-      expect(isSameOrigin(request({ host: "omb-u-1.homes.example", "x-forwarded-proto": "https", origin: "https://omb-u-1.fly.dev", upgrade: "websocket" }))).toBe(true);
-      expect(provesSameOrigin(request({ host: "omb-u-1.homes.example", "x-forwarded-proto": "https", origin: "https://omb-u-1.fly.dev" }))).toBe(true);
+      acceptLegacyOrigins(["https://psv-u-1.fly.dev"]);
+      expect(resolve(forwarded("https://psv-u-1.fly.dev"), "/api/bots", "POST").auth?.kind).toBe("session");
+      expect(resolve(forwarded("https://PSV-U-1.fly.dev "), "/api/bots", "POST").auth?.kind).toBe("session");
+      expect(resolve(forwarded("https://psv-u-1.fly.dev", browser.token, page), "/api/bots", "POST").auth?.kind).toBe("session");
+      expect(resolve(forwarded("https://psv-u-1.fly.dev"), "/api/events").auth?.kind).toBe("session");
+      expect(isSameOrigin(request({ host: "psv-u-1.homes.example", "x-forwarded-proto": "https", origin: "https://psv-u-1.fly.dev", upgrade: "websocket" }))).toBe(true);
+      expect(provesSameOrigin(request({ host: "psv-u-1.homes.example", "x-forwarded-proto": "https", origin: "https://psv-u-1.fly.dev" }))).toBe(true);
       // Only the exact origin: not another app on the same provider, its http twin, a port, or a name X-Forwarded-Host gives.
-      for (const origin of ["https://omb-u-2.fly.dev", "http://omb-u-1.fly.dev", "https://omb-u-1.fly.dev:8443", "https://evil.example"]) {
+      for (const origin of ["https://psv-u-2.fly.dev", "http://psv-u-1.fly.dev", "https://psv-u-1.fly.dev:8443", "https://evil.example"]) {
         const refused = resolve(forwarded(origin), "/api/bots", "POST");
         expect(refused, origin).toMatchObject({ auth: null, status: 403, error: "forbidden: cross-origin request" });
       }
-      expect(isSameOrigin(request({ host: "omb-u-1.homes.example", "x-forwarded-proto": "https", "x-forwarded-host": "evil.example", origin: "https://evil.example" }))).toBe(false);
+      expect(isSameOrigin(request({ host: "psv-u-1.homes.example", "x-forwarded-proto": "https", "x-forwarded-host": "evil.example", origin: "https://evil.example" }))).toBe(false);
       // Never loopback trust: the former address is a remote page's, so a request with no session is still refused.
-      expect(resolve({ host: "127.0.0.1:8799", origin: "https://omb-u-1.fly.dev" }).auth).toBeNull();
+      expect(resolve({ host: "127.0.0.1:8799", origin: "https://psv-u-1.fly.dev" }).auth).toBeNull();
     } finally {
       acceptLegacyOrigins([]);
     }
-    const unconfigured = resolve(forwarded("https://omb-u-1.fly.dev"), "/api/bots", "POST");
+    const unconfigured = resolve(forwarded("https://psv-u-1.fly.dev"), "/api/bots", "POST");
     expect(unconfigured).toMatchObject({ auth: null, status: 403, error: "forbidden: cross-origin request" });
-    expect(isSameOrigin(request({ host: "omb-u-1.homes.example", "x-forwarded-proto": "https", "x-forwarded-host": "omb-u-1.fly.dev", origin: "https://omb-u-1.fly.dev" }))).toBe(false);
+    expect(isSameOrigin(request({ host: "psv-u-1.homes.example", "x-forwarded-proto": "https", "x-forwarded-host": "psv-u-1.fly.dev", origin: "https://psv-u-1.fly.dev" }))).toBe(false);
   });
 
   it("lets a browser sign-in's session make changes only when the browser says the request is its own page's", () => {
@@ -463,9 +437,9 @@ describe("resolveRequestAuth", () => {
     const signedIn = sessions.exchange({ code: credential, label: "Chrome on Mac", source: "1.2.3.4", browser: true });
     if (!signedIn.ok) throw new Error(signedIn.error);
     const cookie = `${cookieName}=${signedIn.token}`;
-    const cloud = { host: "omb-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie };
+    const cloud = { host: "psv-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie };
     expect(resolve(cloud).auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, origin: "https://omb-u-0123456789ab.fly.dev" }, "/api/bots", "POST").auth?.kind).toBe("session");
+    expect(resolve({ ...cloud, origin: "https://psv-u-0123456789ab.fly.dev" }, "/api/bots", "POST").auth?.kind).toBe("session");
     expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, "/api/bots", "DELETE").auth?.kind).toBe("session");
     for (const [headers, method] of [[{}, "POST"], [{}, "PUT"], [{}, "PATCH"], [{}, "DELETE"], [{ "sec-fetch-site": "none" }, "POST"], [{ "sec-fetch-site": "cross-site" }, "POST"],
       [{ "sec-fetch-site": "same-site" }, "POST"], [{ origin: "https://evil.example", "sec-fetch-site": "same-origin" }, "POST"]] as const) {
@@ -482,7 +456,7 @@ describe("resolveRequestAuth", () => {
     expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, connectorRefresh, "GET").auth?.kind).toBe("session");
     expect(resolve({ ...cloud, "sec-fetch-site": "same-site" }, "/api/bots", "GET").auth?.kind).toBe("session");
     const paired = pairedToken();
-    expect(resolve({ host: "omb-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie: `${cookieName}=${paired}` }, "/api/bots", "POST").auth?.kind).toBe("session");
+    expect(resolve({ host: "psv-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie: `${cookieName}=${paired}` }, "/api/bots", "POST").auth?.kind).toBe("session");
     expect(provesSameOrigin(request({ host: "a.example", origin: "http://a.example" }))).toBe(true);
     expect(provesSameOrigin(request({ host: "a.example" }))).toBe(false);
     expect(provesSameOrigin(request({ host: "a.example", origin: "https://evil.example", "sec-fetch-site": "same-origin" }))).toBe(false);
@@ -563,10 +537,10 @@ describe("resolveRequestAuth", () => {
 describe("a listener on the local network (perseva serve --lan)", () => {
   // SAFETY: only headers, method and the socket peer are read
   const fromPeer = (remoteAddress: string, headers: Record<string, string>) => ({ headers, method: "GET", socket: { remoteAddress } }) as unknown as IncomingMessage;
-  const gate = (dir: string) => ({ sessions: new SessionRegistry({ file: join(dir, "sessions.json") }), cookieName: "omb_session_test", streamPath: "/api/events", url: new URL("/api/bots", "http://x") });
+  const gate = (dir: string) => ({ sessions: new SessionRegistry({ file: join(dir, "sessions.json") }), cookieName: "psv_session_test", streamPath: "/api/events", url: new URL("/api/bots", "http://x") });
 
   it("never makes another machine the owner, whatever Host it writes", () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-auth-lan-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-auth-lan-"));
     try {
       for (const peer of ["192.168.1.50", "::ffff:192.168.1.50", "100.101.102.103", "fd12::5"]) {
         const spoofed = resolveRequestAuth(fromPeer(peer, { host: "127.0.0.1:8799" }), gate(dir));
@@ -582,7 +556,7 @@ describe("a listener on the local network (perseva serve --lan)", () => {
   });
 });
 
-describe("an IPC listener (perseva serve --tunnel) is remote by construction", () => {
+describe("an IPC listener is remote by construction", () => {
   // SAFETY: only headers, method and the socket peer are read; a unix-socket peer has no address
   const overSocket = (headers: Record<string, string>) => ({ headers, method: "GET", socket: {} }) as unknown as IncomingMessage;
 
@@ -599,10 +573,10 @@ describe("an IPC listener (perseva serve --tunnel) is remote by construction", (
   });
 
   it("never grants loopback trust over the socket, even with a loopback Host and no forwarded headers; a session works", () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-auth-ipc-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-auth-ipc-"));
     try {
       const sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
-      const gate = { sessions, cookieName: "omb_session_test", streamPath: "/api/events", url: new URL("/api/bots", "http://x") };
+      const gate = { sessions, cookieName: "psv_session_test", streamPath: "/api/events", url: new URL("/api/bots", "http://x") };
       const denied = resolveRequestAuth(overSocket({ host: "127.0.0.1:8799" }), gate);
       expect(denied.auth).toBeNull();
       expect(denied.status).toBe(403);
@@ -610,7 +584,7 @@ describe("an IPC listener (perseva serve --tunnel) is remote by construction", (
       const { code } = sessions.openPairing({ scopes: ["admin", "client"] });
       const paired = sessions.exchange({ code, label: "phone", source: "203.0.113.9" });
       if (!paired.ok) throw new Error(paired.error);
-      const admitted = resolveRequestAuth(overSocket({ host: "c-1.openmausbot.com", authorization: `Bearer ${paired.token}` }), gate);
+      const admitted = resolveRequestAuth(overSocket({ host: "c-1.cloud.example", authorization: `Bearer ${paired.token}` }), gate);
       expect(admitted.auth?.kind).toBe("session");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -621,24 +595,24 @@ describe("an IPC listener (perseva serve --tunnel) is remote by construction", (
 describe("loopback trust: owner on one person's machine, service on a shared workspace", () => {
   let dir: string;
   let sessions: SessionRegistry;
-  const cookieName = "omb_session_8799_env";
+  const cookieName = "psv_session_8799_env";
   const local = { host: "127.0.0.1:8799" };
-  const check = (method: string, path: string, options: { trust?: "owner" | "service"; headers?: Record<string, string>; desktopToken?: string } = {}) =>
+  const RELAY = "relay-token-0123456789abcdefghijklmnop";
+  const check = (method: string, path: string, options: { trust?: "owner" | "service"; headers?: Record<string, string>; desktopToken?: string; relayToken?: string } = {}) =>
     resolveRequestAuth(request({ ...local, ...options.headers }, method), {
       sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://x"),
-      ...(options.trust ? { loopbackTrust: options.trust } : {}),
+      ...(options.trust ? { loopbackTrust: options.trust } : {}), ...(options.relayToken ? { serviceRelayToken: options.relayToken } : {}),
       ...(options.desktopToken !== undefined ? { loopbackMutationToken: options.desktopToken } : {}),
     });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "omb-auth-trust-"));
+    dir = mkdtempSync(join(tmpdir(), "psv-auth-trust-"));
     sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  // Every call the deployed cloud Slack worker makes (perseva-cloud server/slack-worker.ts, every released version): none may break.
-  const SERVICE_CALLS: Array<[string, string]> = [
-    ["GET", "/api/health"],
+  // What a chat relay beside the server reads and posts: answered only to the caller holding the relay token.
+  const RELAY_CALLS: Array<[string, string]> = [
     ["GET", "/api/bots?messages=0"],
     ["GET", "/api/threads/thread-1/messages?limit=0"],
     ["GET", "/api/threads/thread-1/messages?limit=200&before=m-1"],
@@ -649,6 +623,9 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     ["POST", "/api/bots/bot-1/requests/job_0123456789abcdef/interrupt"],
     ["DELETE", "/api/bots/bot-1/queue/queue-1"],
     ["POST", "/api/threads/thread-1/respond"],
+  ];
+  const SERVICE_CALLS: Array<[string, string]> = [
+    ["GET", "/api/health"],
     ["GET", "/api/auth/session"],
     ["POST", "/api/internal/coordinate-bots"],
     ["GET", "/api/internal/agents"],
@@ -669,7 +646,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
 
   it("keeps the owner exactly as before when no trust is given or trust is owner", () => {
     for (const trust of [undefined, "owner"] as const) {
-      for (const [method, path] of [...SERVICE_CALLS, ...ADMIN_CALLS]) {
+      for (const [method, path] of [...SERVICE_CALLS, ...RELAY_CALLS, ...ADMIN_CALLS]) {
         expect(check(method, path, { trust }).auth, `${method} ${path}`).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
       }
     }
@@ -685,6 +662,33 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
       expect(denied.status).toBe(403);
       expect(denied.error).toMatch(/shared server.*sign in/);
     }
+  });
+
+  it("answers the relay's routes only to the caller that sends the relay token: a bot's shell is local too", () => {
+    const sent = { "x-perseva-relay": RELAY };
+    for (const [method, path] of RELAY_CALLS) {
+      expect(check(method, path, { trust: "service", relayToken: RELAY, headers: sent }).auth, `${method} ${path}`).toEqual({ kind: "loopback", scopes: ["client"], trust: "service" });
+      for (const refused of [
+        check(method, path, { trust: "service" }),
+        check(method, path, { trust: "service", headers: sent }),
+        check(method, path, { trust: "service", relayToken: RELAY }),
+        check(method, path, { trust: "service", relayToken: RELAY, headers: { "x-perseva-relay": `${RELAY}x` } }),
+      ]) {
+        expect(refused.auth, `${method} ${path}`).toBeNull();
+        expect(refused.status).toBe(403);
+      }
+    }
+    // The token opens the relay's routes and nothing else.
+    for (const [method, path] of ADMIN_CALLS) expect(check(method, path, { trust: "service", relayToken: RELAY, headers: sent }).auth, `${method} ${path}`).toBeNull();
+  });
+
+  it("reads the relay token only under service trust, and ignores one too short to be a secret", () => {
+    const pick = (env: Record<string, string>) => resolveLoopbackTrust({ env, desktopManaged: false, hostedWorkspace: false });
+    expect(pick({ PSV_LOOPBACK_TRUST: "service", PSV_SERVICE_RELAY_TOKEN: RELAY }).relayToken).toBe(RELAY);
+    expect(pick({ PSV_SERVICE_RELAY_TOKEN: RELAY }).relayToken).toBeUndefined();
+    const short = pick({ PSV_LOOPBACK_TRUST: "service", PSV_SERVICE_RELAY_TOKEN: "hunter2" });
+    expect(short.relayToken).toBeUndefined();
+    expect(short.warning).toMatch(/PSV_SERVICE_RELAY_TOKEN is ignored/);
   });
 
   it("lets a local check count the engines that can start a bot, as update.sh does, but no caller through a proxy", () => {
@@ -714,17 +718,17 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
       resolveLoopbackTrust({ env, desktopManaged: false, hostedWorkspace: false, ...flags });
     expect(pick({})).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
     expect(pick({}, { hostedWorkspace: true })).toEqual({ trust: "service", reason: "hosted workspace", localBrowsers: false });
-    expect(pick({ OMB_LOOPBACK_TRUST: "service" })).toEqual({ trust: "service", reason: "OMB_LOOPBACK_TRUST", localBrowsers: false });
-    expect(pick({ OMB_LOOPBACK_TRUST: " Service " }).trust).toBe("service");
-    const forced = pick({ OMB_LOOPBACK_TRUST: "owner" }, { hostedWorkspace: true });
+    expect(pick({ PSV_LOOPBACK_TRUST: "service" })).toEqual({ trust: "service", reason: "PSV_LOOPBACK_TRUST", localBrowsers: false });
+    expect(pick({ PSV_LOOPBACK_TRUST: " Service " }).trust).toBe("service");
+    const forced = pick({ PSV_LOOPBACK_TRUST: "owner" }, { hostedWorkspace: true });
     expect(forced.trust).toBe("owner");
     expect(forced.warning).toMatch(/shared workspace/);
-    const typo = pick({ OMB_LOOPBACK_TRUST: "own3r\n" });
+    const typo = pick({ PSV_LOOPBACK_TRUST: "own3r\n" });
     expect(typo.trust).toBe("service");
     expect(typo.warning).toMatch(/not owner or service/);
     expect(typo.warning).not.toContain("\n");
-    expect(pick({ OMB_LOOPBACK_TRUST: "" }).trust).toBe("owner");
-    const desktop = pick({ OMB_LOOPBACK_TRUST: "service" }, { desktopManaged: true, hostedWorkspace: true });
+    expect(pick({ PSV_LOOPBACK_TRUST: "" }).trust).toBe("owner");
+    const desktop = pick({ PSV_LOOPBACK_TRUST: "service" }, { desktopManaged: true, hostedWorkspace: true });
     expect(desktop.trust).toBe("owner");
     expect(desktop.warning).toMatch(/ignored in the desktop app/);
   });
@@ -750,7 +754,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
 describe("a browser on this machine is not the owner", () => {
   let dir: string;
   let sessions: SessionRegistry;
-  const cookieName = "omb_session_8799_env";
+  const cookieName = "psv_session_8799_env";
   // What Chrome sends: Sec-Fetch-* on every request to a loopback address, Origin on every WebSocket handshake.
   const page = { host: "127.0.0.1:8799", "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors", "sec-fetch-dest": "empty" };
   const navigation = { host: "127.0.0.1:8799", "sec-fetch-site": "none", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-user": "?1" };
@@ -759,13 +763,13 @@ describe("a browser on this machine is not the owner", () => {
   const check = (headers: Record<string, string>, path = "/api/bots", method = "GET", options: { desktopToken?: string; trust?: "owner" | "service"; localBrowsers?: boolean } = {}) =>
     resolveRequestAuth(request(headers, method), {
       sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://x"),
-      ...(options.desktopToken !== undefined ? { loopbackMutationToken: options.desktopToken, companionMutationToken: "relay-secret" } : {}),
+      ...(options.desktopToken !== undefined ? { loopbackMutationToken: options.desktopToken } : {}),
       ...(options.trust ? { loopbackTrust: options.trust } : {}),
       ...(options.localBrowsers ? { trustLocalBrowser: true } : {}),
     });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "omb-auth-browser-"));
+    dir = mkdtempSync(join(tmpdir(), "psv-auth-browser-"));
     sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -811,10 +815,8 @@ describe("a browser on this machine is not the owner", () => {
     }
     // Before the desktop app has sent its capability, nothing a browser sends matches.
     expect(check({ ...ownUi, "x-perseva-desktop-owner": "" }, "/api/bots", "GET", { desktopToken: "" }).auth).toBeNull();
-    // The app's main process and the companion send no Sec-Fetch-*.
+    // The app's main process sends no Sec-Fetch-*.
     expect(check({ host: "127.0.0.1:8799" }, "/api/bots", "GET", desktop).auth?.kind).toBe("loopback");
-    const relay = { host: "127.0.0.1:8799", "x-perseva-companion": "1", "x-perseva-companion-device": "phone-1", "x-perseva-companion-auth": "relay-secret" };
-    expect(check(relay, "/api/bots/b/messages", "POST", desktop).auth?.kind).toBe("loopback");
   });
 
   it("does not lend the owner header to another page in the desktop window's session", () => {
@@ -848,12 +850,12 @@ describe("a browser on this machine is not the owner", () => {
     expect(check(page, "/api/bots/bot-1", "PATCH", { localBrowsers: true, desktopToken: "owner-token-123" }).status).toBe(403);
     const pick = (env: NodeJS.ProcessEnv, flags: { fromSource?: boolean; desktopManaged?: boolean; hostedWorkspace?: boolean } = {}) =>
       resolveLoopbackTrust({ env, desktopManaged: false, hostedWorkspace: false, ...flags });
-    const dev = { OMB_DEV_TRUST_LOCAL_BROWSER: "1" };
+    const dev = { PSV_DEV_TRUST_LOCAL_BROWSER: "1" };
     expect(pick(dev, { fromSource: true })).toMatchObject({ trust: "owner", localBrowsers: true, warning: expect.stringMatching(/development only/) });
     expect(pick(dev, { fromSource: false })).toMatchObject({ localBrowsers: false, warning: expect.stringMatching(/ignored/) });
     expect(pick(dev, { fromSource: true, desktopManaged: true })).toMatchObject({ localBrowsers: false, warning: expect.stringMatching(/ignored/) });
     expect(pick(dev, { fromSource: true, hostedWorkspace: true })).toMatchObject({ trust: "service", localBrowsers: false });
-    expect(pick({ ...dev, OMB_LOOPBACK_TRUST: "service" }, { fromSource: true }).localBrowsers).toBe(false);
-    expect(pick({ OMB_DEV_TRUST_LOCAL_BROWSER: "true" }, { fromSource: true })).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
+    expect(pick({ ...dev, PSV_LOOPBACK_TRUST: "service" }, { fromSource: true }).localBrowsers).toBe(false);
+    expect(pick({ PSV_DEV_TRUST_LOCAL_BROWSER: "true" }, { fromSource: true })).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
   });
 });

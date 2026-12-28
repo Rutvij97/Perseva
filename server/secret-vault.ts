@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { SECRET_VALUE_MAX_BYTES } from "../shared/vault.ts";
 import { vaultPointer } from "./vault/mcp-keys.ts";
 import { secretForms } from "./vault-store.ts";
-import { HELD_SECRET_MASK } from "./redact.ts";
+import { HELD_SECRET_MASK, partialSecretStart } from "./redact.ts";
 import { inSecretFolder, SECRET_FOLDER } from "./secret-folder.ts";
 
 export { inSecretFolder, SECRET_FOLDER, SECRET_VALUE_MAX_BYTES };
@@ -40,7 +40,9 @@ export type SavedSecret = { ref: string } | { file: string };
 type RefEntry = { owner: SecretOwner; label: string; value: string; expiresAt: number; pointer?: { item: string; text: string } };
 
 /** `pointers`: the Vault items the redeemed text now points at instead of holding their values. */
-export type RedeemResult<T> = { ok: true; value: T; pointers: string[]; commit(): void } | { ok: false; error: string };
+/** `hold`: keeps its refs from being redeemed again until the function it returns is called, for a save that has to
+ * wait on something between redeeming and `commit`. */
+export type RedeemResult<T> = { ok: true; value: T; pointers: string[]; commit(): void; hold(): () => void } | { ok: false; error: string };
 
 function sameOwner(a: SecretOwner, b: SecretOwner): boolean {
   return a.botId === b.botId && a.threadId === b.threadId;
@@ -79,6 +81,8 @@ export const NOT_A_REF_TEXT =
 export class SecretVault {
   private readonly refs = new Map<string, RefEntry>();
   private readonly used = new Map<string, number>();
+  /** Refs a save in progress has redeemed and not yet spent: no second save may redeem them meanwhile. */
+  private readonly saving = new Set<string>();
   private readonly byCard = new Map<string, { ref: string } | { file: string; until: number }>();
   /** "<thread>/<file name>" → until when, for files made from a Vault item rather than a card. */
   private readonly minted = new Map<string, number>();
@@ -192,7 +196,7 @@ export class SecretVault {
     const pointers = new Set<string>();
     for (const ref of wanted) {
       const entry = this.refs.get(ref);
-      if (!entry) return { ok: false, error: refText(ref, this.used.has(ref) ? "used" : "unknown") };
+      if (!entry || this.saving.has(ref)) return { ok: false, error: refText(ref, entry || this.used.has(ref) ? "used" : "unknown") };
       if (entry.expiresAt <= now) {
         this.refs.delete(ref);
         return { ok: false, error: refText(ref, "expired") };
@@ -218,6 +222,10 @@ export class SecretVault {
           this.refs.delete(ref);
           this.used.set(ref, this.now());
         }
+      },
+      hold: () => {
+        for (const ref of values.keys()) this.saving.add(ref);
+        return () => { for (const ref of values.keys()) this.saving.delete(ref); };
       },
     };
   }
@@ -265,6 +273,12 @@ export class SecretVault {
     for (const [file, until] of this.minted) if (until <= now) this.minted.delete(file);
     for (const [card, saved] of this.byCard) if (("until" in saved && saved.until <= now) || ("ref" in saved && !this.refs.has(saved.ref))) this.byCard.delete(card);
     this.held = this.held.filter((entry) => entry.until > now);
+  }
+
+  /** Where a held value that has only partly arrived begins at the end of `text`. */
+  partial(text: string): number {
+    const now = this.now();
+    return partialSecretStart(text, this.held.flatMap((entry) => (entry.until > now ? entry.forms : [])));
   }
 
   scrub(text: string): string {

@@ -12,7 +12,7 @@ const serverAddressSchema = z.object({ port: z.number().int().min(1).max(65_535)
 
 export interface WebhookIngress {
   server: Server;
-  /** The same receiver on a Unix socket (OMB_WEBHOOK_SOCKET), for a proxy in another container: the compose files' Caddy. */
+  /** The same receiver on a Unix socket (PSV_WEBHOOK_SOCKET), for a proxy in another container: the compose files' Caddy. */
   socketServer?: Server;
   host: string;
   port: number;

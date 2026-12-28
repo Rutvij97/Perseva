@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { NewBrowserSettings, ServerSitesRow } from "./BrowserSettingsRows";
 
 const fixture = vi.hoisted(() => ({
@@ -26,7 +25,6 @@ const toggle = () => host.querySelector<HTMLButtonElement>('button[aria-label="U
 
 beforeEach(() => {
   vi.clearAllMocks();
-  setLocale("en");
   fixture.config = { browserEngine: { kind: "engine", engine: "agent-browser" } };
   fixture.dispatch.mockImplementation((action: { type: string; config?: Record<string, unknown> }) => {
     if (action.type === "configStatus") fixture.config = action.config;

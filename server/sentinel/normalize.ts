@@ -1,5 +1,6 @@
 // Privacy invariant: the hashed signature is the only form of a failure that may ever leave the machine; the
 // normalized title stays local because it can still hold a name the person typed.
+import { earlierForms } from "../../shared/earlier-names.ts";
 import { createHash } from "node:crypto";
 
 import type { Origin } from "./types.ts";
@@ -64,7 +65,7 @@ export function signatureOf(kind: string, ...parts: Array<string | undefined>): 
 
 // Reserved: people cannot name their own MCP servers after these.
 const HARNESS_SERVERS = new Set([
-  "ogb", "computer", "agents", "composio", "data", "browser", "phone", "dweb",
+  "psv", ...earlierForms("psv"), "computer", "agents", "composio", "data", "browser", "phone", "dweb",
   "perseva", "perseva_connectors", "perseva_phone",
 ]);
 const SHELL_TOOLS = new Set(["bash", "shell", "exec", "exec_command", "local_shell", "run_command", "terminal"]);

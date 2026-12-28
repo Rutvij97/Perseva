@@ -1,0 +1,37 @@
+# What every change is checked against before it reaches main: the same checks a release runs, without the packaging.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test:electron
+      - run: pnpm test:mobile
+      - name: The server's and the app's tests
+        run: pnpm vitest run --exclude 'scripts/testing/**'
+        env:
+          PSV_VITEST_WORKERS: 3
+      - name: The repository's own guards
+        run: pnpm vitest run scripts/testing

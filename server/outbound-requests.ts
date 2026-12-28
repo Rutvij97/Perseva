@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ConnectorCall } from "../shared/outbound.ts";
 import { describeTool } from "./activity.ts";
+import { redactSecretsInText } from "./redact.ts";
 
 export type OutboundAnswer = "allow" | "deny" | "timeout";
 
@@ -74,7 +75,8 @@ export function outboundCard(outboundCalls: ConnectorCall[]): { app: string | nu
   });
   const summary = outboundCalls.map((call, index) => {
     const described = calls[index];
-    const argsText = call.arguments === undefined ? "" : JSON.stringify(call.arguments);
+    // Masked before it is cut: half a key matches no pattern.
+    const argsText = call.arguments === undefined ? "" : redactSecretsInText(JSON.stringify(call.arguments));
     return `${described.app ? `${described.app} · ` : ""}${described.label}${argsText ? `\n${argsText.slice(0, 400)}${argsText.length > 400 ? "… [arguments truncated]" : ""}` : ""}`;
   }).join("\n\n");
   return { app: calls[0]?.app ?? null, calls, summary };

@@ -30,12 +30,12 @@ function engine(instanceId: string, driverKind: string, displayName: string, ove
 describe("quotaSwitchEnabled", () => {
   afterEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 
-  it("is on unless OMB_QUOTA_SWITCH=0 switches it off", () => {
+  it("is on unless PSV_QUOTA_SWITCH=0 switches it off", () => {
     // On by default: the card is only an offer, and nothing changes until it is answered.
     expect(quotaSwitchEnabled({})).toBe(true);
-    expect(quotaSwitchEnabled({ OMB_QUOTA_SWITCH: "0" })).toBe(false);
-    expect(quotaSwitchEnabled({ OMB_QUOTA_SWITCH: " 0 " })).toBe(false);
-    for (const other of ["1", "", "false", "off", "no"]) expect(quotaSwitchEnabled({ OMB_QUOTA_SWITCH: other }), JSON.stringify(other)).toBe(true);
+    expect(quotaSwitchEnabled({ PSV_QUOTA_SWITCH: "0" })).toBe(false);
+    expect(quotaSwitchEnabled({ PSV_QUOTA_SWITCH: " 0 " })).toBe(false);
+    for (const other of ["1", "", "false", "off", "no"]) expect(quotaSwitchEnabled({ PSV_QUOTA_SWITCH: other }), JSON.stringify(other)).toBe(true);
   });
 
   it("takes nothing from config.json, which has no key for it", () => {
@@ -215,6 +215,23 @@ describe("quota switch", () => {
       expect(notices()).toContainEqual({ name: "notice: continuing on Codex after hitting the usage limit", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Codex", engine: "Claude" }, ok: true });
       expect(told).toEqual([{ botId: bot.id, from: defaultSelection(), facts: { scope: "engine", backup: CODEX } }]);
       expect(moves, "so it goes back once the limit resets").toEqual([{ threadId: bot.threadId, from: defaultSelection(), to: CODEX }]);
+    });
+
+    it("goes on with the goal the failed turn paused instead of sending the message that began it again", async () => {
+      const messageId = said("file the two reports");
+      deps.resumeGoal = vi.fn(() => true);
+      expect(await limited({ messageId })).toBeNull();
+      expect(thread().modelSelection).toEqual(CODEX);
+      expect(deps.resumeGoal).toHaveBeenCalledWith(bot.threadId, "turn-g1");
+      expect(resend, "the goal's next step runs there; the request is not started over").not.toHaveBeenCalled();
+      expect(notices()).toContainEqual({ name: "notice: continuing on Codex after hitting the usage limit", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Codex", engine: "Claude" }, ok: true });
+    });
+
+    it("sends the message again when the failed turn paused no goal", async () => {
+      const messageId = said("how's the weather");
+      deps.resumeGoal = vi.fn(() => false);
+      expect(await limited({ messageId })).toBeNull();
+      expect(resend).toHaveBeenCalledTimes(1);
     });
 
     it("never takes a failed tool call for the AI's usage limit, whatever the tool is called", async () => {

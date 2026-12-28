@@ -16,7 +16,7 @@ import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
-const HOST = "omb-t-0123456789ab.fly.dev";
+const HOST = "psv-t-0123456789ab.fly.dev";
 const REMOTE = { host: HOST, "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https" };
 const ENDPOINT = "https://fixture.openai.azure.com";
 const SESSIONS = `${ENDPOINT}/openai/v1/live/sessions`;
@@ -32,7 +32,7 @@ afterEach(async () => {
 
 async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}) {
   chmodSync(FAKE_CLAUDE, 0o755);
-  const home = mkdtempSync(join(tmpdir(), "omb-live-azure-"));
+  const home = mkdtempSync(join(tmpdir(), "psv-live-azure-"));
   const dataDir = join(home, ".perseva");
   const fetches = join(home, "fetches.log");
   mkdirSync(dataDir, { recursive: true });
@@ -55,7 +55,7 @@ async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}
     cwd: join(SERVER_DIR, ".."),
     env: {
       PATH: process.env.PATH, ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: join(home, "web"),
+      HOME: home, USERPROFILE: home, PSV_DATA_DIR: dataDir, PSV_PORT: String(port), PSV_WEBHOOK_PORT: String(port + 1), PSV_STATIC_DIR: join(home, "web"),
       ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -253,7 +253,7 @@ it("the desktop's way of saving, with the key kept outside the file, ties it jus
 }, 60_000);
 
 it("a server set up in the environment: the key goes to the endpoint set beside it, until an admin changes the endpoint", async () => {
-  const s = await boot({ OMB_LIVE_PROVIDER: "azure", OMB_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT, OMB_OPENAI_LIVE_KEY: "operators-key" }, { live: {} });
+  const s = await boot({ PSV_LIVE_PROVIDER: "azure", PSV_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT, PSV_OPENAI_LIVE_KEY: "operators-key" }, { live: {} });
   const botId = await s.newBot();
   const { reaches, asksForKey } = keyChecks(s, botId);
   await reaches(SESSIONS, "operators-key");
@@ -262,7 +262,7 @@ it("a server set up in the environment: the key goes to the endpoint set beside 
 }, 60_000);
 
 it.each([
-  ["the environment", { OMB_LIVE_PROVIDER: "azure", OMB_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT }, null],
+  ["the environment", { PSV_LIVE_PROVIDER: "azure", PSV_AZURE_OPENAI_LIVE_ENDPOINT: ENDPOINT }, null],
   ["PUT /api/config", {}, { provider: "azure", azureEndpoint: ENDPOINT }],
 ] as const)("a provider set by %s gives way to a later PATCH /api/live/settings", async (_from, env, viaConfig) => {
   const s = await boot({ ...env }, { live: {} });

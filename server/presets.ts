@@ -28,6 +28,7 @@ import {
   type PackageSkill,
 } from "../shared/package-format.ts";
 import { parseSkillMd } from "../shared/skill-md.ts";
+import { keepDamagedState } from "./damaged-state.ts";
 
 export const PRESETS_FILE = join(DATA_DIR, "org-library", "presets.json");
 export const PUBLISHED_LIBRARY_FILE = join(DATA_DIR, "published-library.json");
@@ -164,6 +165,7 @@ export function createPresetStore(file: string = PRESETS_FILE): PresetStore {
       }
       return { version: 1, presets, content };
     } catch {
+      keepDamagedState(file);
       return empty;
     }
   };

@@ -4,14 +4,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { arrivedRoute, automationsOffRoute, homeRoute, movedFrom, webhookMovedLine } from "./cloud-send-arrived.ts";
-import "./server-line-packs.ts";
 import type { MoveAutomations } from "./move-freeze.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function cloud(owner = true, language?: string) {
-  const dataDir = mkdtempSync(join(tmpdir(), "omb-arrived-")); dirs.push(dataDir);
+  const dataDir = mkdtempSync(join(tmpdir(), "psv-arrived-")); dirs.push(dataDir);
   const lines: Array<{ threadId: string; text?: string; textCode?: string }> = [];
   const deps = {
     dataDir,
@@ -49,13 +48,10 @@ describe("POST /api/cloud-send/arrived", () => {
     expect(lines).toHaveLength(1);
   });
 
-  it.each([
-    [undefined, 'Now that I live on Garage server, my webhook "Orders" has a new address. Open Automations, choose Copy address on "Orders", and paste it into the app that sends to it.'],
-    ["de", 'Jetzt, wo ich auf Garage server lebe, hat mein Webhook „Orders“ eine neue Adresse. Öffne Automatisierungen, wähle bei „Orders“ die Option „Adresse kopieren“ und füge sie in die App ein, die Daten dorthin sendet.'],
-  ])("writes the move notice in the owner's language (%s), keeping the server and webhook names", async (language, text) => {
-    const { lines, ask } = cloud(true, language);
+  it("writes the move notice with the server's and the webhook's names", async () => {
+    const { lines, ask } = cloud();
     expect((await ask({ v: 1, computer: "MacBook Air", webhooks: ["w1"], place: "Garage server" })).status).toBe(200);
-    expect(lines).toEqual([{ threadId: "t-scout", text }]);
+    expect(lines).toEqual([{ threadId: "t-scout", text: 'Now that I live on Garage server, my webhook "Orders" has a new address. Open Automations, choose Copy address on "Orders", and paste it into the app that sends to it.' }]);
   });
 
   it("only from My Cloud's owner", async () => {

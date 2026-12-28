@@ -3,7 +3,6 @@ import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import nativeText from "./native-text.cjs";
 import { TALK_LABELS, TALK_PANEL, createTalkPanel, isTalkPanel, replyPreview, talkPanelBounds, talkPanelHtml } from "./talk-panel.mjs";
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -300,29 +299,16 @@ test("a box that fails to place itself is not an unhandled rejection", async () 
 });
 
 
-test("an open box follows the current language without translating a reply or caching labels in its page", async () => {
-  const text = nativeText.createNativeText({ saved: "en" });
-  const { panel, made } = harness({ t: text.t });
+test("an open box words a coded error from main's catalogue and shows a reply as it came", async () => {
+  const { panel, made } = harness({ t: key => `<${key}>` });
   panel.render({ state: "error", text: "Turn on Dictation in System Settings → Keyboard, then try again.", textCode: "native.talk.dictationOff" });
   made[0].webContents.emit("did-finish-load");
   await flush();
-  assert.equal(painted(made[0]).text, "Turn on Dictation in System Settings → Keyboard, then try again.");
-  const page = made[0].url;
-  text.set("pt-br");
-  panel.relabel();
-  await flush();
-  assert.equal(painted(made[0]).text, text.t("native.talk.dictationOff"));
-  assert.equal(painted(made[0]).labels.listening, "Ouvindo…");
-  assert.equal(painted(made[0]).labels.reply, "Perseva");
-  assert.equal(painted(made[0]).dismiss, "Fechar");
-  assert.equal(painted(made[0]).release, text.t("native.talk.releaseToSend"));
+  assert.equal(painted(made[0]).text, "<native.talk.dictationOff>");
+  assert.equal(painted(made[0]).labels.listening, "<native.talk.listening>");
+  assert.equal(painted(made[0]).release, "<native.talk.releaseToSend>");
   panel.render({ state: "reply", text: "Turn on Dictation in System Settings → Keyboard, then try again." });
   await flush();
   assert.equal(painted(made[0]).text, "Turn on Dictation in System Settings → Keyboard, then try again.");
-  text.set("en");
-  panel.relabel();
-  await flush();
-  assert.deepEqual(painted(made[0]).labels, TALK_LABELS);
   assert.equal(made.length, 1);
-  assert.equal(made[0].url, page);
 });

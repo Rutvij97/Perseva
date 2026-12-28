@@ -52,6 +52,4 @@ perseva://bot/<bot-id>
 
 Like the `perseva://cloud` and `perseva://organization` links, these are
 local-shell actions: a page loaded from a remote server never receives them, and
-the browser build has no such links at all. An app connected to another
-computer as its companion (**Settings → Remote access → Connect to another
-computer**) opens them against that computer's chats, the ones it shows.
+the browser build has no such links at all.

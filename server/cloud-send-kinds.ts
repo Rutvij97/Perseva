@@ -33,7 +33,7 @@ import type { WebhookManager } from "./webhooks.ts";
 import { restorePaths, validRelative } from "./workspace-backup-paths.ts";
 
 /** Where both servers name their own data folder when they compare a definition, so one moved keeps its hash. */
-const SHARED_ROOT = "/omb-data";
+const SHARED_ROOT = "/psv-data";
 const FINISHED = new Set(["completed", "failed", "cancelled", "missed"]);
 const KIND_BODY_MAX = 8 * 1024 * 1024;
 const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "groupId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "attachments", "continuity", "modelSelection",
@@ -381,7 +381,7 @@ type ArrivingSource = { computer?: string; defaultBot?: boolean };
 
 /** This computer's name as a person knows it, which a Perseva that moves away is named for when the place it goes keeps its own. */
 function thisComputerName(): string {
-  return (process.env.OMB_ENVIRONMENT_LABEL?.trim() || hostname()).replace(/\.local$/iu, "").slice(0, 120);
+  return (process.env.PSV_ENVIRONMENT_LABEL?.trim() || hostname()).replace(/\.local$/iu, "").slice(0, 120);
 }
 
 /** False when the path is not this route. */

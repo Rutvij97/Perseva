@@ -44,7 +44,7 @@ public class PersevaShellPlugin extends Plugin {
     private static final String KEY_ORIGIN = "origin";
     private static final String KEY_NAME = "name";
     /** How the server names its session cookie (server/request-auth.ts), before the port and the server's own id. */
-    private static final String SESSION_COOKIE = "omb_session_";
+    private static final String SESSION_COOKIE = "psv_session_";
     private static final int TIMEOUT_MS = 15_000;
     private static final int MAX_BODY_BYTES = 64 * 1024;
 

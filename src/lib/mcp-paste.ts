@@ -229,11 +229,16 @@ function dockerServer(args: string[], env: PastedSecret[]): PastedMcpServer {
     if (image || !arg.startsWith("-")) {
       image ??= arg;
       out.push(arg);
-    } else if ((arg === "-e" || arg === "--env") && i + 1 < args.length) {
-      const pair = args[++i]!;
+    } else if (/^(?:--env=|-e(?!$))/.test(arg) || ((arg === "-e" || arg === "--env") && i + 1 < args.length)) {
+      // Attached (`--env=KEY=value`, `-eKEY=value`) or separate, the pair is one and the same.
+      const attached = /^(?:--env=|-e)(.+)$/.exec(arg)?.[1];
+      const pair = attached ?? args[++i]!;
       const name = pair.split("=")[0]!;
-      env.push(pair.includes("=") ? envSecret(pair) : { name, value: "", gap: { kind: "variable", names: [name], before: "", after: "" } });
-      out.push(arg, name);
+      // A flag that only names a variable the entry already gives a value passes that one through: one row, not two.
+      const given = env.findIndex((one) => one.name === name);
+      if (pair.includes("=")) env.splice(given < 0 ? env.length : given, given < 0 ? 0 : 1, envSecret(pair));
+      else if (given < 0) env.push({ name, value: "", gap: { kind: "variable", names: [name], before: "", after: "" } });
+      out.push(attached ? "-e" : arg, name);
     } else if (arg.includes("=") || DOCKER_FLAGS.has(arg) || i + 1 >= args.length) {
       out.push(arg);
     } else {
@@ -284,6 +289,10 @@ function entryServer(name: string | undefined, entry: unknown): PastedMcpServer 
   const [command, ...inline] = listed.length ? [entry.command.trim()] : shellCommands(entry.command)[0] ?? [entry.command];
   const env = strings(entry.env).map(([key, value]) => secret(key, value));
   const all = [...inline, ...listed];
+  if (command === "docker" && all[0] === "run") {
+    const docker = dockerServer(all, env);
+    return name ? { ...docker, name: importedMcpServerName(name) } : docker;
+  }
   return { transport: "stdio", name: name ? importedMcpServerName(name) : packageName(all.find((arg) => !arg.startsWith("-")) ?? command ?? ""), command: command!, args: all, env };
 }
 

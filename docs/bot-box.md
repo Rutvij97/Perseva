@@ -24,9 +24,9 @@ may rearrange that folder while the copy runs, so the server holds the folder op
 never through a link, never over a file that is there, and under a hidden name until the copy is whole.
 
 The environment is an allow-list (`server/bot-box/env.ts`): the engine's own settings and keys, the harness capability
-tokens and a few names a shell expects. Of Perseva's own `OMB_*` variables only those a bot's engine, hooks and MCP
-proxies read pass (`BOX_ENV_OMB_NAMES`); every other one an operator sets on the server, such as `OMB_SIGNIN_SMTP_URL`,
-stays out. Every `OMB_CLOUD_*` setting, the server's own placement (`OMB_DATA_DIR`, `OMB_PORT`), the CLI's session
+tokens and a few names a shell expects. Of Perseva's own `PSV_*` variables only those a bot's engine, hooks and MCP
+proxies read pass (`BOX_ENV_PSV_NAMES`); every other one an operator sets on the server, such as `PSV_SIGNIN_SMTP_URL`,
+stays out. Every `PSV_CLOUD_*` setting, the server's own placement (`PSV_DATA_DIR`, `PSV_PORT`), the CLI's session
 token and server address (`PERSEVA_TOKEN`, `PERSEVA_URL`) and the workspace credentials are refused whatever
 a driver passed.
 
@@ -48,15 +48,15 @@ neither bridge.
 
 An engine that signs in through a callback on `127.0.0.1` (Antigravity's Google sign-in) listens on the box's own
 loopback, which the server cannot reach. That box alone gets one more unix socket (`server/bot-box/relay.ts`), bound in
-at `/run/omb/relay.sock`: the in-box Node bridge dials out to it and keeps one connection waiting, and when someone
+at `/run/psv/relay.sock`: the in-box Node bridge dials out to it and keeps one connection waiting, and when someone
 pastes the redirect from another computer the server writes the callback's port on that connection and sends the
 request through it. Only the server ever chooses the port, the box reaches nothing new on the host, and the server never
 connects to a path inside the box.
 
 ## When it is on
 
-`server/bot-box/detect.ts`: on by default on a Cloud home (`OMB_CLOUD_ROLE=home` or `team`), off everywhere else
-unless `OMB_BOT_BOX=1`; `OMB_BOT_BOX=0` turns it off. It is never on without a working unprivileged bubblewrap: if the
+`server/bot-box/detect.ts`: on by default on a Cloud home (`PSV_CLOUD_ROLE=home` or `team`), off everywhere else
+unless `PSV_BOT_BOX=1`; `PSV_BOT_BOX=0` turns it off. It is never on without a working unprivileged bubblewrap: if the
 kernel refuses user namespaces or the image has no `bwrap`, the box reports `off` with the reason, and the Admin shows
 it. The cloud-home image installs `bubblewrap` and `socat` (the in-box bridges; without socat a bundled Node bridge does
 the same).
@@ -88,7 +88,7 @@ checks it guards.
 
 Keys stay in the server process; boxes get tokens (`server/bot-box/broker.ts`). When a bot spawn is boxed, each provider
 key in its environment (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`)
-is replaced by a per-process token (`omb_t0_…`, random, bound to the bot and the conversation, 24 h at most, revoked
+is replaced by a per-process token (`psv_t0_…`, random, bound to the bot and the conversation, 24 h at most, revoked
 when the process exits), and the provider's base URL (`ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `GOOGLE_GEMINI_BASE_URL`)
 points at `http://127.0.0.1:18080/b/<token>/<provider>` inside the box, bridged to the broker's unix socket. The broker
 drops whatever credential header the client sent, adds the real key, and forwards to the provider's fixed upstream
@@ -122,7 +122,7 @@ or files, the base URL is the broker, a call with the token reaches the upstream
 | Mount namespace (bubblewrap) | every boxed process | reading the server's data folder, other bots' folders, other turns' files in `/tmp`, `/.fly`; writing anywhere but its own folders | reading HOME's engine logins (the engine's own identity); a path a driver puts back on purpose |
 | PID namespace | every boxed process | seeing, reading the environment of, or signalling another turn's or the server's processes | nothing inside the same box |
 | Network namespace + the two gates | every boxed process with its own network | reaching this machine's other listeners, the local network, link-local, metadata, Fly's private network; any route out except the egress gate; any server route except `/api/internal/*` | what the harness routes allow with a valid per-turn bearer; a public destination |
-| Environment allow-list | every boxed process | `OMB_CLOUD_*`, the server's placement, workspace credentials, any `OMB_*` setting a boxed process does not read, any unlisted name | the engines' own settings |
+| Environment allow-list | every boxed process | `PSV_CLOUD_*`, the server's placement, workspace credentials, any `PSV_*` setting a boxed process does not read, any unlisted name | the engines' own settings |
 | Credential broker (T0b) | every boxed process with its own network | holding a provider key or an MCP header; using a token after its process or conversation ends; choosing the upstream | keys with no base-URL setting (named in the report); subscription logins |
 | seccomp filter (T0c) | every boxed process on x86-64 | 34 system calls that only reach the kernel's attack surface: mount family, kernel modules, bpf, perf, userfaultfd, the kernel keyring, `open_by_handle_at`, `setns`, kexec, reboot, swap, clock setting, I/O ports (EPERM); a process of another architecture (killed) | anything an engine, shell, git, npm, python or Chrome uses: all allowed |
 | `hidepid=invisible` on the host's /proc (T0c) | the whole machine, set by the root supervisor at boot, which then starts itself again through `setpriv` without CAP_SYS_ADMIN and CAP_SETPCAP (an own server's connector grants those two only for that remount, and only to an image that drops them) | a `perseva` process outside a box (the browser engine, a helper) listing or reading root's processes | `perseva` processes seeing each other; a box has its own /proc anyway |
@@ -133,4 +133,4 @@ switch uid; a per-bot uid needs a privileged spawn service (stdio over FIFOs, ki
 everything the server reads from the workspaces) which is a slice of its own, and with the user namespace the host
 sees the box as `perseva` anyway. **nftables** rules would add nothing to a box with its own network namespace, and for
 the whole machine they would have to allow Fly's resolver on the private network; left for the separate-user design.
-`OMB_CLOUD_HARDEN=0` skips the two supervisor steps if a machine ever needs that.
+`PSV_CLOUD_HARDEN=0` skips the two supervisor steps if a machine ever needs that.

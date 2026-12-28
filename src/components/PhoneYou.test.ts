@@ -33,11 +33,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the phone's You page", () => {
-  it("lists the person, then Team, Apps and Usage, then Settings and About, on phones only", () => {
+  it("lists the person, then Team, Apps and Usage, then Settings, the phone app and About, on phones only", () => {
     const { html } = render();
     expect(html).toMatch(/^<section aria-label="You" data-phone-you="true" class="[^"]*md:hidden/);
     expect(html).toContain(">You</h1>");
-    expect(rows(html)).toEqual(["profile", "team", "apps", "usage", "settings", "about"]);
+    expect(rows(html)).toEqual(["profile", "team", "apps", "usage", "settings", "phone-app", "about"]);
     expect(html).toContain(">Alex Rivera</span>");
     expect(html).toContain(">AR<");
   });
@@ -46,11 +46,6 @@ describe("the phone's You page", () => {
     expect(render().html).toContain(">2 bots</span>");
     fixture.state.bots = [{ id: "a" }];
     expect(render().html).toContain(">1 bot</span>");
-  });
-
-  it("leaves Usage out when this window shows another computer's app", () => {
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    expect(rows(render().html)).toEqual(["profile", "team", "apps", "settings", "about"]);
   });
 
   it("opens each page, and steps aside only for the team", () => {

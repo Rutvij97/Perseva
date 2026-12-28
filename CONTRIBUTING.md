@@ -81,8 +81,9 @@ House rules for tests:
 ## Changing how data is stored
 
 **The rule: what version N writes, version N-1 can read.** A self-hosted server
-is updated with a way back: the updater keeps a copy of the data, and when the
-new version does not come up it puts the old version and the copy back. A
+is updated with a way back: the updater keeps the previous version of the
+program, and when the new one does not come up it puts that back. It does not
+copy the data, so the old version must be able to read what the new one wrote. A
 server that was rolled back by hand, or a Cloud moved back one release, starts
 the old version on data the new one has already touched. That must work.
 
@@ -120,7 +121,7 @@ Such a change ships in **two releases**:
 
 The rule is between one release and the next. The stable channel may skip
 releases, so going back from one stable version to the one before it can cross
-both steps; there the updater's copy of the data is the way back, and the
+both steps; there a backup made before the update is the way back, and the
 marker makes the old version say so instead of running on data it would
 damage.
 
@@ -199,7 +200,7 @@ The SPI in [`server/contracts.ts`](server/contracts.ts) is deliberately small. A
 ## Agent-facing control CLIs
 
 Before claiming a server or conversation change works, run it against an isolated
-server (`scripts/control-omb.ts`), never against your own data. For new CLIs
+server (`scripts/control-psv.ts`), never against your own data. For new CLIs
 intended for automation:
 
 - Reuse an existing MCP or API operation; keep the CLI to argument parsing and
@@ -238,36 +239,11 @@ how chat routine proposals failed in the field hours after 0.1.38 shipped (#544)
   After changing one on purpose, run that file once with `UPDATE_AGENTS_CATALOG_GOLDENS=1`,
   review the golden diff, and move its `BUDGET_BASELINE` by hand.
 
-## Adding a language
+## The app's words
 
-The renderer's strings live in JSON catalogs under `src/locales/`. English
-(`src/locales/en.json`) is the source of truth (typing still flows from it). A
-language is one file plus a one-line registration, exactly like a provider
-driver:
-
-1. Copy `src/locales/en.json` to `src/locales/<code>.json`. Filenames use a
-   lowercase BCP-47 tag (`de.json`, `pt-br.json`). Translate the values; keys
-   you leave out fall back to English, so partial community packs are fine.
-2. Register it in `src/locales/index.ts`.
-3. Run `pnpm i18n:check`, then select the language in **Settings → General**.
-
-An authenticated local Claude CLI can produce a first draft; it never runs in
-CI and its output still needs human review:
-
-```sh
-# Uses the locally logged-in Claude CLI
-node scripts/generate-locale.mjs it "Italian"
-```
-
-The helper runs the model without repository access, custom instructions, or
-write-capable tools. It accepts only one complete JSON object. Do not edit
-`src/locales/source-hashes.json` for new keys: the release records their
-English source hashes. See
-[`docs/localization.md`](docs/localization.md) for the workflow and safety rules.
-
-Only a slice of the UI is extracted so far. Move strings into the catalog
-with `t("…")` as you touch components — never in big sweeps, which conflict
-with everything.
+The app is in English. Every word a person reads lives in `src/locales/en.json`
+and is read with `t("…")` in the renderer and `serverLine()` on the server, so
+copy stays in one place. Move strings into the catalog as you touch components.
 
 ## Platform rules
 
@@ -322,7 +298,7 @@ endpoints and machine-specific configuration out of commits and screenshots.
 
 ## Checks before a push
 
-A `pre-push` hook installed by `pnpm install` checks the files a push changes, in seconds: lint, the locale check when a catalog changed, and the size and vocabulary guards when a source they read changed. Typecheck and the suite stay in CI. A checkout without dependencies checks nothing and lets the push go. `git push --no-verify` skips it once; `OMB_SKIP_HOOKS=1` skips it for a session.
+A `pre-push` hook installed by `pnpm install` checks the files a push changes, in seconds: lint, the locale check when a catalog changed, and the size and vocabulary guards when a source they read changed. Typecheck and the suite stay in CI. A checkout without dependencies checks nothing and lets the push go. `git push --no-verify` skips it once; `PSV_SKIP_HOOKS=1` skips it for a session.
 
 Provider fakes under `server/testing/fake-*.ts` must stay dependency-free: they run as bare subprocesses and at least one is copied out of the repo by a test, so a relative import from the repo dies at link time. `server/testing/fakes-self-contained.test.ts` enforces it.
 
@@ -330,7 +306,6 @@ Provider fakes under `server/testing/fake-*.ts` must stay dependency-free: they 
 
 - [ ] `pnpm typecheck` and `pnpm test` pass
 - [ ] `pnpm lint` passes
-- [ ] Locale changes pass `pnpm i18n:check` and have been reviewed by a speaker
 - [ ] `pnpm check:electron` passes for desktop-shell changes
 - [ ] Ubuntu packaging changes pass `pnpm package:linux` and `node scripts/verify-linux-package.mjs`
 - [ ] New server behavior has a test; driver changes keep the contract tests green

@@ -113,7 +113,7 @@ test("fails closed on unparsable or opaque origins", () => {
   assert.equal(appPermissionAllowed("notifications", "javascript:alert(1)", LOCAL_ORIGIN), false);
 });
 
-const CLOUD = "https://omb-u-0123456789ab.fly.dev";
+const CLOUD = "https://psv-u-0123456789ab.fly.dev";
 function cloudFixture({ home = CLOUD } = {}) {
   const main = { getURL: () => `${CLOUD}/chat?botId=bot-1` };
   const state = { home, main, remote: false };
@@ -169,7 +169,7 @@ test("the Cloud's microphone is decided by this computer's media rule, never a c
 test("a server that is not the verified Cloud never hears the microphone", () => {
   const { state, ask, check } = cloudFixture();
   const mic = { isMainFrame: true, mediaTypes: ["audio"] };
-  for (const other of ["https://my-vps.example.com", "http://omb-u-0123456789ab.fly.dev", "https://omb-u-0123456789ab.fly.dev:8443", "https://evil.fly.dev"]) {
+  for (const other of ["https://my-vps.example.com", "http://psv-u-0123456789ab.fly.dev", "https://psv-u-0123456789ab.fly.dev:8443", "https://evil.fly.dev"]) {
     assert.equal(ask("media", { ...mic, requestingUrl: `${other}/chat` }), false, other);
     assert.equal(check("media", other, { isMainFrame: true, mediaType: "audio" }), false, other);
   }
@@ -199,7 +199,7 @@ test("the verified Cloud open in this window may write the clipboard, by the rem
   assert.equal(ask(write, onCloud({ isMainFrame: false })), false, "a subframe");
   assert.equal(check(write, CLOUD, { isMainFrame: false }), false, "a subframe");
   assert.equal(check(write, CLOUD, {}), false, "no frame information");
-  for (const other of ["https://my-vps.example.com", "http://omb-u-0123456789ab.fly.dev", "https://omb-u-0123456789ab.fly.dev:8443", "https://evil.fly.dev"]) {
+  for (const other of ["https://my-vps.example.com", "http://psv-u-0123456789ab.fly.dev", "https://psv-u-0123456789ab.fly.dev:8443", "https://evil.fly.dev"]) {
     assert.equal(ask(write, { requestingUrl: `${other}/chat`, isMainFrame: true }), false, other);
     assert.equal(check(write, other, { isMainFrame: true }), false, other);
   }
@@ -308,7 +308,7 @@ test("the page's answer is the request handler's answer for its microphone", asy
   for (const home of [CLOUD, null, "https://evil.fly.dev"]) {
     state.home = home;
     for (const contents of [state.main, local, other]) {
-      for (const url of [`${CLOUD}/chat`, LOCAL_PAGE, "https://my-vps.example.com/", "http://omb-u-0123456789ab.fly.dev/"]) {
+      for (const url of [`${CLOUD}/chat`, LOCAL_PAGE, "https://my-vps.example.com/", "http://psv-u-0123456789ab.fly.dev/"]) {
         for (const mainFrame of [true, false]) {
           const granted = await new Promise((resolve) => {
             handlers.request(contents, "media", resolve, { requestingUrl: url, isMainFrame: mainFrame, mediaTypes: ["audio"] });

@@ -98,7 +98,7 @@ async function makePermissionBot(patch: Record<string, unknown>) {
 posixOnly("authorization decisions are logged", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    home = mkdtempSync(join(tmpdir(), "omb-decisions-e2e-"));
+    home = mkdtempSync(join(tmpdir(), "psv-decisions-e2e-"));
     mkdirSync(join(home, ".perseva"), { recursive: true });
     writeFileSync(
       join(home, ".perseva", "config.json"),
@@ -124,7 +124,7 @@ posixOnly("authorization decisions are logged", () => {
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home,
         USERPROFILE: home,
-        OMB_PORT: String(PORT),
+        PSV_PORT: String(PORT),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -255,6 +255,7 @@ posixOnly("authorization decisions are logged", () => {
 
       const hook = await api("POST", "/api/webhooks", {
         name: "Nightly build",
+        confined: false,
         prompt: "Handle the incoming build event",
         botId: bot.id,
         runOn: "perseva",

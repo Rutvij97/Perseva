@@ -37,7 +37,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
         process.execPath,
         [fileURLToPath(new URL("./container-mcp.ts", import.meta.url)), "docker", CONTAINER, CUA_SOCKET],
         {
-          env: { ...process.env, OMB_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1" },
+          env: { ...process.env, PSV_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1" },
           stdio: ["pipe", "pipe", "pipe"],
         },
       );
@@ -86,7 +86,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
         process.execPath,
         [fileURLToPath(new URL("./container-mcp.ts", import.meta.url)), "docker", CONTAINER, CUA_SOCKET],
         {
-          env: { ...process.env, OMB_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1" },
+          env: { ...process.env, PSV_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1" },
           stdio: ["pipe", "pipe", "pipe"],
         },
       );
@@ -138,7 +138,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
         process.execPath,
         [fileURLToPath(new URL("./container-mcp.ts", import.meta.url)), "docker", CONTAINER, CUA_SOCKET],
         {
-          env: { ...process.env, OMB_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1" },
+          env: { ...process.env, PSV_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1" },
           stdio: ["pipe", "pipe", "pipe"],
         },
       );
@@ -190,7 +190,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
     const child = spawn(
       process.execPath,
       [fileURLToPath(new URL("./container-mcp.ts", import.meta.url)), "docker", CONTAINER, CUA_SOCKET],
-      { env: { ...process.env, OMB_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1", ...env }, stdio: ["pipe", "pipe", "pipe"] },
+      { env: { ...process.env, PSV_EXTRA_PATH: bin, NODE_NO_WARNINGS: "1", ...env }, stdio: ["pipe", "pipe", "pipe"] },
     );
     let stdout = "";
     let stderr = "";
@@ -223,7 +223,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
   it("saves what the driver said when it opened, for a later turn that finds the machine off", async () => {
     const bin = await fakeDriver();
     const saved = join(bin, "tools.json");
-    const turn = bridge(bin, { OMB_DRIVER_SAVED: saved });
+    const turn = bridge(bin, { PSV_DRIVER_SAVED: saved });
     await turn.ask({ id: 1, method: "initialize", params: opening });
     await turn.ask({ id: 2, method: "tools/list" });
     await turn.close();
@@ -235,12 +235,12 @@ posixOnly("Local VM Cua MCP bridge", () => {
   it("on a machine that is off, opens without the driver and starts it at the first tool call", async () => {
     const bin = await fakeDriver();
     const saved = join(bin, "tools.json");
-    const first = bridge(bin, { OMB_DRIVER_SAVED: saved });
+    const first = bridge(bin, { PSV_DRIVER_SAVED: saved });
     await first.ask({ id: 1, method: "initialize", params: opening });
     await first.ask({ id: 2, method: "tools/list" });
     await first.close();
 
-    const turn = bridge(bin, { OMB_DRIVER_SAVED: saved, OMB_DRIVER_ASLEEP: "1" });
+    const turn = bridge(bin, { PSV_DRIVER_SAVED: saved, PSV_DRIVER_ASLEEP: "1" });
     const opened = await turn.ask({ id: 1, method: "initialize", params: opening });
     expect(opened.result).toEqual({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "driver" } });
     await turn.ask({ method: "notifications/initialized" });
@@ -258,12 +258,12 @@ posixOnly("Local VM Cua MCP bridge", () => {
   it("tells the call the computer did not start, and still knows its tools", async () => {
     const bin = await fakeDriver();
     const saved = join(bin, "tools.json");
-    const first = bridge(bin, { OMB_DRIVER_SAVED: saved });
+    const first = bridge(bin, { PSV_DRIVER_SAVED: saved });
     await first.ask({ id: 1, method: "initialize", params: opening });
     await first.ask({ id: 2, method: "tools/list" });
     await first.close();
 
-    const turn = bridge(await fakeDriver(false), { OMB_DRIVER_SAVED: saved, OMB_DRIVER_ASLEEP: "1" });
+    const turn = bridge(await fakeDriver(false), { PSV_DRIVER_SAVED: saved, PSV_DRIVER_ASLEEP: "1" });
     await turn.ask({ id: 1, method: "initialize", params: opening });
     const called = await turn.ask({ id: 3, method: "tools/call", params: { name: "click", arguments: {} } });
     expect(called.result.isError).toBe(true);
@@ -275,7 +275,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
   it("does not perform a call when a person took the computer while it was starting", async () => {
     const bin = await fakeDriver();
     const saved = join(bin, "tools.json");
-    const first = bridge(bin, { OMB_DRIVER_SAVED: saved });
+    const first = bridge(bin, { PSV_DRIVER_SAVED: saved });
     await first.ask({ id: 1, method: "initialize", params: opening });
     await first.ask({ id: 2, method: "tools/list" });
     await first.close();
@@ -290,7 +290,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
     await new Promise<void>((resolve) => control.listen(0, "127.0.0.1", resolve));
     try {
       const url = `http://127.0.0.1:${(control.address() as { port: number }).port}/control`;
-      const turn = bridge(bin, { OMB_DRIVER_SAVED: saved, OMB_DRIVER_ASLEEP: "1", OMB_CONTROL_URL: url, OMB_CONTROL_TOKEN: "t" });
+      const turn = bridge(bin, { PSV_DRIVER_SAVED: saved, PSV_DRIVER_ASLEEP: "1", PSV_CONTROL_URL: url, PSV_CONTROL_TOKEN: "t" });
       await turn.ask({ id: 1, method: "initialize", params: opening });
       const called = await turn.ask({ id: 3, method: "tools/call", params: { name: "click", arguments: {} } });
       expect(called.result.isError).toBe(true);

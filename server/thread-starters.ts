@@ -1,5 +1,6 @@
 // Who each thread is for (server-private, 0600, never on the wire): decides whose session may answer its cards on a shared workspace.
 import { readFileSync } from "node:fs";
+import { keepDamagedState } from "./damaged-state.ts";
 
 import { writeFileAtomic } from "./atomic.ts";
 
@@ -10,6 +11,8 @@ const MAX_ENTRIES = 50_000;
 export class ThreadStarters {
   private readonly starters = new Map<string, string>();
   private readonly file: string;
+  /** The file was there and could not be used: who started the conversations before now is not known. */
+  private damaged = false;
 
   constructor(file: string) {
     this.file = file;
@@ -17,9 +20,10 @@ export class ThreadStarters {
     try {
       raw = JSON.parse(readFileSync(file, "utf8"));
     } catch {
+      this.damaged = keepDamagedState(file);
       return;
     }
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) { this.damaged = keepDamagedState(file); return; }
     for (const [threadId, person] of Object.entries(raw)) {
       if (THREAD.test(threadId) && typeof person === "string" && KEY.test(person)) this.starters.set(threadId, person);
     }
@@ -29,9 +33,10 @@ export class ThreadStarters {
     return this.starters.get(threadId);
   }
 
-  /** The list is full, so the oldest threads have dropped off it: no entry no longer means nobody started the thread. */
+  /** The list is full, so the oldest threads have dropped off it, or it could not be read: no entry no longer means
+   * nobody started the thread. */
   forgotSome(): boolean {
-    return this.starters.size >= MAX_ENTRIES;
+    return this.damaged || this.starters.size >= MAX_ENTRIES;
   }
 
   threadsOf(person: string, limit: number): string[] {

@@ -31,6 +31,7 @@ async function serve() {
     note: (auth: RequestAuth, name: string) => owners.note(who(auth), name),
     owns: (auth: RequestAuth, name: string) => owners.owns(who(auth), name),
     claim: (auth: RequestAuth, name: string) => { claimed.push(name); return owners.claim(who(auth), name); },
+    heldByAnother: (auth: RequestAuth, name: string) => owners.heldByAnother(who(auth), name),
   };
   const deps = { store: new Store(() => sonnet), viewerFor: () => ({}), visibleTo: () => ({ bot: () => true, group: () => true }), workspaceAccess: () => null, desktopMutationToken: () => undefined,
     companionMutationToken: () => undefined, cliOwnerToken: () => undefined, userName: () => "Ana", keptAttachments: () => new Set<string>(), uploads } as unknown as ThreadRouteDeps;
@@ -49,7 +50,9 @@ async function serve() {
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const piece = (id: string, offset: number, person: string, body = "abcd") =>
     fetch(`${base}/api/files/parts?uploadId=${encodeURIComponent(id)}&offset=${offset}`, { method: "PUT", body, headers: { "x-who": person, "content-type": "application/octet-stream" } });
-  return { piece, claimed };
+  const whole = (path: string, id: string, person: string, type: string) =>
+    fetch(`${base}${path}?uploadId=${encodeURIComponent(id)}&name=note.txt`, { method: "POST", body: "tiny", headers: { "x-who": person, "content-type": type } });
+  return { piece, whole, claimed };
 }
 
 describe("PUT /api/files/parts", () => {
@@ -58,6 +61,14 @@ describe("PUT /api/files/parts", () => {
     expect((await piece(ID, 0, "ana")).status).toBe(200);
     expect((await piece(ID, 4, "raj")).status, "another person who learned the id").toBe(404);
     expect((await piece(ID, 4, "ana")).status).toBe(200);
+  });
+
+  it("does not let a file sent whole take the id of pieces someone else is sending", async () => {
+    const { piece, whole } = await serve();
+    expect((await piece(ID, 0, "ana")).status).toBe(200);
+    expect((await whole("/api/files", ID, "raj", "text/plain")).status).toBe(404);
+    expect((await whole("/api/attachments", ID.toUpperCase(), "raj", "image/png")).status).toBe(404);
+    expect((await piece(ID, 4, "ana")).status, "the pieces are still there").toBe(200);
   });
 
   it("knows an upload by one spelling of its id: capitals or spaces round it claim nothing new", async () => {

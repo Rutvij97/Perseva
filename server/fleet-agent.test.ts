@@ -48,7 +48,7 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
   let stop: (() => Promise<void>) | null = null;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "omb-fleet-agent-"));
+    root = mkdtempSync(join(tmpdir(), "psv-fleet-agent-"));
     socketPath = join(root, "fleet.sock");
   });
 
@@ -60,7 +60,7 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
 
   async function boot(m: ReturnType<typeof machine>) {
     const logs: string[] = [];
-    const server = await startFleetAgent({ socketPath, node: "/usr/bin/node", script: "/usr/lib/node_modules/perseva/cli.js", root: m.root, deps: m.deps, auditFile: join(m.root, "audit.jsonl"), licenseKey: "omb1.k", now: () => new Date("2026-09-10T12:00:00Z") }, { log: (line) => logs.push(line) });
+    const server = await startFleetAgent({ socketPath, node: "/usr/bin/node", script: "/usr/lib/node_modules/perseva/cli.js", root: m.root, deps: m.deps, auditFile: join(m.root, "audit.jsonl"), licenseKey: "psv1.k", now: () => new Date("2026-09-10T12:00:00Z") }, { log: (line) => logs.push(line) });
     stop = () => new Promise((resolve) => server.close(() => resolve()));
     return logs;
   }
@@ -102,11 +102,11 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
 
     const created = await fleetRequest(socketPath, "POST", "/workspaces", { slug: "acme", admins: ["ada@example.test"], members: ["@acme.test"], cap: 40, anthropicKey: "sk-ant-fixture", brandJson: '{"name":"Acme"}', portalUrl: "https://admin.example.test", anthropicUrl: "https://admin.example.test/api/gateway/acme/anthropic" });
     expect(created).toMatchObject({ status: 200, body: { ok: true, log: [expect.stringContaining("https://acme.agentada.cc is ready")] } });
-    expect(m.calls).toContain("useradd --system --create-home --home-dir " + join(root, "var/lib/perseva/acme") + " --shell /usr/sbin/nologin --user-group omb-acme");
+    expect(m.calls).toContain("useradd --system --create-home --home-dir " + join(root, "var/lib/perseva/acme") + " --shell /usr/sbin/nologin --user-group psv-acme");
     expect(JSON.parse(m.files.get(join(root, "var/lib/perseva/acme/.perseva/config.json"))!)).toMatchObject({ anthropic: { key: "sk-ant-fixture", url: "https://admin.example.test/api/gateway/acme/anthropic" }, budgets: { monthlyUsd: 40 } });
-    expect(m.files.get(join(root, "etc/perseva/instances/acme.env"))).toContain("OMB_LICENSE_KEY=omb1.k");
-    expect(m.files.get(join(root, "etc/perseva/instances/acme.env"))).toContain("OMB_ADMIN_URL=https://admin.example.test");
-    expect(m.files.get(join(root, "etc/perseva/instances/acme.env"))).toContain("OMB_ADMIN_WORKSPACE=acme");
+    expect(m.files.get(join(root, "etc/perseva/instances/acme.env"))).toContain("PSV_LICENSE_KEY=psv1.k");
+    expect(m.files.get(join(root, "etc/perseva/instances/acme.env"))).toContain("PSV_ADMIN_URL=https://admin.example.test");
+    expect(m.files.get(join(root, "etc/perseva/instances/acme.env"))).toContain("PSV_ADMIN_WORKSPACE=acme");
 
     // The fixture's ledger is summarized by the mocked unprivileged-usage seam.
     // The filesystem suite exercises the real privilege-dropped child.
@@ -117,7 +117,7 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
     await flushUsageLedger(dataDir);
     const listed = await fleetRequest(socketPath, "GET", "/workspaces");
     expect(listed).toMatchObject({ status: 200, body: { domain: "agentada.cc", operator: "perseva", workspaces: [{ slug: "acme", host: "acme.agentada.cc", port: 8810, live: "active", usage: { month: "2026-09", turns: 1, costUsd: 0.25 } }] } });
-    expect(m.calls).toContain(`usage ${dataDir} as omb-acme`);
+    expect(m.calls).toContain(`usage ${dataDir} as psv-acme`);
 
     const added = await fleetRequest(socketPath, "POST", "/workspaces/acme/users", { action: "add", email: "bob@acme.test", chatOnly: true });
     expect(added.status).toBe(200);
@@ -128,7 +128,7 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
     expect(m.calls).toContain("systemctl disable --now perseva@acme.service");
     expect((await fleetRequest(socketPath, "DELETE", "/workspaces/acme", { keepData: true })).status).toBe(200);
     expect(m.calls.some((call) => call.startsWith("userdel"))).toBe(false);
-    expect(m.files.get(layout.fenceFile)).toContain("omb-acme");
+    expect(m.files.get(layout.fenceFile)).toContain("psv-acme");
     expect(await fleetRequest(socketPath, "GET", "/workspaces")).toMatchObject({ status: 200, body: { workspaces: [{ slug: "acme", status: "retained", live: "retained" }] } });
 
     const audit = readFileSync(join(root, "audit.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
@@ -187,25 +187,25 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => { release = resolve; });
     const m = machine(root, { beforeRun: async (argv) => {
-      if (argv[0] === "useradd" && argv.at(-1) === "omb-alpha") await blocked;
+      if (argv[0] === "useradd" && argv.at(-1) === "psv-alpha") await blocked;
     } });
     const layout = fleetLayout(root);
     m.files.set(layout.registryFile, JSON.stringify(emptyRegistry("agentada.cc")));
     await boot(m);
     const alpha = fleetRequest(socketPath, "POST", "/workspaces", { slug: "alpha", admins: ["a@example.test"] });
     try {
-      await vi.waitFor(() => expect(m.calls.some((call) => call.endsWith("omb-alpha"))).toBe(true));
+      await vi.waitFor(() => expect(m.calls.some((call) => call.endsWith("psv-alpha"))).toBe(true));
       expect(await fleetRequest(socketPath, "GET", "/workspaces")).toMatchObject({ status: 200, body: { workspaces: [{ slug: "alpha", status: "provisioning", accountCreated: false, live: "provisioning" }] } });
       const beta = fleetRequest(socketPath, "POST", "/workspaces", { slug: "beta", admins: ["b@example.test"] });
       expect((await fleetRequest(socketPath, "GET", "/health")).status).toBe(200);
-      expect(m.calls.some((call) => call.endsWith("omb-beta"))).toBe(false);
+      expect(m.calls.some((call) => call.endsWith("psv-beta"))).toBe(false);
       release();
       expect((await alpha).status).toBe(200);
       expect((await beta).status).toBe(200);
       const registry = JSON.parse(m.files.get(layout.registryFile)!);
       expect(registry).toMatchObject({ nextPort: 8830, workspaces: { alpha: { port: 8810, status: "running" }, beta: { port: 8820, status: "running" } } });
-      expect(m.files.get(layout.fenceFile)).toContain("omb-alpha");
-      expect(m.files.get(layout.fenceFile)).toContain("omb-beta");
+      expect(m.files.get(layout.fenceFile)).toContain("psv-alpha");
+      expect(m.files.get(layout.fenceFile)).toContain("psv-beta");
     } finally {
       release();
       await alpha;
@@ -229,7 +229,7 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
     expect(alpha).toMatchObject({ status: 500, body: { error: "fixture write refused" } });
     expect(beta.status).toBe(200);
     expect(JSON.parse(m.files.get(layout.registryFile)!)).toMatchObject({ nextPort: 8830, workspaces: { alpha: { status: "error", accountCreated: true, port: 8810 }, beta: { status: "running", port: 8820 } } });
-    expect(m.files.get(layout.fenceFile)).toContain("omb-alpha");
+    expect(m.files.get(layout.fenceFile)).toContain("psv-alpha");
     expect(await fleetRequest(socketPath, "POST", "/workspaces/alpha/users", { action: "add", email: "x@example.test" })).toMatchObject({ status: 400, body: { error: expect.stringContaining("operator recovery") } });
   });
 
@@ -245,9 +245,9 @@ describe.skipIf(process.platform === "win32")("fleet agent over its socket", () 
     const entry = (slug: string, port: number) => ({ slug, host: `${slug}.agentada.cc`, port, webhookPort: port + 1, status: "running", createdAt: "" });
     m.files.set(fleetLayout(root).registryFile, JSON.stringify({ ...emptyRegistry("agentada.cc"), workspaces: { alpha: entry("alpha", 8810), beta: entry("beta", 8820) } }));
     m.deps.usage = (dataDir, owner, now) => {
-      expect(owner).toBe(dataDir.includes("/alpha/") ? "omb-alpha" : "omb-beta");
+      expect(owner).toBe(dataDir.includes("/alpha/") ? "psv-alpha" : "psv-beta");
       expect(now.toISOString()).toBe("2026-09-10T12:00:00.000Z");
-      if (owner === "omb-alpha") throw new Error("unsafe fixture-secret ledger");
+      if (owner === "psv-alpha") throw new Error("unsafe fixture-secret ledger");
       return { turns: 2, costUsd: 0.5, billableUsd: null };
     };
     await boot(m);

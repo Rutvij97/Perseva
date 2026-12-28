@@ -4,7 +4,7 @@ import { SPAWNED_PROXIES } from "../proxy-paths.ts";
 import { startChatGptTokenBridge } from "./chatgpt-plan-token-bridge.ts";
 
 /** What a bridged run adds to Codex's environment; none of it may reach the agent's shell. */
-export const PLAN_TOKEN_BRIDGE_ENV = ["OMB_CODEX_AUTH_SOCKET", "OMB_CODEX_AUTH_SECRET", "ELECTRON_RUN_AS_NODE"];
+export const PLAN_TOKEN_BRIDGE_ENV = ["PSV_CODEX_AUTH_SOCKET", "PSV_CODEX_AUTH_SECRET", "ELECTRON_RUN_AS_NODE"];
 
 export interface PlanTokenBridge {
   env: Record<string, string>;

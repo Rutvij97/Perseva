@@ -1,6 +1,6 @@
 // Copyright (c) 2026 the Perseva authors.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -31,6 +31,20 @@ describe("a file a bot can write, read by the server", () => {
     expect(() => readRegularFile(dir, 100)).toThrow();
     expect(() => readRegularFile(join(dir, "link"), 100)).toThrow();
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+});
+
+describe("a file read for one folder", () => {
+  it("is read inside that folder, and refused when a folder on its way is a link out of it", () => {
+    const mine = folder(), theirs = folder();
+    mkdirSync(join(mine, "memory"));
+    writeFileSync(join(mine, "memory", "notes.md"), "mine");
+    writeFileSync(join(theirs, "notes.md"), "theirs");
+    expect(readRegularFile(join(mine, "memory", "notes.md"), 100, mine)).toBe("mine");
+    rmSync(join(mine, "memory"), { recursive: true });
+    symlinkSync(theirs, join(mine, "memory"));
+    expect(() => readRegularFile(join(mine, "memory", "notes.md"), 100, mine)).toThrow(RegularFileError);
+    expect(readRegularFile(join(mine, "memory", "notes.md"), 100)).toBe("theirs");
   });
 });
 

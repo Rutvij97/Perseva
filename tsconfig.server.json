@@ -24,7 +24,6 @@
   "include": [
     "core",
     "server",
-    "companion",
     "enterprise",
     "connector"
   ],

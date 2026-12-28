@@ -21,95 +21,95 @@ import { portableWorkspaceConfig, restoredWorkspaceConfig } from "./workspace-ba
 
 const directories: string[] = [];
 afterEach(async () => { for (const directory of directories.splice(0)) await removeTempDir(directory); });
-const directory = () => { const value = mkdtempSync(join(tmpdir(), "omb-cloud-home-")); directories.push(value); return value; };
+const directory = () => { const value = mkdtempSync(join(tmpdir(), "psv-cloud-home-")); directories.push(value); return value; };
 
 // Shapes exactly as perseva-cloud's provisioner writes them.
 const secret = "S".repeat(43);
 const machineId = "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93";
 const contract = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
-  OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: machineId, OMB_CLOUD_ADMIN_URL: "https://cloud.example.test",
-  OMB_PUBLIC_URL: "https://omb-u-1a2b3c4d5e6f.fly.dev", OMB_CLOUD_BOOTSTRAP_SECRET: secret, ...extra,
+  PSV_CLOUD_ROLE: "home", PSV_CLOUD_MACHINE_ID: machineId, PSV_CLOUD_ADMIN_URL: "https://cloud.example.test",
+  PSV_PUBLIC_URL: "https://psv-u-1a2b3c4d5e6f.fly.dev", PSV_CLOUD_BOOTSTRAP_SECRET: secret, ...extra,
 });
 // A platform gateway's settings, as an Admin from before Cloud Pro dropped
 // included AI wrote them. A Cloud home ignores them.
-const token = `omb_cloudai_${"t".repeat(43)}`;
+const token = `psv_cloudai_${"t".repeat(43)}`;
 const gatewayUrl = "https://cloud.example.test/api/cloud/gateway/g0123456789abcdef0123456789abcd";
-const withGateway = (extra: NodeJS.ProcessEnv = {}) => contract({ OMB_HOSTED_MODEL_URL: gatewayUrl, OMB_HOSTED_MODEL_TOKEN: token,
-  OMB_HOSTED_MODELS: JSON.stringify({ anthropic: ["claude-sonnet-5"], openai: ["gpt-5.6-sol"], openrouter: ["anthropic/claude-sonnet-5"] }), ...extra });
+const withGateway = (extra: NodeJS.ProcessEnv = {}) => contract({ PSV_HOSTED_MODEL_URL: gatewayUrl, PSV_HOSTED_MODEL_TOKEN: token,
+  PSV_HOSTED_MODELS: JSON.stringify({ anthropic: ["claude-sonnet-5"], openai: ["gpt-5.6-sol"], openrouter: ["anthropic/claude-sonnet-5"] }), ...extra });
 
 
 it("is off on every ordinary server and desktop", () => {
   expect(cloudHomeConfigured({})).toBe(false);
   expect(cloudHomeConfiguration({})).toBeNull();
-  expect(cloudHomeConfiguration({ OMB_PUBLIC_URL: "https://selfhosted.example.test", OMB_HOSTED_MODELS: "{}" })).toBeNull();
+  expect(cloudHomeConfiguration({ PSV_PUBLIC_URL: "https://selfhosted.example.test", PSV_HOSTED_MODELS: "{}" })).toBeNull();
 });
 
 it("reads the Admin's contract", () => {
   expect(cloudHomeConfiguration(contract())).toEqual({
-    role: "home", team: null, machineId, adminOrigin: "https://cloud.example.test", publicOrigin: "https://omb-u-1a2b3c4d5e6f.fly.dev", legacyOrigins: [], bootstrapSecret: secret,
+    role: "home", team: null, machineId, adminOrigin: "https://cloud.example.test", publicOrigin: "https://psv-u-1a2b3c4d5e6f.fly.dev", legacyOrigins: [], bootstrapSecret: secret,
     warnings: [],
   });
-  expect(cloudHomeConfiguration(contract({ OMB_CLOUD_ADMIN_URL: "https://cloud.example.test/" }))!.adminOrigin).toBe("https://cloud.example.test");
+  expect(cloudHomeConfiguration(contract({ PSV_CLOUD_ADMIN_URL: "https://cloud.example.test/" }))!.adminOrigin).toBe("https://cloud.example.test");
 });
 
 it("reads the addresses a moved home answered at before, exactly and once each, without its own", () => {
-  const legacy = (value: string) => cloudHomeConfiguration(contract({ OMB_CLOUD_LEGACY_ORIGINS: value }))!.legacyOrigins;
-  expect(legacy("https://omb-u-old.fly.dev")).toEqual(["https://omb-u-old.fly.dev"]);
-  expect(legacy(" https://omb-u-old.fly.dev/ , https://older.example.test,https://omb-u-old.fly.dev,https://omb-u-1a2b3c4d5e6f.fly.dev ,"))
-    .toEqual(["https://omb-u-old.fly.dev", "https://older.example.test"]);
+  const legacy = (value: string) => cloudHomeConfiguration(contract({ PSV_CLOUD_LEGACY_ORIGINS: value }))!.legacyOrigins;
+  expect(legacy("https://psv-u-old.fly.dev")).toEqual(["https://psv-u-old.fly.dev"]);
+  expect(legacy(" https://psv-u-old.fly.dev/ , https://older.example.test,https://psv-u-old.fly.dev,https://psv-u-1a2b3c4d5e6f.fly.dev ,"))
+    .toEqual(["https://psv-u-old.fly.dev", "https://older.example.test"]);
   expect(legacy("")).toEqual([]);
 });
 
 it.each([
-  ["an http origin", "http://omb-u-old.fly.dev"],
-  ["an origin with a path", "https://omb-u-old.fly.dev/app"],
-  ["an origin with credentials", "https://user:pass@omb-u-old.fly.dev"],
-  ["a host that is not written as its origin", "https://OMB-U-OLD.fly.dev"],
+  ["an http origin", "http://psv-u-old.fly.dev"],
+  ["an origin with a path", "https://psv-u-old.fly.dev/app"],
+  ["an origin with credentials", "https://user:pass@psv-u-old.fly.dev"],
+  ["a host that is not written as its origin", "https://PSV-U-OLD.fly.dev"],
   ["a loopback name", "https://localhost"],
   ["a loopback address", "https://127.0.0.1:8443"],
   ["too many", Array.from({ length: 9 }, (_, at) => `https://old-${at}.example.test`).join(",")],
 ])("refuses to start with %s as a former address", (_why, value) => {
-  expect(() => cloudHomeConfiguration(contract({ OMB_CLOUD_LEGACY_ORIGINS: value }))).toThrow(/Cloud home configuration is invalid: .*OMB_CLOUD_LEGACY_ORIGINS/);
+  expect(() => cloudHomeConfiguration(contract({ PSV_CLOUD_LEGACY_ORIGINS: value }))).toThrow(/Cloud home configuration is invalid: .*PSV_CLOUD_LEGACY_ORIGINS/);
 });
 
 it("ignores a platform gateway's settings with one warning, whatever they hold, and never serves them", () => {
   const all = cloudHomeConfiguration(withGateway())!;
   expect(Object.keys(all).sort()).toEqual(["adminOrigin", "bootstrapSecret", "legacyOrigins", "machineId", "publicOrigin", "role", "team", "warnings"]);
-  expect(all.warnings).toEqual(["ignoring OMB_HOSTED_MODEL_URL, OMB_HOSTED_MODEL_TOKEN, OMB_HOSTED_MODELS: Cloud Pro includes no AI; people sign in with their own Claude or ChatGPT account, or an API key"]);
-  for (const stray of [{ OMB_HOSTED_MODEL_TOKEN: token }, { OMB_HOSTED_MODEL_TOKEN: "sk-ant-api03-platform-key" }, { OMB_HOSTED_MODELS: "{not json" },
-    { OMB_HOSTED_MODEL_URL: "https://gateway.attacker.test/v1" }, { OMB_HOSTED_MODELS: "" }]) {
+  expect(all.warnings).toEqual(["ignoring PSV_HOSTED_MODEL_URL, PSV_HOSTED_MODEL_TOKEN, PSV_HOSTED_MODELS: Cloud Pro includes no AI; people sign in with their own Claude or ChatGPT account, or an API key"]);
+  for (const stray of [{ PSV_HOSTED_MODEL_TOKEN: token }, { PSV_HOSTED_MODEL_TOKEN: "sk-ant-api03-platform-key" }, { PSV_HOSTED_MODELS: "{not json" },
+    { PSV_HOSTED_MODEL_URL: "https://gateway.attacker.test/v1" }, { PSV_HOSTED_MODELS: "" }]) {
     const config = cloudHomeConfiguration(contract(stray))!;
     expect(config.warnings).toEqual([expect.stringMatching(new RegExp(`^ignoring ${Object.keys(stray)[0]}: Cloud Pro includes no AI`))]);
     const value = Object.values(stray)[0];
     if (value) expect(JSON.stringify(config)).not.toContain(value);
   }
   expect(hostedModelPolicy(directory(), withGateway())).toBeNull();
-  expect(hostedModelPolicy(directory(), contract({ OMB_HOSTED_MODEL_TOKEN: `omb_workspace_${"t".repeat(43)}`, OMB_HOSTED_MODELS: "{}" }))).toBeNull();
+  expect(hostedModelPolicy(directory(), contract({ PSV_HOSTED_MODEL_TOKEN: `psv_workspace_${"t".repeat(43)}`, PSV_HOSTED_MODELS: "{}" }))).toBeNull();
   expect(Object.keys(withoutIgnoredCloudKeys(withGateway())).filter((key) => (CLOUD_IGNORED_KEYS as readonly string[]).includes(key))).toEqual([]);
   expect(withoutIgnoredCloudKeys(withGateway())).toEqual(contract());
 });
 
 it.each<[string, NodeJS.ProcessEnv]>([
-  ["only one key", { OMB_CLOUD_MACHINE_ID: machineId }],
-  ["no role", { ...contract(), OMB_CLOUD_ROLE: undefined }],
-  ["the desktop role", contract({ OMB_CLOUD_ROLE: "desktop" })],
-  ["no public URL", { ...contract(), OMB_PUBLIC_URL: undefined }],
-  ["an http Admin", contract({ OMB_CLOUD_ADMIN_URL: "http://cloud.example.test" })],
-  ["an Admin URL with a path", contract({ OMB_CLOUD_ADMIN_URL: "https://cloud.example.test/api" })],
-  ["an Admin URL with credentials", contract({ OMB_CLOUD_ADMIN_URL: "https://user:pass@cloud.example.test" })],
-  ["an http public URL", contract({ OMB_PUBLIC_URL: "http://omb-u-1a2b3c4d5e6f.fly.dev" })],
-  ["a machine id with a slash", contract({ OMB_CLOUD_MACHINE_ID: "home/../x" })],
-  ["a short secret", contract({ OMB_CLOUD_BOOTSTRAP_SECRET: "S".repeat(42) })],
-  ["a secret with padding", contract({ OMB_CLOUD_BOOTSTRAP_SECRET: `${"S".repeat(42)}=` })],
-  ["the desktop app", contract({ OMB_DESKTOP_PARENT: "1" })],
-  ["a hosted team workspace too", contract({ OMB_ADMIN_URL: "https://cloud.example.test" })],
-  ["a hosted team workspace with a gateway", withGateway({ OMB_ADMIN_URL: "https://cloud.example.test", OMB_ADMIN_WORKSPACE: "acme", OMB_ADMIN_MEMBERSHIP: "portal" })],
+  ["only one key", { PSV_CLOUD_MACHINE_ID: machineId }],
+  ["no role", { ...contract(), PSV_CLOUD_ROLE: undefined }],
+  ["the desktop role", contract({ PSV_CLOUD_ROLE: "desktop" })],
+  ["no public URL", { ...contract(), PSV_PUBLIC_URL: undefined }],
+  ["an http Admin", contract({ PSV_CLOUD_ADMIN_URL: "http://cloud.example.test" })],
+  ["an Admin URL with a path", contract({ PSV_CLOUD_ADMIN_URL: "https://cloud.example.test/api" })],
+  ["an Admin URL with credentials", contract({ PSV_CLOUD_ADMIN_URL: "https://user:pass@cloud.example.test" })],
+  ["an http public URL", contract({ PSV_PUBLIC_URL: "http://psv-u-1a2b3c4d5e6f.fly.dev" })],
+  ["a machine id with a slash", contract({ PSV_CLOUD_MACHINE_ID: "home/../x" })],
+  ["a short secret", contract({ PSV_CLOUD_BOOTSTRAP_SECRET: "S".repeat(42) })],
+  ["a secret with padding", contract({ PSV_CLOUD_BOOTSTRAP_SECRET: `${"S".repeat(42)}=` })],
+  ["the desktop app", contract({ PSV_DESKTOP_PARENT: "1" })],
+  ["a hosted team workspace too", contract({ PSV_ADMIN_URL: "https://cloud.example.test" })],
+  ["a hosted team workspace with a gateway", withGateway({ PSV_ADMIN_URL: "https://cloud.example.test", PSV_ADMIN_WORKSPACE: "acme", PSV_ADMIN_MEMBERSHIP: "portal" })],
 ])("refuses to start with %s", (_why, env) => {
   expect(() => cloudHomeConfiguration(env)).toThrow(/Cloud home configuration is invalid/);
 });
 
 it("never echoes a secret or token in its refusal", () => {
-  for (const env of [contract({ OMB_CLOUD_BOOTSTRAP_SECRET: `${secret}!` }), withGateway({ OMB_CLOUD_BOOTSTRAP_SECRET: `${secret}!` })]) {
+  for (const env of [contract({ PSV_CLOUD_BOOTSTRAP_SECRET: `${secret}!` }), withGateway({ PSV_CLOUD_BOOTSTRAP_SECRET: `${secret}!` })]) {
     try { cloudHomeConfiguration(env); expect.unreachable(); }
     catch (error) { expect(String(error)).not.toContain(secret); expect(String(error)).not.toContain(token); }
   }
@@ -129,7 +129,7 @@ it("treats a request the edge forwards as remote, whatever Host it claims", () =
     { host: "home-7f3k2.fly.dev", "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https" },
     { host: "localhost:8799", "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https" },
   ]) {
-    const result = resolveRequestAuth(request(headers), { sessions, cookieName: "omb_session_x", streamPath: "/api/events", url });
+    const result = resolveRequestAuth(request(headers), { sessions, cookieName: "psv_session_x", streamPath: "/api/events", url });
     expect(result.auth).toBeNull();
     expect(result.status).toBe(403);
   }
@@ -155,7 +155,7 @@ it("a new home on a kept volume clears the data-directory lease the previous mac
   // The image runs on Linux, so the server is given a POSIX path; here only where it sits under the home is the point.
   expect(relative(home, dataDir)).toBe(".perseva");
   expect(cloudHomeDataDir({}, "/data")).toBe("/data/.perseva");
-  expect(cloudHomeDataDir({ OMB_DATA_DIR: "/elsewhere" }, home)).toBe("/elsewhere");
+  expect(cloudHomeDataDir({ PSV_DATA_DIR: "/elsewhere" }, home)).toBe("/elsewhere");
   mkdirSync(join(home, "lost+found"));
   const locked: string[] = [];
   const lock = (volume: string) => { locked.push(volume); };
@@ -215,37 +215,37 @@ it.skipIf(!existsSync("/usr/bin/flock"))("a second home on a volume a live home 
 it("lets nobody name the client on an own server unless its owner names a proxy, and only Fly's proxy on Fly", () => {
   const config = cloudHomeConfiguration(contract())!;
   const own = cloudHomeChildEnvironments(config, { ...contract(), PATH: "/usr/bin" }, "/data").edge;
-  expect(own).toMatchObject({ OMB_CLOUD_EDGE_CLIENT_IP_HEADER: "X-Forwarded-For", OMB_CLOUD_EDGE_TRUSTED_PROXIES: "" });
-  const fly = cloudHomeChildEnvironments(config, { ...contract(), PATH: "/usr/bin", FLY_APP_NAME: "omb-u-1a2b3c4d5e6f" }, "/data").edge;
-  expect(fly).toMatchObject({ OMB_CLOUD_EDGE_CLIENT_IP_HEADER: "Fly-Client-IP", OMB_CLOUD_EDGE_TRUSTED_PROXIES: "private_ranges" });
+  expect(own).toMatchObject({ PSV_CLOUD_EDGE_CLIENT_IP_HEADER: "X-Forwarded-For", PSV_CLOUD_EDGE_TRUSTED_PROXIES: "" });
+  const fly = cloudHomeChildEnvironments(config, { ...contract(), PATH: "/usr/bin", FLY_APP_NAME: "psv-u-1a2b3c4d5e6f" }, "/data").edge;
+  expect(fly).toMatchObject({ PSV_CLOUD_EDGE_CLIENT_IP_HEADER: "Fly-Client-IP", PSV_CLOUD_EDGE_TRUSTED_PROXIES: "private_ranges" });
   expect(edgeClientAddress({ FLY_APP_NAME: " " })).toEqual(edgeClientAddress({}));
   // Both values are written into the edge's config as they are, so the edge's own names are never taken from outside.
-  for (const env of [{}, { FLY_APP_NAME: "omb-u-1a2b3c4d5e6f" }, { OMB_CLOUD_EDGE_CLIENT_IP_HEADER: "X-Real-IP", OMB_CLOUD_EDGE_TRUSTED_PROXIES: "0.0.0.0/0" }]) {
+  for (const env of [{}, { FLY_APP_NAME: "psv-u-1a2b3c4d5e6f" }, { PSV_CLOUD_EDGE_CLIENT_IP_HEADER: "X-Real-IP", PSV_CLOUD_EDGE_TRUSTED_PROXIES: "0.0.0.0/0" }]) {
     const edge = cloudHomeChildEnvironments(config, { ...contract(), PATH: "/usr/bin", ...env }, "/data").edge;
-    expect(edge.OMB_CLOUD_EDGE_CLIENT_IP_HEADER).toMatch(/^(?:Fly-Client-IP|X-Forwarded-For)$/);
-    expect(edge.OMB_CLOUD_EDGE_TRUSTED_PROXIES).toMatch(/^(?:private_ranges|)$/);
+    expect(edge.PSV_CLOUD_EDGE_CLIENT_IP_HEADER).toMatch(/^(?:Fly-Client-IP|X-Forwarded-For)$/);
+    expect(edge.PSV_CLOUD_EDGE_TRUSTED_PROXIES).toMatch(/^(?:private_ranges|)$/);
   }
-  expect(cloudHomeChildEnvironments(config, { ...contract(), PATH: "/usr/bin", FLY_APP_NAME: "omb-u-1a2b3c4d5e6f" }, "/data").server).not.toHaveProperty("OMB_CLOUD_EDGE_CLIENT_IP_HEADER");
+  expect(cloudHomeChildEnvironments(config, { ...contract(), PATH: "/usr/bin", FLY_APP_NAME: "psv-u-1a2b3c4d5e6f" }, "/data").server).not.toHaveProperty("PSV_CLOUD_EDGE_CLIENT_IP_HEADER");
 });
 
 it("gives the edge only its routing name and the server the contract, never a gateway's settings or a secret", () => {
-  const relay = { OMB_CLOUD_BOAT_TOKEN: `box_omb_${"b".repeat(43)}`, OMB_CLOUD_VOICE_TOKEN: `omb_voice_${"v".repeat(43)}`, OMB_CLOUD_DECIDER_TOKEN: `omb_decide_${"d".repeat(43)}`,
-    OMB_CLOUD_AI_TOKEN: `omb_ai_${"a".repeat(43)}` };
+  const relay = { PSV_CLOUD_BOAT_TOKEN: `box_psv_${"b".repeat(43)}`, PSV_CLOUD_VOICE_TOKEN: `psv_voice_${"v".repeat(43)}`, PSV_CLOUD_DECIDER_TOKEN: `psv_decide_${"d".repeat(43)}`,
+    PSV_CLOUD_AI_TOKEN: `psv_ai_${"a".repeat(43)}` };
   const config = cloudHomeConfiguration(withGateway())!;
   const { server, edge, secrets } = cloudHomeChildEnvironments(config, { ...withGateway(), ...relay, PATH: "/usr/bin" }, "/data");
-  expect(server).toMatchObject({ HOME: "/data", OMB_DATA_DIR: "/data/.perseva", NODE_COMPILE_CACHE: "/data/.perseva/cache/node-compile", OMB_PORT: "8799", OMB_WEBHOOK_PORT: "8800",
-    OMB_PUBLIC_URL: "https://omb-u-1a2b3c4d5e6f.fly.dev", OMB_WEBHOOK_PUBLIC_URL: "https://omb-u-1a2b3c4d5e6f.fly.dev", OMB_CLOUD_SECRETS_FD: "3" });
+  expect(server).toMatchObject({ HOME: "/data", PSV_DATA_DIR: "/data/.perseva", NODE_COMPILE_CACHE: "/data/.perseva/cache/node-compile", PSV_PORT: "8799", PSV_WEBHOOK_PORT: "8800",
+    PSV_PUBLIC_URL: "https://psv-u-1a2b3c4d5e6f.fly.dev", PSV_WEBHOOK_PUBLIC_URL: "https://psv-u-1a2b3c4d5e6f.fly.dev", PSV_CLOUD_SECRETS_FD: "3" });
   for (const key of CLOUD_IGNORED_KEYS) expect(server).not.toHaveProperty(key);
   // The bot box switch reaches the server; an unknown name does not.
-  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", OMB_BOT_BOX: "0", OMB_SOMETHING_ELSE: "x" }, "/data").server).toMatchObject({ OMB_BOT_BOX: "0" });
-  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", OMB_SOMETHING_ELSE: "x" }, "/data").server).not.toHaveProperty("OMB_SOMETHING_ELSE");
+  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", PSV_BOT_BOX: "0", PSV_SOMETHING_ELSE: "x" }, "/data").server).toMatchObject({ PSV_BOT_BOX: "0" });
+  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", PSV_SOMETHING_ELSE: "x" }, "/data").server).not.toHaveProperty("PSV_SOMETHING_ELSE");
   expect(JSON.stringify(server)).not.toContain(token);
-  expect(secrets).toEqual({ OMB_CLOUD_BOOTSTRAP_SECRET: secret, ...relay });
+  expect(secrets).toEqual({ PSV_CLOUD_BOOTSTRAP_SECRET: secret, ...relay });
   for (const value of Object.values(secrets)) {
     expect(JSON.stringify(server)).not.toContain(value);
     expect(JSON.stringify(edge)).not.toContain(value);
   }
-  expect(edge.OMB_CLOUD_PUBLIC_HOST).toBe(cloudHomeHost(config));
+  expect(edge.PSV_CLOUD_PUBLIC_HOST).toBe(cloudHomeHost(config));
   expect(JSON.stringify(edge)).not.toContain(token);
   expect(JSON.stringify(edge)).not.toContain(secret);
   expect(passwdIds("root:x:0:0::/root:/bin/sh\nperseva:x:1001:1002::/data:/bin/bash\n", "perseva")).toEqual({ uid: 1001, gid: 1002 });
@@ -256,49 +256,49 @@ it("gives the edge only its routing name and the server the contract, never a ga
 const fallbackIssuers = "cert_issuer acme\ncert_issuer acme https://acme.zerossl.com/v2/DV90 {\n\temail certs@example.test\n}";
 
 it("gives a home that ends TLS a fallback CA only when its operator names the account, Let's Encrypt first", () => {
-  const config = cloudHomeConfiguration(contract({ OMB_CLOUD_EDGE_TLS: "1" }))!;
-  const edge = (extra: NodeJS.ProcessEnv) => cloudHomeChildEnvironments(config, { ...contract({ OMB_CLOUD_EDGE_TLS: "1" }), PATH: "/usr/bin", ...extra }, "/data").edge;
-  expect(edge({}).OMB_CLOUD_EDGE_CERT_ISSUERS).toBe("");
-  expect(edge({ OMB_CLOUD_EDGE_ACME_EMAIL: "" }).OMB_CLOUD_EDGE_CERT_ISSUERS).toBe("");
-  expect(edge({ OMB_CLOUD_EDGE_ACME_EMAIL: "  " }).OMB_CLOUD_EDGE_CERT_ISSUERS).toBe("");
-  expect(edge({ OMB_CLOUD_EDGE_ACME_EMAIL: " certs@example.test " }).OMB_CLOUD_EDGE_CERT_ISSUERS).toBe(fallbackIssuers);
+  const config = cloudHomeConfiguration(contract({ PSV_CLOUD_EDGE_TLS: "1" }))!;
+  const edge = (extra: NodeJS.ProcessEnv) => cloudHomeChildEnvironments(config, { ...contract({ PSV_CLOUD_EDGE_TLS: "1" }), PATH: "/usr/bin", ...extra }, "/data").edge;
+  expect(edge({}).PSV_CLOUD_EDGE_CERT_ISSUERS).toBe("");
+  expect(edge({ PSV_CLOUD_EDGE_ACME_EMAIL: "" }).PSV_CLOUD_EDGE_CERT_ISSUERS).toBe("");
+  expect(edge({ PSV_CLOUD_EDGE_ACME_EMAIL: "  " }).PSV_CLOUD_EDGE_CERT_ISSUERS).toBe("");
+  expect(edge({ PSV_CLOUD_EDGE_ACME_EMAIL: " certs@example.test " }).PSV_CLOUD_EDGE_CERT_ISSUERS).toBe(fallbackIssuers);
   // Let's Encrypt's issuer has no address, so it keeps the account it already has on the volume.
   expect(fallbackIssuers.split("\n")[0]).toBe("cert_issuer acme");
-  expect(edge({ OMB_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", OMB_CLOUD_EDGE_ACME_FALLBACK_ONLY: "1" }).OMB_CLOUD_EDGE_CERT_ISSUERS)
+  expect(edge({ PSV_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", PSV_CLOUD_EDGE_ACME_FALLBACK_ONLY: "1" }).PSV_CLOUD_EDGE_CERT_ISSUERS)
     .toBe("cert_issuer acme https://acme.zerossl.com/v2/DV90 {\n\temail certs@example.test\n}");
-  expect(edge({ OMB_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", OMB_CLOUD_EDGE_ACME_FALLBACK_ONLY: "0" }).OMB_CLOUD_EDGE_CERT_ISSUERS).toBe(fallbackIssuers);
+  expect(edge({ PSV_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", PSV_CLOUD_EDGE_ACME_FALLBACK_ONLY: "0" }).PSV_CLOUD_EDGE_CERT_ISSUERS).toBe(fallbackIssuers);
   // The address is the edge's alone: the server never gets it.
-  expect(cloudHomeChildEnvironments(config, { ...contract({ OMB_CLOUD_EDGE_TLS: "1" }), PATH: "/usr/bin", OMB_CLOUD_EDGE_ACME_EMAIL: "certs@example.test" }, "/data").server)
-    .not.toHaveProperty("OMB_CLOUD_EDGE_ACME_EMAIL");
+  expect(cloudHomeChildEnvironments(config, { ...contract({ PSV_CLOUD_EDGE_TLS: "1" }), PATH: "/usr/bin", PSV_CLOUD_EDGE_ACME_EMAIL: "certs@example.test" }, "/data").server)
+    .not.toHaveProperty("PSV_CLOUD_EDGE_ACME_EMAIL");
   // Without edge TLS (Fly, or a server where something else ends TLS) it is not read at all.
-  for (const extra of [{}, { FLY_APP_NAME: "omb-u-1a2b3c4d5e6f" }]) {
-    const flyEdge = cloudHomeChildEnvironments(cloudHomeConfiguration(contract())!, { ...contract(), PATH: "/usr/bin", OMB_CLOUD_EDGE_ACME_EMAIL: "not an address", ...extra }, "/data").edge;
-    expect(flyEdge).not.toHaveProperty("OMB_CLOUD_EDGE_CERT_ISSUERS");
-    expect(flyEdge).not.toHaveProperty("OMB_CLOUD_EDGE_ACME_EMAIL");
+  for (const extra of [{}, { FLY_APP_NAME: "psv-u-1a2b3c4d5e6f" }]) {
+    const flyEdge = cloudHomeChildEnvironments(cloudHomeConfiguration(contract())!, { ...contract(), PATH: "/usr/bin", PSV_CLOUD_EDGE_ACME_EMAIL: "not an address", ...extra }, "/data").edge;
+    expect(flyEdge).not.toHaveProperty("PSV_CLOUD_EDGE_CERT_ISSUERS");
+    expect(flyEdge).not.toHaveProperty("PSV_CLOUD_EDGE_ACME_EMAIL");
   }
 });
 
 it("refuses a fallback CA setting the edge's config would read as more", () => {
-  const invalid = /OMB_CLOUD_EDGE_ACME_EMAIL must be one plain address/;
+  const invalid = /PSV_CLOUD_EDGE_ACME_EMAIL must be one plain address/;
   for (const value of ["certs", "certs@", "@example.test", "certs@example", "certs@example.test\ncert_issuer internal", "certs@example.test {", "a b@example.test", "a@b@example.test", "#a@example.test", "<<a@example.test", "a\"@example.test", `a${"b".repeat(260)}@example.test`]) {
-    expect(() => edgeCertIssuers({ OMB_CLOUD_EDGE_ACME_EMAIL: value }), value).toThrow(invalid);
+    expect(() => edgeCertIssuers({ PSV_CLOUD_EDGE_ACME_EMAIL: value }), value).toThrow(invalid);
   }
-  expect(() => edgeCertIssuers({ OMB_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", OMB_CLOUD_EDGE_ACME_FALLBACK_ONLY: "yes" })).toThrow(/must be 1/);
-  expect(() => edgeCertIssuers({ OMB_CLOUD_EDGE_ACME_FALLBACK_ONLY: "1" })).toThrow(/needs OMB_CLOUD_EDGE_ACME_EMAIL/);
-  expect(edgeCertIssuers({ OMB_CLOUD_EDGE_ACME_FALLBACK_ONLY: "0" })).toBe("");
+  expect(() => edgeCertIssuers({ PSV_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", PSV_CLOUD_EDGE_ACME_FALLBACK_ONLY: "yes" })).toThrow(/must be 1/);
+  expect(() => edgeCertIssuers({ PSV_CLOUD_EDGE_ACME_FALLBACK_ONLY: "1" })).toThrow(/needs PSV_CLOUD_EDGE_ACME_EMAIL/);
+  expect(edgeCertIssuers({ PSV_CLOUD_EDGE_ACME_FALLBACK_ONLY: "0" })).toBe("");
   expect(edgeCertIssuers({})).toBe("");
 });
 
-// `caddy validate` on the real template with what the launcher writes. Needs a Caddy: OMB_CADDY_BIN or one on the PATH (the
+// `caddy validate` on the real template with what the launcher writes. Needs a Caddy: PSV_CADDY_BIN or one on the PATH (the
 // image's own 2.10.2 runs the same check at build, in the Dockerfile). Skipped when there is none.
-const caddyBin = process.env.OMB_CADDY_BIN || (spawnSync("caddy", ["version"], { stdio: "ignore" }).status === 0 ? "caddy" : "");
+const caddyBin = process.env.PSV_CADDY_BIN || (spawnSync("caddy", ["version"], { stdio: "ignore" }).status === 0 ? "caddy" : "");
 it.skipIf(!caddyBin)("renders a Caddyfile.tls that Caddy accepts, with Let's Encrypt alone unless the setting is there", () => {
   const dir = directory();
   for (const file of ["Caddyfile.tls", "edge-routes.caddy"]) copyFileSync(join(import.meta.dirname, "../deploy/fly", file), join(dir, file));
-  const base = { PATH: "/usr/bin:/bin", HOME: dir, XDG_DATA_HOME: join(dir, "data"), XDG_CONFIG_HOME: join(dir, "config"), OMB_CLOUD_PUBLIC_HOST: "validate.example.com",
-    OMB_CLOUD_EDGE_STORAGE: join(dir, "edge"), OMB_CLOUD_EDGE_TRUSTED_PROXIES: "", OMB_CLOUD_EDGE_CLIENT_IP_HEADER: "X-Forwarded-For", OMB_CLOUD_EDGE_HOLD: "0s" };
+  const base = { PATH: "/usr/bin:/bin", HOME: dir, XDG_DATA_HOME: join(dir, "data"), XDG_CONFIG_HOME: join(dir, "config"), PSV_CLOUD_PUBLIC_HOST: "validate.example.com",
+    PSV_CLOUD_EDGE_STORAGE: join(dir, "edge"), PSV_CLOUD_EDGE_TRUSTED_PROXIES: "", PSV_CLOUD_EDGE_CLIENT_IP_HEADER: "X-Forwarded-For", PSV_CLOUD_EDGE_HOLD: "0s" };
   const run = (command: string, issuers?: string) => {
-    const result = spawnSync(caddyBin, [command, "--config", join(dir, "Caddyfile.tls"), "--adapter", "caddyfile"], { encoding: "utf8", env: { ...base, ...(issuers === undefined ? {} : { OMB_CLOUD_EDGE_CERT_ISSUERS: issuers }) } });
+    const result = spawnSync(caddyBin, [command, "--config", join(dir, "Caddyfile.tls"), "--adapter", "caddyfile"], { encoding: "utf8", env: { ...base, ...(issuers === undefined ? {} : { PSV_CLOUD_EDGE_CERT_ISSUERS: issuers }) } });
     expect(result.status, result.stderr).toBe(0);
     return result;
   };
@@ -311,56 +311,56 @@ it.skipIf(!caddyBin)("renders a Caddyfile.tls that Caddy accepts, with Let's Enc
   // A formatting warning would come at every boot of every home.
   for (const issuers of [undefined, ""]) expect(run("adapt", issuers).stderr).not.toMatch(/not formatted/);
   // Set: Let's Encrypt first, with no address, then the fallback with its account's.
-  const rendered = edgeCertIssuers({ OMB_CLOUD_EDGE_ACME_EMAIL: "certs@example.test" });
+  const rendered = edgeCertIssuers({ PSV_CLOUD_EDGE_ACME_EMAIL: "certs@example.test" });
   run("validate", rendered);
   expect(issuersOf(rendered)).toEqual([{ module: "acme" }, { ca: "https://acme.zerossl.com/v2/DV90", email: "certs@example.test", module: "acme" }]);
   // The live check's setting: the fallback alone.
-  const only = edgeCertIssuers({ OMB_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", OMB_CLOUD_EDGE_ACME_FALLBACK_ONLY: "1" });
+  const only = edgeCertIssuers({ PSV_CLOUD_EDGE_ACME_EMAIL: "certs@example.test", PSV_CLOUD_EDGE_ACME_FALLBACK_ONLY: "1" });
   run("validate", only);
   expect(issuersOf(only)).toEqual([{ ca: "https://acme.zerossl.com/v2/DV90", email: "certs@example.test", module: "acme" }]);
 });
 
 it("holds requests at the edge while the server starts only when the Admin asked for it (a plan that sleeps)", () => {
   const config = cloudHomeConfiguration(withGateway())!;
-  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin" }, "/data").edge.OMB_CLOUD_EDGE_HOLD).toBe("0s");
-  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", OMB_CLOUD_EDGE_HOLD: "30s" }, "/data").edge.OMB_CLOUD_EDGE_HOLD).toBe("30s");
-  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", OMB_CLOUD_EDGE_HOLD: "30s" }, "/data").server).not.toHaveProperty("OMB_CLOUD_EDGE_HOLD");
+  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin" }, "/data").edge.PSV_CLOUD_EDGE_HOLD).toBe("0s");
+  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", PSV_CLOUD_EDGE_HOLD: "30s" }, "/data").edge.PSV_CLOUD_EDGE_HOLD).toBe("30s");
+  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", PSV_CLOUD_EDGE_HOLD: "30s" }, "/data").server).not.toHaveProperty("PSV_CLOUD_EDGE_HOLD");
   for (const raw of [undefined, "", "30", "1m", "-5s", "121s", "30s; respond 200", "9999s"]) expect(edgeHold(raw), String(raw)).toBe("0s");
   expect(edgeHold(" 045s ")).toBe("45s");
 });
 
 it("hands the server the Admin's export-only switch, so an ended Cloud started for its owner's export runs frozen", () => {
-  // Seen on a real staging test Cloud on Oct 22: the Admin booted the held Cloud with OMB_CLOUD_EXPORT_ONLY=1, the log said
-  // "not passed to the server: … OMB_CLOUD_EXPORT_ONLY …", and it ran its routines every 5 minutes for the whole export
+  // Seen on a real staging test Cloud on Oct 22: the Admin booted the held Cloud with PSV_CLOUD_EXPORT_ONLY=1, the log said
+  // "not passed to the server: … PSV_CLOUD_EXPORT_ONLY …", and it ran its routines every 5 minutes for the whole export
   // window while the computers that came home ran the same ones.
   const config = cloudHomeConfiguration(withGateway())!;
-  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", OMB_CLOUD_EXPORT_ONLY: "1" }, "/data").server).toMatchObject({ OMB_CLOUD_EXPORT_ONLY: "1" });
+  expect(cloudHomeChildEnvironments(config, { ...withGateway(), PATH: "/usr/bin", PSV_CLOUD_EXPORT_ONLY: "1" }, "/data").server).toMatchObject({ PSV_CLOUD_EXPORT_ONLY: "1" });
 });
 
 it("hands the server the addresses a moved home answered at before, and never its edge", () => {
-  const env = contract({ PATH: "/usr/bin", OMB_CLOUD_LEGACY_ORIGINS: "https://omb-u-old.fly.dev" });
+  const env = contract({ PATH: "/usr/bin", PSV_CLOUD_LEGACY_ORIGINS: "https://psv-u-old.fly.dev" });
   const children = cloudHomeChildEnvironments(cloudHomeConfiguration(env)!, env, "/data");
-  expect(children.server).toMatchObject({ OMB_CLOUD_LEGACY_ORIGINS: "https://omb-u-old.fly.dev" });
-  expect(children.edge).not.toHaveProperty("OMB_CLOUD_LEGACY_ORIGINS");
+  expect(children.server).toMatchObject({ PSV_CLOUD_LEGACY_ORIGINS: "https://psv-u-old.fly.dev" });
+  expect(children.edge).not.toHaveProperty("PSV_CLOUD_LEGACY_ORIGINS");
 });
 
 it("gives the server only an allow-listed environment: a secret added later, a test's key or anything unknown never reaches it", () => {
   const config = cloudHomeConfiguration(contract())!;
-  const env = { ...contract(), PATH: "/usr/bin", LANG: "C.UTF-8", LC_ALL: "C.UTF-8", NODE_ENV: "production", OMB_STATIC_DIR: "/app/dist",
-    OMB_CLOUD_BOAT_URL: "https://cloud.example.test/boat", OMB_TTS_DEFAULT_VOICE: "alloy", OMB_CLOUD_AI_URL: "https://cloud.example.test/api/cloud/services/ai",
-    OMB_COMPOSIO_BROKER_URL: "https://broker.example.test", OMB_COMPOSIO_BROKER_TOKEN: "b".repeat(64), OMB_COMPOSIO_BROKER: "off",
-    OMB_CLOUD_FUTURE_SECRET: "later", OMB_TEST_CLOUD_LEFT_BEHIND_KEY: "k".repeat(43), FLY_API_TOKEN: "fly", SOME_TOKEN: "t", HOME: "/root" };
+  const env = { ...contract(), PATH: "/usr/bin", LANG: "C.UTF-8", LC_ALL: "C.UTF-8", NODE_ENV: "production", PSV_STATIC_DIR: "/app/dist",
+    PSV_CLOUD_BOAT_URL: "https://cloud.example.test/boat", PSV_TTS_DEFAULT_VOICE: "alloy", PSV_CLOUD_AI_URL: "https://cloud.example.test/api/cloud/services/ai",
+    PSV_COMPOSIO_BROKER_URL: "https://broker.example.test", PSV_COMPOSIO_BROKER_TOKEN: "b".repeat(64), PSV_COMPOSIO_BROKER: "off",
+    PSV_CLOUD_FUTURE_SECRET: "later", PSV_TEST_CLOUD_LEFT_BEHIND_KEY: "k".repeat(43), FLY_API_TOKEN: "fly", SOME_TOKEN: "t", HOME: "/root" };
   const { server, dropped } = cloudHomeChildEnvironments(config, env, "/data");
-  expect(server).toMatchObject({ PATH: "/usr/bin", LANG: "C.UTF-8", LC_ALL: "C.UTF-8", NODE_ENV: "production", OMB_STATIC_DIR: "/app/dist",
-    OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: machineId, OMB_CLOUD_ADMIN_URL: "https://cloud.example.test",
-    OMB_CLOUD_BOAT_URL: "https://cloud.example.test/boat", OMB_TTS_DEFAULT_VOICE: "alloy", OMB_CLOUD_AI_URL: "https://cloud.example.test/api/cloud/services/ai", HOME: "/data",
+  expect(server).toMatchObject({ PATH: "/usr/bin", LANG: "C.UTF-8", LC_ALL: "C.UTF-8", NODE_ENV: "production", PSV_STATIC_DIR: "/app/dist",
+    PSV_CLOUD_ROLE: "home", PSV_CLOUD_MACHINE_ID: machineId, PSV_CLOUD_ADMIN_URL: "https://cloud.example.test",
+    PSV_CLOUD_BOAT_URL: "https://cloud.example.test/boat", PSV_TTS_DEFAULT_VOICE: "alloy", PSV_CLOUD_AI_URL: "https://cloud.example.test/api/cloud/services/ai", HOME: "/data",
     // A staging Cloud may name its connected-apps service; the Cloud registers its own token, never one from outside.
-    OMB_COMPOSIO_BROKER_URL: "https://broker.example.test", OMB_COMPOSIO_BROKER: "off" });
-  for (const name of ["OMB_CLOUD_FUTURE_SECRET", "OMB_TEST_CLOUD_LEFT_BEHIND_KEY", "FLY_API_TOKEN", "SOME_TOKEN", "OMB_COMPOSIO_BROKER_TOKEN"]) {
+    PSV_COMPOSIO_BROKER_URL: "https://broker.example.test", PSV_COMPOSIO_BROKER: "off" });
+  for (const name of ["PSV_CLOUD_FUTURE_SECRET", "PSV_TEST_CLOUD_LEFT_BEHIND_KEY", "FLY_API_TOKEN", "SOME_TOKEN", "PSV_COMPOSIO_BROKER_TOKEN"]) {
     expect(server).not.toHaveProperty(name);
     expect(dropped).toContain(name);
   }
-  expect(dropped).not.toContain("OMB_CLOUD_BOOTSTRAP_SECRET");
+  expect(dropped).not.toContain("PSV_CLOUD_BOOTSTRAP_SECRET");
 });
 
 it("the root supervisor runs and trusts only root's code, never the volume's or anything perseva could rewrite", () => {
@@ -382,11 +382,11 @@ it("ships an edge and a Fly template that keep the server private", () => {
   const caddy = edgeFile("edge-routes.caddy");
   expect(edgeFile("Caddyfile")).toMatch(/^:8080 \{\n\timport edge-routes\.caddy\n\}\n/m);
   expect(edgeFile("Caddyfile")).toMatch(/^\tauto_https off$/m);
-  expect(edgeFile("Caddyfile.tls")).toMatch(/^http:\/\/:8080 \{\n\timport edge-routes\.caddy\n\}\n\n\{\$OMB_CLOUD_PUBLIC_HOST\} \{\n\timport edge-routes\.caddy\n\}\n/m);
+  expect(edgeFile("Caddyfile.tls")).toMatch(/^http:\/\/:8080 \{\n\timport edge-routes\.caddy\n\}\n\n\{\$PSV_CLOUD_PUBLIC_HOST\} \{\n\timport edge-routes\.caddy\n\}\n/m);
   expect(edgeFile("Caddyfile.tunnel")).toMatch(/^:8080 \{\n\timport edge-routes\.caddy\n\}\n\n:8812 \{\n\tbind 127\.0\.0\.1\n\timport edge-routes\.caddy\n\}\n/m);
   // Only the edge that ends TLS issues certificates, and its issuers are the launcher's to say (edgeCertIssuers).
-  expect(edgeFile("Caddyfile.tls").match(/^\t\{\$OMB_CLOUD_EDGE_CERT_ISSUERS\}$/gm)).toHaveLength(1);
-  for (const config of [edgeFile("Caddyfile"), edgeFile("Caddyfile.tunnel")]) expect(config).not.toContain("OMB_CLOUD_EDGE_CERT_ISSUERS");
+  expect(edgeFile("Caddyfile.tls").match(/^\t\{\$PSV_CLOUD_EDGE_CERT_ISSUERS\}$/gm)).toHaveLength(1);
+  for (const config of [edgeFile("Caddyfile"), edgeFile("Caddyfile.tunnel")]) expect(config).not.toContain("PSV_CLOUD_EDGE_CERT_ISSUERS");
   // The tunnel's listener, on loopback alone, believes Cloudflare's header; :8080 believes only what the launcher says.
   expect(edgeFile("Caddyfile.tunnel")).toMatch(/^\tservers 127\.0\.0\.1:8812 \{\n\t\ttrusted_proxies static 127\.0\.0\.1\/32\n\t\ttrusted_proxies_strict\n\t\tclient_ip_headers Cf-Connecting-IP\n\t\}$/m);
   expect(edgeFile("Caddyfile.tunnel").match(/^\s*(?:trusted_proxies|client_ip_headers)\b/gm)).toHaveLength(4);
@@ -394,7 +394,7 @@ it("ships an edge and a Fly template that keep the server private", () => {
     expect(config.match(/^(?!#)\S[^\n]* \{$/gm)?.length, "every site imports the same routes").toBe(config.match(/^\timport edge-routes\.caddy$/gm)?.length);
     expect(config).not.toMatch(/reverse_proxy|respond/);
     // Who may name the client on :8080 and 443, and in which header, is the launcher's to say (edgeClientAddress).
-    expect(config).toMatch(/^\t\ttrusted_proxies static \{\$OMB_CLOUD_EDGE_TRUSTED_PROXIES\}\r?\n\t\ttrusted_proxies_strict\r?\n\t\tclient_ip_headers \{\$OMB_CLOUD_EDGE_CLIENT_IP_HEADER\}\r?\n/m);
+    expect(config).toMatch(/^\t\ttrusted_proxies static \{\$PSV_CLOUD_EDGE_TRUSTED_PROXIES\}\r?\n\t\ttrusted_proxies_strict\r?\n\t\tclient_ip_headers \{\$PSV_CLOUD_EDGE_CLIENT_IP_HEADER\}\r?\n/m);
   }
   for (const config of [edgeFile("Caddyfile"), edgeFile("Caddyfile.tls")]) expect(config.match(/^\s*(?:trusted_proxies|client_ip_headers)\b/gm)).toHaveLength(2);
   expect(caddy).not.toMatch(/trusted_proxies|client_ip_headers/);
@@ -417,7 +417,7 @@ it("ships an edge and a Fly template that keep the server private", () => {
   expect(check).toBeLessThan(image.indexOf("CMD ["));
   expect(image).toContain("COPY deploy/fly/Caddyfile deploy/fly/Caddyfile.tls deploy/fly/Caddyfile.tunnel deploy/fly/edge-routes.caddy /app/cloud/");
   // The build's own Caddy validates Caddyfile.tls as the launcher renders it with a fallback CA.
-  expect(image).toContain('OMB_CLOUD_EDGE_CERT_ISSUERS="$(OMB_CLOUD_EDGE_ACME_EMAIL=validate@example.com node --input-type=module -e \'import { edgeCertIssuers } from "/app/dist-server/cloud-home-start.js"; process.stdout.write(edgeCertIssuers(process.env));\')" caddy validate --config /app/cloud/Caddyfile.tls');
+  expect(image).toContain('PSV_CLOUD_EDGE_CERT_ISSUERS="$(PSV_CLOUD_EDGE_ACME_EMAIL=validate@example.com node --input-type=module -e \'import { edgeCertIssuers } from "/app/dist-server/cloud-home-start.js"; process.stdout.write(edgeCertIssuers(process.env));\')" caddy validate --config /app/cloud/Caddyfile.tls');
   // The bot box (server/bot-box) needs bubblewrap and socat in the image; pnpm is what bots' projects ask for.
   expect(image).toMatch(/apt-get install -y --no-install-recommends [^\n]*\bbubblewrap\b[^\n]*\bsocat\b/);
   expect(image).toMatch(/npm install -g pnpm@10\.33\.0/);
@@ -431,8 +431,8 @@ it("ships an edge and a Fly template that keep the server private", () => {
   expect(fly).toMatch(/destination = "\/data"/);
   expect(fly).toMatch(/path = "\/api\/health"/);
   const env = /\[env\]([\s\S]*?)\n\[/.exec(fly)![1];
-  for (const secretKey of ["OMB_CLOUD_BOOTSTRAP_SECRET", "OMB_CLOUD_ADMIN_URL"]) expect(env).not.toMatch(new RegExp(`^\\s*${secretKey}\\s*=`, "m"));
-  expect(fly).not.toContain("OMB_HOSTED_");
+  for (const secretKey of ["PSV_CLOUD_BOOTSTRAP_SECRET", "PSV_CLOUD_ADMIN_URL"]) expect(env).not.toMatch(new RegExp(`^\\s*${secretKey}\\s*=`, "m"));
+  expect(fly).not.toContain("PSV_HOSTED_");
 });
 
 it("the Cloud launcher starts the server again only when it asks to after a restore, and only a few times in a row", () => {
@@ -457,7 +457,7 @@ it("a moved workspace never brings its own record of a first turn", () => {
 
 // The launcher only runs on Linux (the image); Windows passes descriptors differently.
 it.skipIf(process.platform === "win32")("hands the server its secrets over a pipe it reads once: never its environment, never a grandchild's", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "omb-cloud-secrets-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-cloud-secrets-"));
   try {
     const script = join(dir, "server.mjs");
     const out = join(dir, "out.json");
@@ -474,17 +474,17 @@ const parentEnviron = (pid) => process.platform === "linux"
 const child = spawnSync(process.execPath, ["-e", "process.stdout.write(JSON.stringify(process.env))"], { encoding: "utf8" });
 writeFileSync(${JSON.stringify(out)}, JSON.stringify({ secrets, env: process.env, own: parentEnviron(process.pid), child: child.stdout }));
 `);
-    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), OMB_CLOUD_SECRETS_FD: "3", VISIBLE_PROBE: "visible" };
-    const child = spawnWithSecrets(process.execPath, [script], env, { OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_CLOUD_BOAT_TOKEN: "box_omb_probe-token" });
+    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), PSV_CLOUD_SECRETS_FD: "3", VISIBLE_PROBE: "visible" };
+    const child = spawnWithSecrets(process.execPath, [script], env, { PSV_CLOUD_BOOTSTRAP_SECRET: secret, PSV_CLOUD_BOAT_TOKEN: "box_psv_probe-token" });
     await new Promise((resolve) => child.once("exit", resolve));
     const seen = JSON.parse(readFileSync(out, "utf8"));
-    expect(seen.secrets).toEqual({ OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_CLOUD_BOAT_TOKEN: "box_omb_probe-token" });
+    expect(seen.secrets).toEqual({ PSV_CLOUD_BOOTSTRAP_SECRET: secret, PSV_CLOUD_BOAT_TOKEN: "box_psv_probe-token" });
     if (process.platform !== "win32") expect(seen.own).toContain("VISIBLE_PROBE=visible");
     for (const where of [seen.own, JSON.stringify(seen.env), seen.child]) {
       expect(where).not.toContain(secret);
-      expect(where).not.toContain("box_omb_probe-token");
+      expect(where).not.toContain("box_psv_probe-token");
     }
-    expect(seen.child).not.toContain("OMB_CLOUD_SECRETS_FD");
+    expect(seen.child).not.toContain("PSV_CLOUD_SECRETS_FD");
   } finally {
     await removeTempDir(dir);
   }
@@ -496,7 +496,7 @@ it("captures a child's stdout and stderr when asked, and shares this process's o
   writeFileSync(script, `process.stdout.write("stdout marker"); process.stderr.write("stderr marker");`);
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) };
   const run = async (capture: boolean) => {
-    const child = spawnWithSecrets(process.execPath, [script], env, { OMB_CLOUD_BOOTSTRAP_SECRET: secret }, undefined, capture);
+    const child = spawnWithSecrets(process.execPath, [script], env, { PSV_CLOUD_BOOTSTRAP_SECRET: secret }, undefined, capture);
     let out = "", err = "";
     child.stdout?.on("data", (chunk) => { out += chunk; });
     child.stderr?.on("data", (chunk) => { err += chunk; });
@@ -528,7 +528,7 @@ it("the Cloud supervisor hardens the host before anything runs as perseva: hidep
   expect(hardenHost({}, run(0))).toEqual({ notes: ["/proc: hidepid=invisible", "/.fly: root only"], dropCapabilities: false });
   expect(calls).toEqual(["mount -o remount,hidepid=invisible /proc", "chmod 700 /.fly"]);
   expect(hardenHost({}, run(32, false)).notes).toEqual(["/proc: hidepid not applied (mount: permission denied)"]);
-  expect(hardenHost({ OMB_CLOUD_HARDEN: "0" }, run(0))).toEqual({ notes: ["hardening skipped (OMB_CLOUD_HARDEN=0)"], dropCapabilities: false });
+  expect(hardenHost({ PSV_CLOUD_HARDEN: "0" }, run(0))).toEqual({ notes: ["hardening skipped (PSV_CLOUD_HARDEN=0)"], dropCapabilities: false });
   const failing = { ...run(0), chmod: () => { throw new Error("read-only"); } };
   expect(hardenHost({}, failing).notes).toEqual(["/proc: hidepid=invisible", "/.fly: left as is (read-only)"]);
   // Already hidden (the supervisor started again, or the platform mounted /proc so): no second remount, no false failure.
@@ -546,10 +546,10 @@ it("CAP_SYS_ADMIN serves only the hidepid remount: the supervisor starts again t
   expect(hardenHost({}, run(granted))).toEqual({ notes: ["/proc: hidepid=invisible"], dropCapabilities: true });
   // Started again: hidepid stays, and the capability is gone from every set it could come back from.
   const dropped = { "/proc/mounts": mounts("rw,hidepid=invisible"), "/proc/self/status": capStatus(FOUR) };
-  expect(hardenHost({ OMB_CLOUD_CAPS_DROPPED: "1" }, run(dropped))).toEqual({ notes: ["/proc: hidepid=invisible", "CAP_SYS_ADMIN dropped"], dropCapabilities: false });
+  expect(hardenHost({ PSV_CLOUD_CAPS_DROPPED: "1" }, run(dropped))).toEqual({ notes: ["/proc: hidepid=invisible", "CAP_SYS_ADMIN dropped"], dropCapabilities: false });
   // setpriv without CAP_SETPCAP exits 0 and drops nothing: the next start sees it and never loops.
   const kept = { "/proc/mounts": mounts("rw,hidepid=invisible"), "/proc/self/status": capStatus(WITH_SYS_ADMIN) };
-  expect(hardenHost({ OMB_CLOUD_CAPS_DROPPED: "1" }, run(kept))).toEqual({ notes: ["/proc: hidepid=invisible", "CAP_SYS_ADMIN kept: it could not be dropped (CAP_SETPCAP is missing)"], dropCapabilities: false });
+  expect(hardenHost({ PSV_CLOUD_CAPS_DROPPED: "1" }, run(kept))).toEqual({ notes: ["/proc: hidepid=invisible", "CAP_SYS_ADMIN kept: it could not be dropped (CAP_SETPCAP is missing)"], dropCapabilities: false });
   expect(hardenHost({}, run(granted, false)).notes).toEqual(["/proc: hidepid=invisible", "CAP_SYS_ADMIN kept: /usr/bin/setpriv is missing"]);
   // A remount that failed still drops a capability nothing needs.
   expect(hardenHost({}, { ...run(granted), exec: () => ({ status: 32, stderr: "mount: denied" }) }).dropCapabilities).toBe(true);
@@ -578,11 +578,11 @@ it("takes an own server's secrets from the root-only file the connector mounts, 
     },
     stat: (path: string) => (path === file ? overrides.file ?? { uid: 0, mode: 0o100400 } : path === "/run/perseva" ? overrides.dir ?? { uid: 0, mode: 0o40700 } : { uid: 0, mode: 0o40755 }),
     read: () => overrides.text ?? JSON.stringify({
-      OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_CLOUD_BOAT_TOKEN: `box_omb_${"b".repeat(43)}`, OMB_CLOUD_TUNNEL_TOKEN: "t".repeat(40),
-      OMB_PUBLIC_URL: "https://elsewhere.example", PATH: "/tmp",
+      PSV_CLOUD_BOOTSTRAP_SECRET: secret, PSV_CLOUD_BOAT_TOKEN: `box_psv_${"b".repeat(43)}`, PSV_CLOUD_TUNNEL_TOKEN: "t".repeat(40),
+      PSV_PUBLIC_URL: "https://elsewhere.example", PATH: "/tmp",
     }),
   });
-  expect(readCloudSecretsFile("/data", file, fs())).toEqual({ OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_CLOUD_BOAT_TOKEN: `box_omb_${"b".repeat(43)}`, OMB_CLOUD_TUNNEL_TOKEN: "t".repeat(40) });
+  expect(readCloudSecretsFile("/data", file, fs())).toEqual({ PSV_CLOUD_BOOTSTRAP_SECRET: secret, PSV_CLOUD_BOAT_TOKEN: `box_psv_${"b".repeat(43)}`, PSV_CLOUD_TUNNEL_TOKEN: "t".repeat(40) });
   expect(readCloudSecretsFile("/data", file, fs({ exists: false }))).toEqual({});
   expect(() => readCloudSecretsFile("/data", file, fs({ file: { uid: 0, mode: 0o100644 } }))).toThrow("readable by others than root");
   expect(() => readCloudSecretsFile("/data", file, fs({ file: { uid: 1001, mode: 0o100400 } }))).toThrow(`${file} is not root's`);
@@ -593,18 +593,18 @@ it("takes an own server's secrets from the root-only file the connector mounts, 
 });
 
 it("boots as a Team Cloud with the Admin's team id and name, and refuses a team without them", () => {
-  const team = cloudHomeConfiguration(contract({ OMB_CLOUD_ROLE: "team", OMB_CLOUD_TEAM_ID: "team-7f3a", OMB_CLOUD_TEAM_NAME: " Acme " }))!;
+  const team = cloudHomeConfiguration(contract({ PSV_CLOUD_ROLE: "team", PSV_CLOUD_TEAM_ID: "team-7f3a", PSV_CLOUD_TEAM_NAME: " Acme " }))!;
   expect(team).toMatchObject({ role: "team", team: { id: "team-7f3a", name: "Acme" } });
   expect(cloudHomeConfiguration(contract())).toMatchObject({ role: "home", team: null });
-  expect(() => cloudHomeConfiguration(contract({ OMB_CLOUD_ROLE: "team" }))).toThrow(/OMB_CLOUD_TEAM_ID/);
-  expect(() => cloudHomeConfiguration(contract({ OMB_CLOUD_ROLE: "team", OMB_CLOUD_TEAM_ID: "team-7f3a" }))).toThrow(/OMB_CLOUD_TEAM_NAME/);
-  expect(() => cloudHomeConfiguration(contract({ OMB_CLOUD_ROLE: "team", OMB_CLOUD_TEAM_ID: "../x", OMB_CLOUD_TEAM_NAME: "Acme" }))).toThrow(/OMB_CLOUD_TEAM_ID/);
-  expect(() => cloudHomeConfiguration(contract({ OMB_CLOUD_ROLE: "team", OMB_CLOUD_TEAM_ID: "t", OMB_CLOUD_TEAM_NAME: "a\nb" }))).toThrow(/OMB_CLOUD_TEAM_NAME/);
-  expect(() => cloudHomeConfiguration(contract({ OMB_CLOUD_ROLE: "team", OMB_CLOUD_TEAM_ID: "t", OMB_CLOUD_TEAM_NAME: "x".repeat(81) }))).toThrow(/OMB_CLOUD_TEAM_NAME/);
+  expect(() => cloudHomeConfiguration(contract({ PSV_CLOUD_ROLE: "team" }))).toThrow(/PSV_CLOUD_TEAM_ID/);
+  expect(() => cloudHomeConfiguration(contract({ PSV_CLOUD_ROLE: "team", PSV_CLOUD_TEAM_ID: "team-7f3a" }))).toThrow(/PSV_CLOUD_TEAM_NAME/);
+  expect(() => cloudHomeConfiguration(contract({ PSV_CLOUD_ROLE: "team", PSV_CLOUD_TEAM_ID: "../x", PSV_CLOUD_TEAM_NAME: "Acme" }))).toThrow(/PSV_CLOUD_TEAM_ID/);
+  expect(() => cloudHomeConfiguration(contract({ PSV_CLOUD_ROLE: "team", PSV_CLOUD_TEAM_ID: "t", PSV_CLOUD_TEAM_NAME: "a\nb" }))).toThrow(/PSV_CLOUD_TEAM_NAME/);
+  expect(() => cloudHomeConfiguration(contract({ PSV_CLOUD_ROLE: "team", PSV_CLOUD_TEAM_ID: "t", PSV_CLOUD_TEAM_NAME: "x".repeat(81) }))).toThrow(/PSV_CLOUD_TEAM_NAME/);
 });
 
 it("a Team Cloud takes the team's default language from the Admin, and boots in its own default when it is missing or unknown", () => {
-  const team = (language?: string) => cloudHomeConfiguration(contract({ OMB_CLOUD_ROLE: "team", OMB_CLOUD_TEAM_ID: "team-7f3a", OMB_CLOUD_TEAM_NAME: "Acme", ...(language === undefined ? {} : { OMB_CLOUD_TEAM_LANGUAGE: language }) }))!.team;
+  const team = (language?: string) => cloudHomeConfiguration(contract({ PSV_CLOUD_ROLE: "team", PSV_CLOUD_TEAM_ID: "team-7f3a", PSV_CLOUD_TEAM_NAME: "Acme", ...(language === undefined ? {} : { PSV_CLOUD_TEAM_LANGUAGE: language }) }))!.team;
   expect(team("de")).toEqual({ id: "team-7f3a", name: "Acme", language: "de" });
   expect(team(" PT-BR ")).toMatchObject({ language: "pt-br" });
   expect(team()).toEqual({ id: "team-7f3a", name: "Acme" });

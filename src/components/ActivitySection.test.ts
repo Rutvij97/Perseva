@@ -1,12 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { activityQuery, describeEntry, formatValue, whoLabel, type ActivityEntry } from "@/lib/activity";
-import { setLocale } from "@/lib/i18n";
 import { ActivityRow } from "./ActivitySection";
-
-afterEach(() => setLocale("en"));
 
 const visibility: ActivityEntry = {
   type: "admin", at: "2026-09-21T09:00:00.000Z", who: "boss@example.test", what: "visibility", action: "visibility.update",

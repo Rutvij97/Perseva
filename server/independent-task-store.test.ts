@@ -232,7 +232,8 @@ describe("independent bot task state", () => {
     expect(bot.pinnedMessageId).toBeUndefined();
     store.setResumeCursor(bot.id, "claude", "second-session");
     store.patchTask(bot.id, second.threadId, { pinnedMessageId: "second-pin" });
-    store.patchBot(bot.id, { modelSelection: selection(), alwaysAllow: ["Other"] });
+    // A grant added to the bot later is not copied into a conversation that has its own (one taken off the bot would come off both).
+    store.patchBot(bot.id, { modelSelection: selection(), alwaysAllow: ["Read", "Other"] });
     const detached = store.createTask(bot.id, "Background", false)!;
     expect(bot.threadId).toBe(second.threadId);
 

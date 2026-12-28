@@ -136,6 +136,27 @@ describe("runtime store", () => {
     expect(store.prune(500)).toBe(0);
   });
 
+  it("forgets the finished trees a deleted conversation asked for, and leaves running ones and other conversations' records", () => {
+    const store = open();
+    const done = assignment("done", { status: "completed", outcome: "done", finishedAt: 100 });
+    const running = assignment("running", { status: "completed", outcome: "done", finishedAt: 100 });
+    store.insert(done, { kind: "enqueued" });
+    store.insert(child("done1", done, { status: "completed", outcome: "done", finishedAt: 90 }), { kind: "enqueued" });
+    store.insert(running, { kind: "enqueued" });
+    store.insert(child("running1", running, { status: "running" }), { kind: "enqueued" });
+    // A teammate's conversation goes: the one that asked keeps its record of the job.
+    store.forgetThread(store.get("done1")!.assignee.destination.threadId);
+    expect(store.get("done")).toBeDefined();
+    expect(store.get("done1")).toBeDefined();
+    // The asking conversation goes: its finished jobs go with it, and the one still running stays.
+    store.forgetThread(done.requester!.threadId!);
+    expect(store.get("done")).toBeUndefined();
+    expect(store.get("done1")).toBeUndefined();
+    expect(store.events("done")).toEqual([]);
+    expect(store.get("running")).toBeDefined();
+    expect(store.get("running1")).toBeDefined();
+  });
+
   it("refuses a row that no longer matches the record schema", () => {
     const store = open();
     store.insert(assignment("ok"), { kind: "enqueued" });

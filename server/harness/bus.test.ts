@@ -440,6 +440,40 @@ describe("EventBus streamed text", () => {
     await bus.flush();
   });
 
+  it("logs a long run of streamed text as one line, where a page watching live gets each piece", async () => {
+    const bus = new EventBus();
+    const seen: RuntimeEvent[] = [];
+    bus.subscribe((event) => seen.push(event));
+    for (let piece = 0; piece < 40; piece += 1) {
+      bus.publish(delta(`${piece} `, { eventId: `p${piece}` }));
+      vi.advanceTimersByTime(50);
+    }
+    expect(seen).toHaveLength(40);
+    // Left alone, the run is written after a moment, so a crash loses seconds of it at most.
+    vi.advanceTimersByTime(3_000);
+    await bus.flush();
+    const lines = logged("thread-1");
+    expect(lines).toHaveLength(1);
+    expect(summary(lines)).toEqual([`thread-1:assistant_text:${Array.from({ length: 40 }, (_, piece) => `${piece} `).join("")}`]);
+    expect(lines[0]).toMatchObject({ eventId: "p0" });
+  });
+
+  it("masks in the log a key whose halves were written a moment apart", async () => {
+    vi.useFakeTimers();
+    const bus = new EventBus();
+    bus.publish(delta("The key is sk-ant-api03-abcdefghij"));
+    vi.advanceTimersByTime(3_100);
+    bus.publish(delta("klmnopqrstuvwxyz0123456789ABCD and no more."));
+    bus.publish(testEvent({ eventId: "end", type: "turn.completed", ok: true, turnId: "turn-1" }));
+    vi.useRealTimers();
+    await bus.flush();
+    const text = logged("thread-1").map((event) => (event.type === "content.delta" ? event.delta : "")).join("");
+    expect(text).toContain("The key is ");
+    expect(text).toContain(" and no more.");
+    expect(text).not.toContain("abcdefghij");
+    expect(text).not.toContain("0123456789ABCD");
+  });
+
   it("publishes the waiting text before any other event on that thread", async () => {
     const bus = new EventBus();
     const seen: RuntimeEvent[] = [];

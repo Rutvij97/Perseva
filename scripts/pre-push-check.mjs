@@ -13,7 +13,7 @@ const CODE = /\.[cm]?[jt]sx?$/;
 // finds none and fails, which refused a push that changed nothing else.
 const BUNDLED = /^electron\/vendor\//;
 // The tree the size ratchet counts, without tests, and the sources the vocabulary test reads.
-const RATCHETED = /^(?:server|shared|src|scripts|electron|companion)\/.+\.(?:ts|tsx|mjs|cjs)$/;
+const RATCHETED = /^(?:server|shared|src|scripts|electron)\/.+\.(?:ts|tsx|mjs|cjs)$/;
 const WORDED = /^(?:src|server)\/.+\.(?:ts|tsx|json)$/;
 const isTest = (file) => /\.test\.[cm]?[jt]sx?$/.test(file) || file.includes("/testing/");
 
@@ -29,7 +29,6 @@ export function checksFor(files) {
   const checks = [];
   const code = files.filter((file) => CODE.test(file) && !BUNDLED.test(file));
   if (code.length > 0) checks.push({ name: "lint", command: "node_modules/.bin/oxlint", args: ["--deny-warnings", ...code] });
-  if (files.some((file) => file.startsWith("src/locales/"))) checks.push({ name: "locale catalogs", command: "node", args: ["scripts/generate-locale.mjs", "--check"] });
   const guards = [
     ...(files.some((file) => RATCHETED.test(file) && !isTest(file)) ? ["scripts/testing/file-size-ratchet.test.ts"] : []),
     ...(files.some((file) => WORDED.test(file) && !isTest(file)) ? ["src/locales/vocabulary.test.ts"] : []),
@@ -43,7 +42,7 @@ const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["
 /** Vitest's own verdict from its report, since a dependency out of step fails before any test runs. A guard reads the
  * whole tree, so a failure that names none of the push's files is main's own, and that is CI's to report. */
 function runGuards(guards, files, timeout) {
-  const dir = mkdtempSync(join(tmpdir(), "omb-pre-push-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-pre-push-"));
   const report = join(dir, "report.json");
   try {
     const run = spawnSync("node_modules/.bin/vitest", ["run", ...guards, "--reporter=default", "--reporter=json", `--outputFile.json=${report}`], { encoding: "utf8", timeout, maxBuffer: 16 * 1024 * 1024 });
@@ -96,7 +95,7 @@ function main() {
       if (bad) console.error(`${run.stdout}${run.stderr}`);
     }
     if (bad) {
-      console.error(`pre-push: ${name} failed. Fix it, or push with OMB_SKIP_HOOKS=1 to let CI report it.`);
+      console.error(`pre-push: ${name} failed. Fix it, or push with PSV_SKIP_HOOKS=1 to let CI report it.`);
       process.exitCode = 1;
       return;
     }

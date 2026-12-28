@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { readSessionState } from "./session";
-const ENDED_KEY = "omb.session-ended";
+const ENDED_KEY = "psv.session-ended";
 
 let ended = false;
 let checking: Promise<void> | null = null;

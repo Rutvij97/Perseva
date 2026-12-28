@@ -4,6 +4,7 @@
 // reply, the bounded replay with a digest of older turns, and the review
 // prompt below.
 import { mkdirSync, readFileSync } from "node:fs";
+import { holdsCredential, redactSecretsInText } from "../shared/redact.ts";
 import { dirname } from "node:path";
 
 import { admit, LEARNING_RULES, readEvidence, readLessonKind, type Evidence, type LessonKind } from "../core/learning/policy.ts";
@@ -180,7 +181,7 @@ export function shownSkills(skills: readonly ReviewSkill[], transcript: string):
 // The review prompt. Adapted from Hermes Agent's _SKILL_REVIEW_PROMPT and its
 // shared _LESSON_LAYER_BLOCK and _DO_NOT_CAPTURE_BLOCK
 // (agent/background_review.py, https://github.com/NousResearch/hermes-agent),
-// MIT License, Copyright (c) 2025 Nous Research. Changed for OpenMausBot: the
+// MIT License, Copyright (c) 2025 Nous Research. Changed for Perseva: the
 // reviewer has no tools and answers with whole SKILL.md files (the harness
 // stages them through skill_manage's path), only learned skills can be
 // updated, there are no support files, and the body follows this repo's
@@ -328,6 +329,8 @@ export function parseSkillReview(text: string, skills: readonly ReviewSkill[], s
 
 export interface ReviewEngine {
   generateText: (prompt: string, options?: { signal?: AbortSignal; timeoutMs?: number }) => Promise<string>;
+  /** Why this engine's calls are held back for now; null when they are not. */
+  held?: () => string | null;
 }
 
 export interface SkillReviewDeps {
@@ -455,6 +458,13 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
     return { state: "failed", applied: [], note };
   };
 
+  /** Held back, which is no failure: the steps stay owed and the review is made again after the usual wait. */
+  const postponed = (botId: string, threadId: string, note: string): ReviewReport => {
+    const counter = counters.get(key(botId, threadId));
+    if (counter) { counter.failedAt = now(); save(); }
+    return { state: "deferred", applied: [], note };
+  };
+
   const applyPending = (botId: string, pending: PendingApply): ReviewReport => {
     waiting.delete(botId);
     if (!deps.enabled() || !deps.bot(botId)) return { state: "skipped", applied: [], note: "switched off" };
@@ -491,6 +501,8 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
     }
     const engine = deps.engine(botId);
     if (!engine) return failed(botId, threadId, "this bot's engine cannot run a background review", steps);
+    const held = engine.held?.();
+    if (held) return postponed(botId, threadId, held);
     const transcript = reviewTranscript(conversation.messages, bot, conversation.room);
     const skills = deps.skills(botId);
     const { shown } = shownSkills(skills, transcript);
@@ -504,14 +516,17 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
       ]);
     } catch (error) {
       if (controller.signal.aborted) return { state: "cancelled", applied: [] };
+      const heldSince = engine.held?.();
+      if (heldSince) return postponed(botId, threadId, heldSince);
       return failed(botId, threadId, `the review call failed (${error instanceof Error ? error.message : "unknown"})`, steps);
     }
     if (controller.signal.aborted) return { state: "cancelled", applied: [] };
     const read = parseSkillReview(typeof answer === "string" ? answer : "", skills, shown);
     const said = conversation.messages.filter(personWrote).map((message) => message.text ?? "");
-    const stood = admit(read.changes, { person: said, shown: transcript });
-    for (const { change, why } of stood.refused) log(`${botId}: did not ${change.action} "${change.name}" (${why})`);
-    const { changes, note } = { changes: stood.kept, note: read.note };
+    const stood = admit(read.changes, { person: said, shown: transcript }, holdsCredential);
+    for (const { change, why } of stood.refused) log(`${botId}: did not ${change.action} "${redactSecretsInText(change.name)}" (${why})`);
+    // What is saved is masked as everything else is: a value that only looks like a credential is not kept either.
+    const { changes, note } = { changes: stood.kept.map((change) => ({ ...change, skillMd: redactSecretsInText(change.skillMd) })), note: read.note };
     const pending: PendingApply = { threadId, changes, steps, note };
     if (!changes.length) {
       settleCounter(botId, threadId, steps);

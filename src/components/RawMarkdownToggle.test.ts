@@ -1,16 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
-import { setLocale } from "@/lib/i18n";
-import { locales } from "@/locales";
+import { describe, expect, it } from "vitest";
 
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
-
-afterEach(() => {
-  setLocale("en");
-  delete locales["raw-toggle-test"];
-});
 
 describe("RawToggleAction", () => {
   it("renders with inactive label and styling when raw mode is off", () => {
@@ -42,19 +35,6 @@ describe("RawToggleAction", () => {
     expect(markup).toContain("bg-raised");
     expect(markup).toContain("opacity-100");
     expect(markup).toContain('aria-pressed="true"');
-  });
-
-  it("uses the active language for both toggle states", () => {
-    locales["raw-toggle-test"] = {
-      "chat.showRawMarkdown": "Voir le Markdown brut",
-      "chat.showRenderedMarkdown": "Voir le Markdown rendu",
-    };
-    setLocale("raw-toggle-test");
-    for (const [active, label] of [[false, "Voir le Markdown brut"], [true, "Voir le Markdown rendu"]] as const) {
-      const markup = renderToStaticMarkup(createElement(RawToggleAction, { active, onToggle: () => undefined }));
-      expect(markup).toContain(`aria-label="${label}"`);
-      expect(markup).toContain(`title="${label}"`);
-    }
   });
 });
 

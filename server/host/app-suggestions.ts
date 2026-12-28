@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { rankAppSuggestions, searchCatalog, type AppPickState } from "../../shared/app-suggestions.ts";
-import { FIRST_HOUR_OFFER_KEY } from "../../shared/person-wait.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { ToolkitCard } from "../composio.ts";
 import { pickApps } from "../decider/app-picks.ts";
@@ -75,7 +74,7 @@ export function createAppSuggestions(deps: AppSuggestionDeps) {
   deps.store.onChange((change) => {
     if (change.type !== "message") return;
     const card = change.message.connector;
-    if (card && card.source !== "mcp" && card.status !== "connected" && !card.resumeKey.startsWith(FIRST_HOUR_OFFER_KEY)) noteWanted(card.slug);
+    if (card && card.source !== "mcp" && card.status !== "connected") noteWanted(card.slug);
   });
 
   const everyoneBots = () => deps.store.bots.filter((bot) => !bot.hidden && !bot.movedTo);

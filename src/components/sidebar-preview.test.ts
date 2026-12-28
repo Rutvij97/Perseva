@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Bot, Group, Message } from "@/state/store";
 import { botPreview, groupPreview, lastPreviewable, serverCardText } from "./sidebar-preview";
-import { setLocale } from "@/lib/i18n";
 
 let at = 0;
 const message = (fields: Partial<Message>): Message => ({ id: `m${++at}`, at, role: "bot", kind: "text", ...fields }) as Message;
@@ -66,12 +65,5 @@ describe("a server card in the sidebar", () => {
 
   it("previews in the reader's language, and as written in English or for a bot's card", () => {
     expect(serverCardText({ ...card, serverCard: true } as Message)).toBeUndefined();
-    setLocale("pt-br");
-    try {
-      expect(serverCardText({ ...card, serverCard: true } as Message)).toBe("**Seu resumo** · quinta-feira, 22 de outubro");
-      expect(serverCardText(card)).toBeUndefined();
-    } finally {
-      setLocale("en");
-    }
   });
 });

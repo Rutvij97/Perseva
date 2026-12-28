@@ -75,6 +75,14 @@ describe("admission", () => {
     expect(governor.admit(ask("goal_continuation")).kind).toBe("go");
   });
 
+  it("counts a scheduled run it did not start, and never refuses it", () => {
+    const { governor } = setup();
+    spend(governor, "goal_continuation", 1_000);
+    expect(reason(governor.admit(ask("goal_continuation")))).toBe("install-cap");
+    governor.record(governor.observe(ask("routine")), use(300), ENGINE);
+    expect(governor.status().install.work).toBe(1_300);
+  });
+
   it("the person's turns do not count against work or background", () => {
     const { governor } = setup();
     spend(governor, "person_turn", 100_000);

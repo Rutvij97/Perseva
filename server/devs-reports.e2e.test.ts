@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { launchVerificationServer, type VerificationServer } from "../scripts/control-omb.ts";
+import { launchVerificationServer, type VerificationServer } from "../scripts/control-psv.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 const KEY = `sk-ant-${"k".repeat(40)}`;
@@ -61,7 +61,7 @@ beforeAll(async () => {
     request.on("end", () => {
       if (request.method === "POST" && request.url === "/api/bug-reports/status" && request.headers["content-type"] === "application/json") {
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { installId: string; ids: string[] };
-        questions.push({ body, signed: "x-omb-cloud-signature" in request.headers });
+        questions.push({ body, signed: "x-psv-cloud-signature" in request.headers });
         const reports = body.ids.map((id) => ({ id, status: team.status, fixedIn: team.status === "fixed" ? team.fixedIn : null }));
         response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ reports, notify: team.notify }));
         return;
@@ -75,12 +75,12 @@ beforeAll(async () => {
     });
   });
   await new Promise<void>((resolve) => endpoint.listen(0, "127.0.0.1", resolve));
-  script = mkdtempSync(join(tmpdir(), "omb-devs-e2e-"));
+  script = mkdtempSync(join(tmpdir(), "psv-devs-e2e-"));
   plan([], "Hello.");
   fixture = await launchVerificationServer({
     ...process.env,
-    OMB_BUG_REPORT_URL: `http://127.0.0.1:${(endpoint.address() as AddressInfo).port}/api/bug-reports`,
-    OMB_DEVS_STATUS_MS: "1500",
+    PSV_BUG_REPORT_URL: `http://127.0.0.1:${(endpoint.address() as AddressInfo).port}/api/bug-reports`,
+    PSV_DEVS_STATUS_MS: "1500",
     FAKE_CLAUDE_TOOL_CALLS_FILE: join(script, "tool-calls.json"),
     FAKE_CLAUDE_REPLY_FILE: join(script, "reply.txt"),
   });

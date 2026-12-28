@@ -106,6 +106,7 @@ export function view(a: Assignment, parent?: Assignment): HandoffView {
   if (a.cards !== undefined) node.cards = a.cards;
   if (a.continuation !== undefined) node.continuation = { ...a.continuation };
   if (a.goalRunId !== undefined) node.goalRunId = a.goalRunId;
+  if (a.hostStep) node.hostStep = true;
   if (a.parentId !== undefined) node.parentId = a.parentId;
   if (groupId !== undefined) node.groupId = groupId;
   if (a.batchKey !== undefined) node.requestBatchKey = a.batchKey;
@@ -124,7 +125,7 @@ function announcingWrites(store: RuntimeStore, wrote: () => void): RuntimeStore 
     return result;
   };
   return { ...store, insert: announced(store.insert), update: announced(store.update), addInbox: announced(store.addInbox),
-    markDelivered: announced(store.markDelivered), prune: announced(store.prune) };
+    markDelivered: announced(store.markDelivered), prune: announced(store.prune), forgetThread: announced(store.forgetThread) };
 }
 
 /** A request back to a bot that waits on the asker's answer would leave each waiting on the other, as two bots did on a real
@@ -349,6 +350,7 @@ export class RuntimeCoordinator implements Coordinator {
       level: req.level,
       ...(opener?.requester.kind === "external_runtime" ? { reply: "poll" as const } : {}),
       ...(req.goalRunId ? { goalRunId: req.goalRunId } : {}),
+      ...(req.hostStep ? { hostStep: true } : {}),
     });
     return this.project(row);
   }
@@ -399,6 +401,11 @@ export class RuntimeCoordinator implements Coordinator {
   prune(before: number): number {
     this.ready();
     return this.runtime.prune(before);
+  }
+
+  forgetThread(threadId: string): number {
+    this.ready();
+    return this.runtime.forgetThread(threadId);
   }
 
   sharedRequest(node: HandoffView): { id: string; botIds: string[] } {
@@ -516,7 +523,7 @@ export class RuntimeCoordinator implements Coordinator {
     const a = this.store.get(id);
     if (!a) return undefined;
     const parent = a.parentId ? this.store.get(a.parentId) : undefined;
-    return envelopeNote(composeEnvelope(a, this.host.names(this.project(a), parent && this.project(parent)), parent));
+    return envelopeNote(composeEnvelope(a, this.host.names(this.project(a), parent && this.project(parent)), parent), a.answer !== undefined);
   }
 
   tick(): void {
@@ -628,7 +635,7 @@ export class RuntimeCoordinator implements Coordinator {
         ? composeRootTurn(a, { turn: input.turn === "resume" ? "first" : input.turn, restartNote: "", ...(input.answer !== undefined ? { answer: input.answer } : {}),
           ...(input.continuation ? { continuation: input.continuation } : {}) })
         : input.continuation ? `${continuationLine(input.continuation)}\n${input.envelope}` : input.envelope;
-    const note = resumed || root ? body : envelopeNote(body);
+    const note = resumed || root ? body : envelopeNote(body, a.answer !== undefined);
     const evidence = (result: HostTurnResult) => result.evidence ? { evidence: result.evidence } : {};
     const result = await this.host.run(node, resumed, signal,
       { text: `${input.restartNote}${body}`, note: `${input.restartNote}${note}`, restartNote: input.restartNote, turn: input.turn });
@@ -700,6 +707,8 @@ export class RuntimeCoordinator implements Coordinator {
     for (;;) {
       if (signal.aborted) return { kind: "failed", outcome: "stopped", text: "" };
       const first = this.store.get(firstId);
+      // Asked again now: the wait may have been long, and who may see either conversation can have changed in it.
+      if (first?.status === "completed" && this.host.shareAnswer?.(this.project(first), this.project(a)) === false) return undefined;
       if (first?.status === "completed") return { kind: "completed", text: `${JOINED_NOTE}\n${first.result.replace(`${JOINED_NOTE}\n`, "")}` };
       if (!first || isTerminal(first)) return undefined;
       this.runtime.progress(a.id);

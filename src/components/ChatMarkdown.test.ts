@@ -27,7 +27,6 @@ import {
 import { getSnippetFileName, parseFenceInfo } from "@/lib/code-block";
 import { markdownImageName, markdownImageOpenUrl } from "@/lib/markdown-image";
 import { StoreProvider } from "@/state/store";
-import { setLocale } from "@/lib/i18n";
 import { ThreadRefsContext } from "./ThreadRefs";
 import * as AttachmentPreview from "./AttachmentPreview";
 import { messageReferencesFile } from "../../server/message-file";
@@ -586,7 +585,7 @@ describe("a Use my Mac link in an older bot message", () => {
 
   it("is plain text everywhere, even in this app with an older Cloud's bridge: this computer is lent by itself", () => {
     const offer = vi.fn(async () => {});
-    window.ogb = { platform: "darwin", cloudLending: { open: async () => {}, offer } } as unknown as typeof window.ogb;
+    window.psv = { platform: "darwin", cloudLending: { open: async () => {}, offer } } as unknown as typeof window.psv;
     try {
       const markup = renderToStaticMarkup(createElement(ChatMarkdown, { text }));
       expect(markup).toContain(">Use my Mac<");
@@ -594,7 +593,7 @@ describe("a Use my Mac link in an older bot message", () => {
       expect(markup).not.toContain('href="perseva://');
       expect(offer).not.toHaveBeenCalled();
     } finally {
-      delete window.ogb;
+      delete window.psv;
     }
     expect(chatUrlTransform("perseva://use-my-computer")).toBe("perseva://use-my-computer");
   });
@@ -724,15 +723,6 @@ describe("ChatMarkdown attachments", () => {
     expect(html).toContain('title="Preview: report.md"');
     expect(html).not.toContain("/Users/milind/report.md");
     expect(html).not.toContain("C:/Users/Perseva/report.md");
-  });
-
-  it("says an image with no source is unavailable in the person's language", () => {
-    setLocale("de");
-    try {
-      expect(renderToStaticMarkup(createElement(ChatMarkdown, { text: "![Sideboard]()" }))).toContain("Bild nicht verfügbar");
-    } finally {
-      setLocale("en");
-    }
   });
 
   it("keeps delivered-file downloads scoped alongside GitHub reference pills", () => {
@@ -875,24 +865,13 @@ describe("ChatMarkdown attachments", () => {
     const revealInFolder = vi.fn(async () => "shown" as const);
 
     it("offers Show in folder in the local desktop app, without printing the path", () => {
-      vi.stubGlobal("window", { ogb: { revealInFolder, remoteClient: { active: false } } });
+      vi.stubGlobal("window", { psv: { revealInFolder } });
       try {
         const html = render(true);
         expect(html).toContain("This file is outside this chat&#x27;s working folder, so it can&#x27;t be saved from here");
         expect(html).not.toContain("the linked file is outside");
         expect(html).toContain("Show in folder");
         expect(html).not.toContain("<code");
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
-
-    it("shows the full path as selectable text to a remote client instead", () => {
-      vi.stubGlobal("window", { ogb: { revealInFolder, remoteClient: { active: true } } });
-      try {
-        const html = render(true);
-        expect(html).not.toContain("Show in folder");
-        expect(html).toMatch(/<code[^>]*select-all[^>]*>C:\\Users\\Perseva\\_draft\\ollama-gen\.js<\/code>/);
       } finally {
         vi.unstubAllGlobals();
       }
@@ -909,7 +888,7 @@ describe("ChatMarkdown attachments", () => {
     });
 
     it("leaves other failures alone", () => {
-      vi.stubGlobal("window", { ogb: { revealInFolder, remoteClient: { active: false } } });
+      vi.stubGlobal("window", { psv: { revealInFolder } });
       try {
         const html = render(false);
         expect(html).toContain("the linked file is outside this conversation&#x27;s workspace");

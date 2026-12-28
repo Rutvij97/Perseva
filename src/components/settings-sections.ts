@@ -6,8 +6,8 @@ import type { LocaleKey } from "@/locales";
 import type { AppSettingsSection } from "@/state/store";
 
 /** Settings search finds the talk shortcut only where its row can show: this Mac app's own page. */
-export function talkShortcutKeywords(ogb: Window["ogb"] = typeof window === "undefined" ? undefined : window.ogb): string[] {
-  return ogb?.platform === "darwin" && ogb.talkShortcut ? ["talk", "voice", "shortcut", "hotkey", "hold to talk", "push to talk", "quick asks"] : [];
+export function talkShortcutKeywords(psv: Window["psv"] = typeof window === "undefined" ? undefined : window.psv): string[] {
+  return psv?.platform === "darwin" && psv.talkShortcut ? ["talk", "voice", "shortcut", "hotkey", "hold to talk", "push to talk", "quick asks"] : [];
 }
 
 // labelKey, not a label: t() reads the active pack when called, so a label resolved at module scope would freeze the

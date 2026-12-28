@@ -3,7 +3,6 @@ import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { parseGithubUrl } from "@/lib/github-refs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS, LinkHoverCard, LinkPreviewCard, LONG_PRESS_MS, placeCard } from "./LinkHoverCard";
@@ -31,7 +30,7 @@ describe("placeCard", () => {
 describe("LinkHoverCard", () => {
   let host: HTMLDivElement;
   let root: Root;
-  const href = "https://github.com/milind-soni/OpenMausBot/pull/2547";
+  const href = "https://github.com/example-org/example-repo/pull/2547";
   const link = () => host.querySelector("a")!;
   const card = () => document.querySelector<HTMLElement>("[data-link-preview]");
   const fire = (target: EventTarget, type: string, init: PointerEventInit = {}) =>
@@ -39,7 +38,6 @@ describe("LinkHoverCard", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    setLocale("en");
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -58,7 +56,7 @@ describe("LinkHoverCard", () => {
     act(() => { vi.advanceTimersByTime(50); });
     expect(card()?.getAttribute("role")).toBe("tooltip");
     expect(card()?.textContent).toContain("Pull request #2547");
-    expect(card()?.textContent).toContain("milind-soni/OpenMausBot");
+    expect(card()?.textContent).toContain("example-org/example-repo");
     expect(card()?.textContent).toContain("github.com");
     expect(link().getAttribute("aria-describedby")).toBe(card()?.id);
   });
@@ -112,7 +110,6 @@ describe("LinkHoverCard", () => {
 
 describe("LinkPreviewCard", () => {
   it("names a plain link by its site and shows the readable path", () => {
-    setLocale("en");
     const html = renderToStaticMarkup(createElement(LinkPreviewCard, { href: "https://www.example.com/docs/caf%C3%A9?x=1" }));
     expect(html).toContain(">example.com</div>");
     expect(html).toContain("/docs/café?x=1");

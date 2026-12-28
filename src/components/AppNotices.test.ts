@@ -5,7 +5,6 @@ import { Children, createElement, isValidElement, type EffectCallback, type Reac
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withTourFinished } from "@/lib/guided-tour";
-import { setLocale } from "@/lib/i18n";
 import { EMPTY_ONBOARDING, LOCAL_VIEWER, markWelcomeFinished, MET_CHIEF_HINT, type WelcomeViewer } from "@/lib/onboarding";
 import { launchDialogShown } from "@/lib/launch-dialogs";
 import { registerDesktopPrefs } from "../../electron/desktop-prefs.mjs";
@@ -47,7 +46,7 @@ let storage: Map<string, string>;
 let viewer: WelcomeViewer | null;
 
 const PRELOAD = readFileSync(join(process.cwd(), "electron", "preload.cjs"), "utf8").replace(/\r\n/g, "\n");
-const LOCAL_ORIGIN = "http://127.0.0.1:8799", MY_CLOUD = "https://omb-u-1.fly.dev", VPS = "https://bots.example.test";
+const LOCAL_ORIGIN = "http://127.0.0.1:8799", MY_CLOUD = "https://psv-u-1.fly.dev", VPS = "https://bots.example.test";
 type Page = "local" | "cloud" | "server";
 type Handler = (event: { page: Page; returnValue?: unknown }, ...args: unknown[]) => unknown;
 interface Desktop {
@@ -69,20 +68,20 @@ function desktopMachine(): Desktop {
 // The real preload, as this desktop's window loads it for a page; the Cloud account and plan answer from this file's fakes.
 function windowOn(origin: string, { click = true } = {}) {
   const page: Page = origin === LOCAL_ORIGIN ? "local" : origin === MY_CLOUD ? "cloud" : "server";
-  let ogb: Record<string, unknown> = {};
+  let psv: Record<string, unknown> = {};
   vm.runInNewContext(PRELOAD, {
-    process: { platform: "darwin", argv: [`--omb-local-origin=${LOCAL_ORIGIN}`, "--omb-company-desktop=1"] },
+    process: { platform: "darwin", argv: [`--psv-local-origin=${LOCAL_ORIGIN}`, "--psv-company-desktop=1"] },
     location: { origin }, navigator: { userActivation: { isActive: click } }, TextEncoder,
-    require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name: string, value: Record<string, unknown>) => { ogb = value; } },
+    require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name: string, value: Record<string, unknown>) => { psv = value; } },
       ipcRenderer: { on() {}, removeListener() {}, send() {},
         sendSync: (channel: string) => { const event = { page, returnValue: undefined as unknown }; desk.listeners.get(channel)?.(event); return event.returnValue; },
         invoke: async (channel: string, ...args: unknown[]) => desk.handlers.get(channel)?.({ page }, ...args) } }),
   });
   const fakes: Record<string, unknown> = { openExternal: vi.fn(async () => true), organization: undefined };
-  return { ...ogb, ...Object.fromEntries(Object.entries(fakes).filter(([key]) => key in ogb)) };
+  return { ...psv, ...Object.fromEntries(Object.entries(fakes).filter(([key]) => key in psv)) };
 }
 const showWindow = (origin: string, options?: { click?: boolean }) => {
-  vi.stubGlobal("window", { ogb: windowOn(origin, options), addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  vi.stubGlobal("window", { psv: windowOn(origin, options), addEventListener: vi.fn(), removeEventListener: vi.fn() });
 };
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
@@ -112,8 +111,7 @@ const hints = () => f.state.config.onboarding.hintsSeen as string[];
 
 beforeEach(() => {
   vi.clearAllMocks(); vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  storage = new Map(); f.values = []; f.index = 0; f.effects = []; f.updater = null; f.brand = "default"; f.dispatch = vi.fn(); desk = desktopMachine();
-  setLocale("en"); viewer = LOCAL_VIEWER;
+  storage = new Map(); f.values = []; f.index = 0; f.effects = []; f.updater = null; f.brand = "default"; f.dispatch = vi.fn(); desk = desktopMachine(); viewer = LOCAL_VIEWER;
   session = new Map(); f.viewerEmail = undefined;
   vi.stubGlobal("sessionStorage", { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => session.set(key, value) });
   f.state = { connected: true, hydrated: true, bots: structuredClone(FIRST_REPLY), groups: [], routines: [], instances: [{ instanceId: "claude", snapshot: { state: "available", authenticated: true } }],
@@ -129,7 +127,7 @@ beforeEach(() => {
   showWindow(LOCAL_ORIGIN);
   vi.stubGlobal("document", { activeElement: null, body: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); setLocale("en"); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("the Move from Grok Bot popup", () => {
   const TITLE = "Move from Grok Bot", DIALOG = "THE MOVE DIALOG";
@@ -490,104 +488,7 @@ describe("bots in two places", () => {
     expect(windowOn(LOCAL_ORIGIN).twoPlaces).toBeDefined();
     for (const origin of [MY_CLOUD, VPS]) expect(windowOn(origin).twoPlaces, origin).toBeUndefined();
     const ask = vi.fn(async () => ({ suggest: GARAGE }));
-    vi.stubGlobal("window", { ogb: { ...windowOn(MY_CLOUD), twoPlaces: { state: ask, accept: ask, dismiss: ask, onChanged: () => () => {} } }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("window", { psv: { ...windowOn(MY_CLOUD), twoPlaces: { state: ask, accept: ask, dismiss: ask, onChanged: () => () => {} } }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
     expect(await launch(), "a Cloud's page handed the bridge anyway").not.toContain('data-notice="two-places"');
-  });
-});
-
-describe("Update Perseva on your phone", () => {
-  const TITLE = "Update Perseva on your phone";
-  const OLD = { id: "0f8c2a41-1111-4222-8333-444455556666", name: "Ada's iPhone", createdAt: 1, lastSeenAt: 1, cloudDesktopAccess: false };
-  const NEW = { id: "5b5b5b5b-1111-4222-8333-444455556666", name: "Work phone", createdAt: 1, lastSeenAt: 1, cloudDesktopAccess: false, e2eAt: 2 };
-  const OTHER = { ...OLD, id: "7c7c7c7c-1111-4222-8333-444455556666", name: "Old Android" };
-  let devices: unknown[], retired: boolean;
-  let companion: ReturnType<typeof vi.fn>, linked: ReturnType<typeof vi.fn>;
-  /** This computer's phone link and its account, as Settings → Phone & devices reads them through the same two bridges. */
-  const bridgesOn = () => {
-    companion = vi.fn(async () => ({ enabled: true, keepAwake: false, port: 1, devices, pairing: null }));
-    linked = vi.fn(async () => ({ available: true, status: "ready", ...(retired ? { tunnelRetired: true } : {}) }));
-    Object.assign(window.ogb as Record<string, unknown>, { companion: { state: companion }, companionAccount: { state: linked } });
-  };
-  beforeEach(() => { devices = [OLD, NEW]; retired = true; bridgesOn(); });
-
-  it("shows once this computer's link ended and a paired phone has an older app: the phone, what to do, Open Phone & devices and Not now", async () => {
-    const shown = await launch();
-    expect(shown).toContain(TITLE); expect(shown).toContain('data-notice="phone-update"');
-    for (const text of ["Ada&#x27;s iPhone has an older version of the Perseva app, which can no longer connect to this computer away from your Wi-Fi.",
-      "Update the app on that phone, then open it once on the same Wi-Fi as this computer. If that doesn&#x27;t reconnect it, pair it again.",
-      "Open Phone &amp; devices", "Not now"]) expect(shown).toContain(text);
-    expect(shown).not.toContain("Work phone");
-    expect(launchNotice()).toBe("phone-app-update");
-  });
-
-  it("Open Phone & devices opens pairing in Settings, and the card is done for that phone", async () => {
-    await launch();
-    tree().find(node => node.type === "button" && node.props.children === "Open Phone & devices")!.props.onClick(); await flush();
-    expect(f.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "companion", phonePairing: true });
-    expect(hints()).toContain("phone-app-update:0f8c2a41");
-    expect(render()).toBe("");
-    expect(await relaunch()).not.toContain(TITLE);
-  });
-
-  it("after Not now it stays away, until another phone with an older app is paired: then once more, for that phone", async () => {
-    await launch(); press("Not now"); await flush();
-    expect(render()).toBe(""); expect(await relaunch()).not.toContain(TITLE);
-    devices = [OLD, OTHER]; bridgesOn();
-    expect(await relaunch()).toContain("Old Android has an older version");
-    press("Not now"); await flush();
-    expect(await relaunch()).not.toContain(TITLE);
-  });
-
-  it("names how many phones when more than one has an older app", async () => {
-    devices = [OLD, OTHER]; bridgesOn();
-    expect(await launch()).toContain("2 of your phones have an older version of the Perseva app");
-  });
-
-  it("never when no paired phone has an older app, nor when this computer's link was not ended", async () => {
-    devices = [NEW]; bridgesOn();
-    expect(await launch(), "every phone updated and paired again").not.toContain(TITLE);
-    expect(linked, "the account is asked only for a phone with an older app").not.toHaveBeenCalled();
-    devices = []; bridgesOn();
-    expect(await relaunch(), "no phone").not.toContain(TITLE);
-    devices = [OLD]; retired = false; bridgesOn();
-    expect(await relaunch(), "the link was not ended").not.toContain(TITLE);
-    linked.mockRejectedValue(new Error("only on the local page")); retired = true;
-    expect(await relaunch(), "an account it can't read").not.toContain(TITLE);
-  });
-
-  it("only on this computer's own page of the desktop app, never on My Cloud or a server's page", async () => {
-    f.state.config.onboarding.hintsSeen = [...withTourFinished(undefined), "cloud-setup-hidden"];
-    viewer = { hosted: false, canSave: true }; showWindow(MY_CLOUD); bridgesOn();
-    expect(await relaunch(), "My Cloud").not.toContain(TITLE);
-    viewer = { hosted: true, canSave: true }; showWindow(VPS); bridgesOn();
-    expect(await relaunch(), "a server's page").not.toContain(TITLE);
-    expect(companion).not.toHaveBeenCalled();
-    vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
-    expect(await relaunch(), "a plain browser").not.toContain(TITLE);
-  });
-
-  it("shows on a branded build too, as Settings → Phone & devices explains it there", async () => {
-    f.brand = "file";
-    expect(await launch()).toContain(TITLE);
-  });
-
-  it("is alone in its launch once closed, and behind the Grok Bot popup", async () => {
-    expect(await launch()).toContain(TITLE);
-    press("Not now"); await flush();
-    expect(await settle(), "nothing else in this launch").toBe("");
-    storage.delete(GROK_MOVE_NOTICE); session.clear(); f.state.config.onboarding.hintsSeen = withTourFinished(undefined); storage.delete("phone-app-update:0f8c2a41");
-    const first = await launch();
-    expect(first, "the Grok Bot popup goes first").not.toContain(TITLE);
-    expect(launchNotice()).toBe(GROK_MOVE_NOTICE);
-  });
-
-  it("waits while it can't tell yet, and over a live call", async () => {
-    let answer = (_value: unknown) => {};
-    companion.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
-    expect(await launch(), "nothing lower shows meanwhile").toBe("");
-    answer({ enabled: true, devices, pairing: null }); await flush();
-    expect(await settle()).toContain(TITLE);
-    session.clear(); bridgesOn(); f.state.liveCall = { status: "active" };
-    expect(await launch(), "a live call").toBe("");
   });
 });

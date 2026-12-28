@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { ApiError } from "@/state/api";
 import type { Message } from "@/state/store";
 
@@ -39,8 +38,7 @@ const press = (label: string) => {
 const links = () => [...host.querySelectorAll("a")].map((link) => link.getAttribute("href"));
 
 beforeEach(() => {
-  setLocale("en");
-  (window as { ogb?: unknown }).ogb = { openExternal: fixture.openExternal };
+  (window as { psv?: unknown }).psv = { openExternal: fixture.openExternal };
   fixture.api.mockRejectedValue(new ApiError(SENTENCE, 409, { error: SENTENCE, url: AUTH_URL }));
   host = document.createElement("div");
   document.body.append(host);
@@ -49,7 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
-  delete (window as { ogb?: unknown }).ogb;
+  delete (window as { psv?: unknown }).psv;
   vi.clearAllMocks();
 });
 

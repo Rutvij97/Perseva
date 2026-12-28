@@ -35,7 +35,7 @@ export interface SignInVaultDeps {
   openCard(botId: string, threadId: string, messageId: string): { url: string } | null;
   logins: Pick<VaultStore, "list" | "update">;
   /** The bot and every bot that shares its browser: a sign-in there reaches all of them. */
-  cardBots(botId: string): string[];
+  cardBots(botId: string, threadId?: string): string[];
   settle(botId: string, threadId: string, messageId: string, outcome: "done", saved: { site: string }): Answer;
 }
 
@@ -46,7 +46,7 @@ export function createSignInVaultChoices(deps: SignInVaultDeps) {
     let host = "";
     try { host = card ? new URL(card.url).hostname.toLowerCase() : ""; } catch {}
     if (!host) return [];
-    const bots = deps.cardBots(botId);
+    const bots = deps.cardBots(botId, threadId);
     return deps.logins.list().filter((login) => loginMatchesHost(login, host) && !loginUsableBy(login, bots)).slice(0, CHOICES_MAX);
   };
   return {
@@ -57,7 +57,7 @@ export function createSignInVaultChoices(deps: SignInVaultDeps) {
     use(botId: string, threadId: string, messageId: string, loginId: unknown): Answer {
       const login = choices(botId, threadId, messageId).find((one) => one.id === loginId);
       if (!login) return { status: 404, body: { error: "That saved login is gone, or this sign-in request was already answered." } };
-      if (login.bots !== "all") deps.logins.update(login.id, { bots: [...new Set([...login.bots, ...deps.cardBots(botId)])] });
+      if (login.bots !== "all") deps.logins.update(login.id, { bots: [...new Set([...login.bots, ...deps.cardBots(botId, threadId)])] });
       return deps.settle(botId, threadId, messageId, "done", { site: login.site });
     },
   };

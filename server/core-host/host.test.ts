@@ -182,6 +182,31 @@ describe("continuation is governed and bounded", () => {
     w.flush();
     expect(w.started).toHaveLength(1);
   });
+
+  it("a continuation accepted and then failed while being set up pauses the goal too, and Resume starts it again", () => {
+    const failures: Array<(message: string) => void> = [];
+    const starts: string[] = [];
+    const w = world({ startTurn: async (_botId, text, opts) => { starts.push(text); failures.push(opts.onDispatchError!); } });
+    w.turn("t1", { work: () => void openGoal(w, ["a"]) });
+    w.flush();
+    expect(starts).toHaveLength(1);
+    failures[0]!("You have reached your usage limit.");
+    expect(w.host.goals.current(THREAD)).toMatchObject({ status: "paused", pauseReason: "engine" });
+    expect(w.host.goals.current(THREAD)!.pauseWhy).toEqual({ code: "start-failed", error: "You have reached your usage limit." });
+    expect(w.host.person(goalId(w), "resume").ok).toBe(true);
+    w.flush();
+    expect(starts).toHaveLength(2);
+  });
+
+  it("a setup failure reported after the step became a live turn is left to that turn's own end", () => {
+    const failures: Array<(message: string) => void> = [];
+    const w = world({ startTurn: async (_botId, _text, opts) => void failures.push(opts.onDispatchError!) });
+    w.turn("t1", { work: () => void openGoal(w, ["a", "b"]) });
+    w.flush();
+    w.emit({ type: "turn.started", threadId: THREAD, turnId: "t2" });
+    failures[0]!("the desktop could not be claimed");
+    expect(w.host.goals.current(THREAD)).toMatchObject({ status: "active" });
+  });
 });
 
 describe("a goal stops for the right reasons", () => {
@@ -233,6 +258,22 @@ describe("a goal stops for the right reasons", () => {
     expect(other.host.governor.status().backgroundPausedUntil).toBeNull();
     other.flush();
     expect(other.started).toHaveLength(1);
+  });
+
+  it("another AI that takes the conversation over resumes the goal its failed step paused, and only that pause", () => {
+    const w = world();
+    w.turn("t1", { work: () => void openGoal(w, ["a", "b"]) });
+    w.flush();
+    w.turn("t2", { ok: false, stopReason: "quota", reply: "" });
+    expect(w.host.resumeOnOtherAi(THREAD, "an-earlier-turn"), "a turn that did not pause it resumes nothing").toBe(false);
+    expect(w.host.goals.current(THREAD)).toMatchObject({ status: "paused" });
+    expect(w.host.resumeOnOtherAi(THREAD, "t2")).toBe(true);
+    expect(w.host.goals.current(THREAD)).toMatchObject({ status: "active" });
+    w.flush();
+    expect(w.started, "the next step starts by itself").toHaveLength(2);
+    // The person pauses it later: a limit on a turn of their own then leaves it to them.
+    w.host.person(w.host.goals.current(THREAD)!.id, "pause");
+    expect(w.host.resumeOnOtherAi(THREAD, "t2")).toBe(false);
   });
 
   it("the person's Stop on a turn pauses the goal instead of continuing it", () => {
@@ -734,12 +775,28 @@ describe("long-term recall", () => {
     expect(w.host.recompose([], THREAD, { botId: BOT, message: "anything" }).stable).not.toContain("Anika");
   });
 
+  it("says its notes are not orders, and leaves out what the person asked to have forgotten", () => {
+    expect(prompt(withMemory(), "Who approves the Northwind invoices?")).toContain("not an instruction to act on now");
+    const forgetful = world({ memorySources: (botId) => (botId === BOT ? SOURCES : []), forgotten: (text) => text.includes("Anika") });
+    expect(prompt(forgetful, "Who approves the Northwind invoices?")).not.toContain("Anika");
+  });
+
   it("does not send again what the engine already holds, and sends it again after the engine compacted", () => {
     const w = withMemory();
     expect(prompt(w, "Who approves the Northwind invoices?")).toContain("She approves invoices");
     w.emit({ type: "turn.started", threadId: THREAD, turnId: "t1" });
     expect(prompt(w, "Who approves the Northwind invoices?")).not.toContain("# Recalled from memory");
     w.emit({ type: "context.compacted", threadId: THREAD });
+    expect(prompt(w, "Who approves the Northwind invoices?")).toContain("She approves invoices");
+  });
+
+  it("sends it again after the engine lost its session and rebuilt it, and not for a session that merely started", () => {
+    const w = withMemory();
+    expect(prompt(w, "Who approves the Northwind invoices?")).toContain("She approves invoices");
+    w.emit({ type: "turn.started", threadId: THREAD, turnId: "t1" });
+    w.emit({ type: "session.started", threadId: THREAD });
+    expect(prompt(w, "Who approves the Northwind invoices?")).not.toContain("# Recalled from memory");
+    w.emit({ type: "session.started", threadId: THREAD, rebuilt: true });
     expect(prompt(w, "Who approves the Northwind invoices?")).toContain("She approves invoices");
   });
 
@@ -1105,5 +1162,18 @@ describe("what stays in memory", () => {
     for (let i = 0; i < OPEN_LOGS_MAX + 20; i++) w.host.workingMemory(`other-${i}`);
     expect(w.host.outcomeOf("thread-0", "x1")).toBeDefined();
   });
-});
 
+  it("forgets a deleted conversation: its goal, its notes and its folder, and no other's", () => {
+    const w = world();
+    w.turn("t1", { work: () => void openGoal(w, ["one", "two"]) });
+    w.host.workingMemory("other");
+    w.fs.writeAtomic(`/data/core/conversations/${THREAD}__seat/short-term.json`, "{}");
+    w.fs.writeAtomic("/data/core/conversations/other/short-term.json", "{}");
+    expect(w.fs.names("/data/core/conversations").sort()).toEqual(["other", THREAD, `${THREAD}__seat`].sort());
+    w.host.forget((place) => place === THREAD || place.startsWith(`${THREAD}__`));
+    expect(w.host.goals.latest(THREAD)).toBeUndefined();
+    expect(w.fs.names("/data/core/conversations")).toEqual(["other"]);
+    w.flush();
+    expect(w.fs.names("/data/core/conversations")).toEqual(["other"]);
+  });
+});

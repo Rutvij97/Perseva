@@ -40,10 +40,10 @@ describe("browser dictation", () => {
   });
 
   it("leaves the desktop app on its own helper", () => {
-    const ogb = { platform: "darwin", speechStart: vi.fn() };
-    browser({ ogb });
+    const psv = { platform: "darwin", speechStart: vi.fn() };
+    browser({ psv });
     cacheDesktopCapabilities(initialDesktopCapabilities());
-    expect(dictationBridge()).toBe(ogb);
+    expect(dictationBridge()).toBe(psv);
   });
 
   it("sends the whole text heard so far, settled words first", async () => {

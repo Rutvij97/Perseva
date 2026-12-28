@@ -9,7 +9,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createErrorReportRoutes, createErrorReports } from "../../server/core-host/error-reports.ts";
-import { setLocale } from "@/lib/i18n";
 
 const fx = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/state/store", async (original) => {
@@ -46,7 +45,7 @@ async function page() {
 }
 const card = () => host.querySelector("[data-harness-errors]");
 
-beforeEach(() => { setLocale("en"); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await reactAct(async () => { root.unmount(); }); host.remove(); vi.clearAllMocks(); });
 
 describe("Settings → Harness: when something breaks", () => {

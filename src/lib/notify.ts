@@ -61,7 +61,7 @@ export function showNotification(
       };
     } catch { /* no banner here */ }
   };
-  const desktop = window.ogb?.desktopNotifications;
+  const desktop = window.psv?.desktopNotifications;
   if (!desktop) return shownByPage();
   void desktop.show({
     title, body, tag: options.tag, silent: options.silent === true, picture: options.icon, botId: frame.botId, threadId: frame.threadId,

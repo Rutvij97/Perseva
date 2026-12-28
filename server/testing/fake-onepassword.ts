@@ -42,7 +42,7 @@ export function fakeOnePasswordSdk(options: { token: string; vaults: Record<stri
                 ...field("password", "password", "Concealed", item.password),
                 ...field("otp-1", "one-time password", "Totp", item.totp),
                 ...(item.fields ?? []),
-              ], ...(item.notes === undefined ? {} : { notes: item.notes }) } };
+              ], ...(item.notes === undefined ? {} : { notes: item.notes }), websites: item.urls.map((url) => ({ url })) } };
             }) };
           },
         },

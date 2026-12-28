@@ -39,6 +39,13 @@ it("reveals the drawn card once for each request, and never for a plain visit", 
   expect(f.revealed).toEqual([card, card]);
 });
 
+it("calls the same hooks before and after the session is known, as React requires", () => {
+  render({ focusRequest: 0 });
+  const before = f.index;
+  render({ initialSession: admin, focusRequest: 0 });
+  expect(f.index).toBe(before);
+});
+
 it("waits for the card to be drawn before it counts the request as done", () => {
   render({ focusRequest: 1 });
   expect(f.revealed).toEqual([]);

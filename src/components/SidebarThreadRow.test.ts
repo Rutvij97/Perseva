@@ -1,7 +1,6 @@
 import { createElement, type ComponentProps, type MemoExoticComponent, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatUpdatedAt, nextSnoozeExpiry, orderedSidebarThreads, orderedThreadList, partitionHelperThreads, SidebarThreadRow, stampClock, threadByline, threadOpenerLabel, threadUpdatedLabel, visibleSidebarThreads } from "./SidebarThreadRow";
 
 type ThreadRowProps = ComponentProps<typeof SidebarThreadRow>;
@@ -38,7 +37,6 @@ vi.mock("react", async (importOriginal) => {
 });
 
 beforeEach(() => rowHooks.begin(true));
-afterEach(() => setLocale("en"));
 
 describe("sidebar thread visibility", () => {
   const tasks = Array.from({ length: 10 }, (_, index) => ({ threadId: String(index), title: `Thread ${index}`, ...(index > 7 ? { projectId: "research" } : {}) }));
@@ -305,12 +303,6 @@ describe("threadUpdatedLabel", () => {
       ownerId: "b", current: false, onSelect: vi.fn(), onRename: vi.fn(), onDelete: vi.fn(), locale: "en",
     }));
     expect(markup).toContain(`>${formatUpdatedAt(at)}<`);
-  });
-
-  it("translates through the locale catalog", () => {
-    setLocale("pt-br");
-    expect(threadUpdatedLabel(now - 5 * 60_000, now)).toBe("há 5 min");
-    expect(threadUpdatedLabel(now - 26 * 3_600_000, now)).toBe("ontem");
   });
 });
 

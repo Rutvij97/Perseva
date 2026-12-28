@@ -24,7 +24,7 @@ const button = "ui-button ui-button-primary ui-button-lg mt-5 w-full";
 const fieldLabel = "mt-4 block text-[12px] font-medium text-ink-secondary";
 
 /** Only the desktop app pairs from a link at once; a browser asks, so a sent link cannot sign it in unseen. */
-export function pairsAutomatically(initialCode: string | null, desktop = typeof window !== "undefined" && Boolean(window.ogb?.workspaces)): boolean {
+export function pairsAutomatically(initialCode: string | null, desktop = typeof window !== "undefined" && Boolean(window.psv?.workspaces)): boolean {
   return Boolean(initialCode) && desktop;
 }
 

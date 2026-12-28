@@ -10,6 +10,9 @@ export interface WebhookTrigger {
   botId: string;
   runOn: RoutineRunOn;
   enabled: boolean;
+  /** Its runs work confined: in Ask, with no shell, and what they would keep waits on a card. Absent on one saved
+   * before the setting existed, which runs at its bot's own level. */
+  confined?: boolean;
   createdAt: number;
   updatedAt: number;
   lastReceivedAt?: number;
@@ -48,6 +51,8 @@ export interface WebhookTriggerInput {
   eventTypes?: string[];
   /** 1–50; `null` goes back to the default. */
   maxPendingRuns?: number | null;
+  /** Left out, a new webhook is confined and a changed one keeps what it has. */
+  confined?: boolean;
 }
 
 export interface WebhookVerificationSample {

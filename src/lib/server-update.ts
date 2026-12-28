@@ -1,5 +1,5 @@
 import type { ServerUpdateReason, ServerUpdateStatus } from "../../shared/server-update";
-import type { AppUpdateAnswer } from "@/types/ogb";
+import type { AppUpdateAnswer } from "@/types/psv";
 import type { LocaleKey } from "@/locales";
 import { appVersion } from "./app-links";
 import { t } from "./i18n";

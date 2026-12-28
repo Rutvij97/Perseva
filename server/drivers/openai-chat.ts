@@ -18,7 +18,7 @@ import { ChatToolSessionError, chatToolNotices, mountChatTools, refitChatTools, 
 import { noteToolBudget } from "../tool-budgets.ts";
 import { chatToolLimitFor, chatToolLimitKey } from "../tool-count-limit.ts";
 import { assertImageTransport, chatImageBudget, chatToolImages, chatUserContent, type ChatContentPart } from "./chat-images.ts";
-import { promptHalves, volatileContextNote, withContextNote } from "./prompt-split.ts";
+import { carriedParts, heldAfter, promptHalves, volatileUpdate, volatileUpdateNote, withContextNote, type CarriedParts } from "./prompt-split.ts";
 import { createChatToolApproval, refusal } from "./chat-tool-approval.ts";
 import { ChatProtocolError, ChatReasoningDetails, ChatToolCalls, object, type ChatToolCall } from "./openai-chat-protocol.ts";
 import { completionError, httpErrorDetail, refusedToolCall, refusedToolCallFailure, rejectsReasoningReplay, rejectsToolsParameter, RejectedToolCallError, UnsupportedChatToolsError, UnsupportedReasoningReplayError, type ProviderBody } from "./openai-chat-refusals.ts";
@@ -150,7 +150,7 @@ const stoppedAfter = (count: string) =>
 interface DeliveredUserMessage {
   text: string;
   sent: string;
-  volatile?: string;
+  context?: CarriedParts;
   after: string;
 }
 
@@ -162,7 +162,7 @@ const fingerprint = (text: string) => createHash("sha256").update(text).digest("
 function replayDelivered(
   transcript: ReadonlyArray<{ role: "user" | "assistant"; text: string }>,
   records: readonly DeliveredUserMessage[],
-): { content: Map<number, string>; matched: DeliveredUserMessage[]; volatile: string | undefined } {
+): { content: Map<number, string>; matched: DeliveredUserMessage[]; held: Record<string, string> | null } {
   const found: Array<{ index: number; record: DeliveredUserMessage }> = [];
   let next = records.length - 1;
   for (let index = transcript.length - 1; index >= 0 && next >= 0; index--) {
@@ -179,16 +179,16 @@ function replayDelivered(
     }
   }
   const content = new Map<number, string>();
-  let volatile: string | undefined;
+  let held: Record<string, string> | null = null;
   let budget = MAX_REPLAY_EXTRA_BYTES;
   for (const { index, record } of found) {
     const extra = Buffer.byteLength(record.sent) - Buffer.byteLength(transcript[index]!.text);
     if (extra > budget) break;
     budget -= extra;
     content.set(index, record.sent);
-    if (record.volatile !== undefined) volatile = record.volatile;
+    if (record.context) held = heldAfter(held, record.context);
   }
-  return { content, matched: found.map(({ record }) => record), volatile };
+  return { content, matched: found.map(({ record }) => record), held };
 }
 
 const CORRECTIVE_ROUND = "[Perseva: a tool call in this turn failed (its result is marked ok:false). Re-run the failed operations with corrected inputs where possible, check the results, then give your final answer. Do not report results you did not get.]";
@@ -487,9 +487,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const halves = promptHalves(turn);
     const transcript = turn.transcript ?? [];
     const replay = replayDelivered(transcript, delivered.get(turn.threadId) ?? []);
-    const volatile = halves.volatile.trim();
-    const note = halves.stable === null || (!turn.mentionTurn && replay.volatile === volatile) ? ""
-      : volatileContextNote(volatile, Boolean(replay.volatile));
+    const held = replay.held, update = volatileUpdate(halves.volatile, held, Boolean(turn.mentionTurn)), say = halves.stable === null ? null : update.say;
+    const note = volatileUpdateNote(say, held !== null && Object.values(held).some(Boolean));
     const textOnly = (text: string) => !options.computerUse || seesImages(turn) || !turn.images?.length ? text
       : `${text}\n\n${TEXT_ONLY_ATTACHMENT_NOTE}`;
     const userTurn = note ? { ...turn, text: withContextNote(note, turn.text) } : turn;
@@ -498,7 +497,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const record = {
       text: kept,
       sent: textOnly(withContextNote(note, kept)),
-      ...(note ? { volatile } : {}),
+      ...(say ? { context: carriedParts(update, held) } : {}),
       after: transcript.length ? fingerprint(transcript.at(-1)!.text) : "",
     };
     delivered.delete(turn.threadId);
@@ -954,7 +953,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         ...(options.modelVariants ? { modelVariants: true } : {}), sessionModelSwitch: "in-session", customMcp: options.tools !== false, agentsMcp: options.tools !== false, composioMcp: options.tools !== false,
         dataMcp: options.tools !== false,
         emailMcp: options.tools !== false,
-        deviceMcp: options.tools !== false,
         queueing: true,
         ...(options.tools !== false ? { askTool: { kind: "native" as const, name: ASK_USER_TOOL } } : {}),
         guestTurns: "confined" },

@@ -261,9 +261,9 @@ async function attachStandalone(signal) {
 }
 
 function embeddedSocketPath() {
-  if (process.platform === "win32") return `\\\\.\\pipe\\cua-omb-${process.pid}`;
-  const preferred = path.join(os.tmpdir(), `cua-omb-${process.pid}.sock`);
-  return preferred.length < 100 ? preferred : `/tmp/cua-omb-${process.pid}.sock`;
+  if (process.platform === "win32") return `\\\\.\\pipe\\cua-psv-${process.pid}`;
+  const preferred = path.join(os.tmpdir(), `cua-psv-${process.pid}.sock`);
+  return preferred.length < 100 ? preferred : `/tmp/cua-psv-${process.pid}.sock`;
 }
 
 async function startEmbedded(binary, signal) {

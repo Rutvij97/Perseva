@@ -16,9 +16,9 @@ const HARD_CAP = 2000;
 const LISTED_FROM = 1000;
 
 const LINES: Record<string, number> = {
-  "server/index.ts": 16939,
+  "server/index.ts": 16815,
   "src/state/store.tsx": 3277,
-  "electron/main.mjs": 3391,
+  "electron/main.mjs": 2932,
   "server/store.ts": 2288,
   "src/components/Sidebar.tsx": 1682,
   "server/drivers/claude.ts": 2087,
@@ -60,7 +60,7 @@ const count = (file: string) => readFileSync(new URL(file, ROOT), "utf8").split(
 // listed here and may only get shorter.
 const LONGEST: Record<string, number> = {
   "server/index.ts": 838,
-  "electron/main.mjs": 578,
+  "electron/main.mjs": 439,
 };
 const longest = (file: string) => Math.max(...readFileSync(new URL(file, ROOT), "utf8").split("\n").map((line) => line.length));
 

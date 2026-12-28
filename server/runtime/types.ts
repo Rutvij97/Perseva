@@ -95,6 +95,9 @@ export interface Assignment {
   /** A root that is one step of a room goal run (the run's id): it neither parks nor continues in
    * place and is not run again after a restart. Never changed after begin. */
   goalRunId?: string;
+  /** A root the host started by itself, such as a goal's next step: a restart does not run it again, because the goal
+   * it belonged to pauses at a restart and goes on when its owner resumes it. Never changed after begin. */
+  hostStep?: true;
   status: Status;
   outcome?: Outcome;
   outcomeDetail?: string;

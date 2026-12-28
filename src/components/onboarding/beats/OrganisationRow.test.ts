@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/app-links", async (original) => ({ ...await original<typeof import("@/lib/app-links")>(), ORGANIZATION_PORTAL_ORIGIN: "https://admin.example.test" }));
 import type { ManagedDesktopBridge, ManagedDesktopState } from "../../../../electron/managed-desktop.mjs";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[] }));
 vi.mock("react", async (original) => ({
@@ -103,11 +102,9 @@ beforeEach(() => {
     }),
   };
   vi.stubGlobal("fetch", vi.fn());
-  setLocale("en");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  setLocale("en");
 });
 
 describe("organisation sign-in row in the welcome flow", () => {

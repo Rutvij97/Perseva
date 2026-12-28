@@ -23,7 +23,7 @@ const BOTS = [
 ];
 
 function fixture({ agrees = false, home = true, bots = BOTS, listedStatus = 200, t = nativeText.englishText.t } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "omb-team-bring-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-team-bring-"));
   const handlers = new Map(), asked = [], pairs = [], labels = [];
   const journal = { value: null, read() { return this.value; }, write(next) { this.value = next; } };
   const move = installTeamMove({
@@ -36,7 +36,7 @@ function fixture({ agrees = false, home = true, bots = BOTS, listedStatus = 200,
     account: () => ({ state: () => state, pairTeam: async () => { throw new Error("no team pairing in this test"); } }),
     file: () => join(dir, "send.json"), journalFile: () => join(dir, "moves.json"), journal,
     fetch: async (url, init) => {
-      if (String(url).endsWith("/api/auth/pair")) { labels.push(JSON.parse(init.body).label); return new Response(JSON.stringify({ token: "omb_sess_fixture" }), { status: 200 }); }
+      if (String(url).endsWith("/api/auth/pair")) { labels.push(JSON.parse(init.body).label); return new Response(JSON.stringify({ token: "psv_sess_fixture" }), { status: 200 }); }
       if (String(url).endsWith("/api/bots?messages=0")) return new Response(JSON.stringify({ bots }), { status: listedStatus });
       if (String(url).endsWith("/api/auth/logout")) return new Response("{}", { status: 200 });
       return new Response(JSON.stringify({ url, method: init?.method }), { status: 503 });
@@ -127,37 +127,23 @@ test("its confirm says what the page's confirm says, word for word", () => {
   for (const key of ["teamMove.everyone", "teamMove.goes", "teamMove.private", "teamMove.staysOnMyCloud", "teamMove.noWayBack"]) assert.ok(words.detail.includes(fill(key)), key);
 });
 
-test("the native confirm and IPC refusals follow the app's current language", async () => {
-  const text = nativeText.createNativeText({ saved: "en" });
-  const { handlers, asked, labels, done } = fixture({ t: text.t });
+test("the native confirm and IPC refusals are worded", async () => {
+  const { handlers, asked, labels, done } = fixture();
   try {
     const move = handlers.get("cloud-send:team-bring-move");
     await move(OWN, "atlas-bot-1");
     assert.equal(asked[0].message, "Move Atlas to Acme?");
+    assert.deepEqual(asked[0].buttons, ["Move to Acme", "Cancel"]);
     assert.deepEqual(labels, ["Move to a team"]);
-    text.set("pt-br");
-    await move(OWN, "atlas-bot-1");
-    assert.deepEqual(asked[1], {
-      message: "Mover Atlas para Acme?",
-      detail: [
-        "Todos em Acme podem usar Atlas. Só os administradores de Acme podem alterá-lo.",
-        "Vão com Atlas: instruções, habilidades, arquivos, rotinas e suas conversas com Atlas",
-        "Suas conversas continuam privadas lá: só você pode vê-las.",
-        "Ficam no My Cloud: o que Atlas lembra, suas conexões e o Perseva",
-        "Não é possível desfazer: você não pode mover o bot de volta para o My Cloud.",
-      ].join("\n\n"),
-      buttons: ["Mover para Acme", "Cancelar"],
-    });
-    await assert.rejects(move({}, "atlas-bot-1"), { message: "Abra a equipe para a qual você quer mover o bot." });
-    await assert.rejects(move(OWN, "perseva-bot-1"), { message: "Escolha um dos seus bots para mover." });
+    await assert.rejects(move({}, "atlas-bot-1"), { message: "Open the team you're moving a bot into." });
+    await assert.rejects(move(OWN, "perseva-bot-1"), { message: "Choose one of your bots to move." });
   } finally { done(); }
 });
 
-test("the new My Cloud read uses the app's language for its session and failure", async () => {
-  const text = nativeText.createNativeText({ saved: "pt-br" });
-  const { handlers, labels, done } = fixture({ t: text.t, listedStatus: 503 });
+test("a My Cloud that does not answer the new read is said plainly", async () => {
+  const { handlers, labels, done } = fixture({ listedStatus: 503 });
   try {
-    await assert.rejects(handlers.get("cloud-send:team-bring-move")(OWN, "atlas-bot-1"), { message: "O Cloud não respondeu." });
-    assert.deepEqual(labels, ["Mover para uma equipe"]);
+    await assert.rejects(handlers.get("cloud-send:team-bring-move")(OWN, "atlas-bot-1"), { message: "My Cloud did not answer." });
+    assert.deepEqual(labels, ["Move to a team"]);
   } finally { done(); }
 });

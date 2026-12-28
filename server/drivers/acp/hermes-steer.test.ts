@@ -33,7 +33,7 @@ let recorder: EventRecorder | undefined;
 
 beforeEach(() => {
   ensureDirs();
-  scratch = mkdtempSync(join(tmpdir(), "omb-hermes-steer-"));
+  scratch = mkdtempSync(join(tmpdir(), "psv-hermes-steer-"));
 });
 
 afterEach(async () => {

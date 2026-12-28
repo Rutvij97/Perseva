@@ -1,8 +1,7 @@
-import { createServer, type Server } from "node:net";
-import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createEmailSignIn } from "./account-signin.ts";
+import { startSignInMailbox } from "./testing/sign-in-mailbox.ts";
 import { createSignInMail, SIGNIN_CODE_RESEND_MS, SIGNIN_CODE_TRIES, SIGNIN_CODE_TTL_MS, smtpOptions, type MailMessage } from "./sign-in-mail.ts";
 
 const URL_ = "smtps://signin%40example.test:p%40ss@smtp.example.test:465";
@@ -70,15 +69,14 @@ describe("sign-in codes through the server's own mail server", () => {
     refuse = false;
     expect(await mail.send("her@example.test")).toBe("sent");
     await expect(createSignInMail({ url: "smtp://localhost:25", transport: { sendMail: async () => undefined } }).send("her@example.test"))
-      .rejects.toThrow("OMB_SIGNIN_SMTP_FROM");
+      .rejects.toThrow("PSV_SIGNIN_SMTP_FROM");
   });
 
-  it("is what email sign-in uses when OMB_SIGNIN_SMTP_URL is set: no account service, the allow-list as before", async () => {
+  it("is what email sign-in uses when PSV_SIGNIN_SMTP_URL is set, with the allow-list", async () => {
     const box = mailbox();
     const signIn = createEmailSignIn({
       allow: { admins: ["her@example.test"], members: ["@team.test"] },
-      env: { OMB_SIGNIN_SMTP_URL: URL_, OMB_CONTROL_PLANE_URL: "https://control-plane.invalid" },
-      fetchImpl: async () => { throw new Error("the account service must not be asked"); },
+      env: { PSV_SIGNIN_SMTP_URL: URL_ },
       mailTransport: box.transport,
     });
     expect(await signIn.start("nobody@example.test")).toMatchObject({ ok: false, status: 403 });
@@ -93,48 +91,23 @@ describe("sign-in codes through the server's own mail server", () => {
   });
 
   it("says why when the mail server cannot be used", async () => {
-    const signIn = createEmailSignIn({ allow: { admins: ["her@example.test"], members: [] }, env: { OMB_SIGNIN_SMTP_URL: "smtp://localhost:25" } });
+    const signIn = createEmailSignIn({ allow: { admins: ["her@example.test"], members: [] }, env: { PSV_SIGNIN_SMTP_URL: "smtp://localhost:25" } });
     const refused = await signIn.start("her@example.test");
     expect(refused).toMatchObject({ ok: false, status: 502 });
-    expect(refused.ok ? "" : refused.error).toContain("OMB_SIGNIN_SMTP_FROM");
+    expect(refused.ok ? "" : refused.error).toContain("PSV_SIGNIN_SMTP_FROM");
   });
 });
 
 describe("a real SMTP conversation", () => {
-  let server: Server | undefined;
-  afterEach(() => new Promise<void>((done) => (server ? server.close(() => done()) : done())));
-
   it("delivers the code to a mail server on this machine through nodemailer", async () => {
-    const received: string[] = [];
-    server = createServer((socket) => {
-      let data = false;
-      let buffer = "";
-      socket.write("220 fake.local ESMTP\r\n");
-      socket.on("data", (chunk) => {
-        buffer += chunk.toString("utf8");
-        let end: number;
-        while ((end = buffer.indexOf("\r\n")) >= 0) {
-          const line = buffer.slice(0, end);
-          buffer = buffer.slice(end + 2);
-          if (data) {
-            if (line === ".") { data = false; socket.write("250 queued\r\n"); } else received.push(line);
-            continue;
-          }
-          const verb = line.slice(0, 4).toUpperCase();
-          if (verb === "EHLO") socket.write("250-fake.local\r\n250 8BITMIME\r\n");
-          else if (verb === "DATA") { data = true; socket.write("354 go on\r\n"); }
-          else if (verb === "QUIT") socket.end("221 bye\r\n");
-          else socket.write("250 ok\r\n");
-        }
-      });
-    });
-    await new Promise<void>((ready) => server!.listen(0, "127.0.0.1", ready));
-    const port = (server.address() as AddressInfo).port;
-    const mail = createSignInMail({ url: `smtp://127.0.0.1:${port}`, from: "signin@example.test" });
-    expect(await mail.send("her@example.test")).toBe("sent");
-    const message = received.join("\n");
-    expect(message).toContain("To: her@example.test");
-    const code = /(\d{4}) (\d{4})/.exec(message)!.slice(1).join("");
-    expect(mail.check("her@example.test", code)).toBe("ok");
+    const smtp = await startSignInMailbox();
+    try {
+      const mail = createSignInMail({ url: smtp.url, from: "signin@example.test" });
+      expect(await mail.send("her@example.test")).toBe("sent");
+      expect(smtp.messages[0]).toContain("To: her@example.test");
+      expect(mail.check("her@example.test", smtp.code("her@example.test"))).toBe("ok");
+    } finally {
+      await smtp.close();
+    }
   });
 });

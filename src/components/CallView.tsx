@@ -4,18 +4,16 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AudioLines, Check, ChevronDown, Loader2, Phone, PhoneOff, X } from "lucide-react";
 
-import { useShowThreads } from "@/lib/thread-preferences";
-import { openBot, useStore, visibleMessages, type Bot } from "@/state/store";
+import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
 import { currentCall, deferCallCleanup, endCall, startCall, useOnCall } from "@/lib/call";
 import { CALL_MODES, callModeHint, effectiveCallMode, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
-import { NO, YES } from "../../shared/call-consent";
+import { spokenConsent } from "../../shared/call-consent";
 import { dismissStartPrompt, hangUpLiveCall, isLiveCallRunning, startLiveCall, useLiveMedia } from "@/lib/live-call-media";
 import { t } from "@/lib/i18n";
 import { speaker } from "@/lib/tts";
-import { localSystemVoiceActive } from "@/lib/local-voice";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { pushToTalkKeys, usePushToTalk } from "@/lib/push-to-talk";
 import { BotAvatar } from "./Avatar";
@@ -29,7 +27,6 @@ import { callCapabilityHelp, type CallCapabilityHelp } from "@/lib/call-capabili
 import { onCallStartRequest } from "@/lib/call-start-request";
 import { fishListeningReady, listensHere, speechBridge } from "@/lib/speech";
 import { VoiceSetupDialog } from "./VoiceSetupDialog";
-import { openBotSettings } from "./bot-panel/panel-link";
 import { MENU_SHEET } from "./menu-recipe";
 
 type Phase = "listening" | "sending" | "working" | "speaking";
@@ -88,8 +85,7 @@ export function CallTargetButton({
   /** Told the mode a call starts in, as it starts. */
   onStart?: (mode: CallMode) => void;
 }) {
-  const { state, dispatch } = useStore();
-  const showThreads = useShowThreads();
+  const { state } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const media = useLiveMedia();
   const liveThreadId = liveCapable ? threadId : undefined;
@@ -100,17 +96,13 @@ export function CallTargetButton({
   const liveElsewhere = liveRunning && media.botId !== targetId;
   const onCall = useOnCall() === targetId;
   const active = onCall || onLiveCall;
-  const remoteClient = globalThis.window?.ogb?.remoteClient?.active === true;
   const capabilityHelp = capabilitiesReady
     ? callCapabilityHelp(capabilities, Boolean(speechBridge()?.speechStart), fishListeningReady(state.config))
     : null;
   const supported = capabilitiesReady && !capabilityHelp;
-  const localVoice = localSystemVoiceActive();
-  const configured = localVoice || Boolean(state.config?.tts?.configured);
+  const configured = Boolean(state.config?.tts?.configured);
   const everyTargetHasVoice = voices.length > 0 && voices.every((voice) => Boolean(voice));
-  const voiceReady =
-    localVoice ||
-    (configured && (requireExplicitVoices ? everyTargetHasVoice : Boolean(state.config?.tts?.ready || everyTargetHasVoice)));
+  const voiceReady = configured && (requireExplicitVoices ? everyTargetHasVoice : Boolean(state.config?.tts?.ready || everyTargetHasVoice));
   const turnsHere = !capabilitiesReady || listensHere(capabilities, state.config);
   const mode = effectiveCallMode(useCallMode(), { turnsHere, canLive });
   const liveMode = canLive && mode === "live";
@@ -359,15 +351,10 @@ export function CallTargetButton({
           {voiceSetupRequired && setupBot && (
             <button
               type="button"
-              aria-haspopup={remoteClient ? undefined : "dialog"}
+              aria-haspopup="dialog"
               data-voice-setup-open
               onClick={() => {
                 setHelpOpen(false);
-                if (remoteClient) {
-                  if (setupBot.id !== targetId) openBot(dispatch, setupBot, showThreads);
-                  openBotSettings(dispatch, "voice");
-                  return;
-                }
                 setVoiceSetupOpen(true);
               }}
               className="ui-button ui-button-primary ui-button-md mt-2.5"
@@ -579,8 +566,9 @@ function Call({ bot }: { bot: Bot }) {
           hush();
           return;
         }
-        if (YES.test(said) || NO.test(said)) {
-          const allow = YES.test(said);
+        const decision = spokenConsent(said);
+        if (decision) {
+          const allow = decision === "allow";
           if (allow && open.skill) {
             setHeard("");
             void sayThenListen("Open this chat to review the complete skill before approving it. You can say no now to deny it.");

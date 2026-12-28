@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { asNow } from "../shared/earlier-names.ts";
 import { linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -153,7 +154,8 @@ function loadFresh(): BoatDeletionRecord[] {
       operationIds.add(record.operationId);
     }
   }
-  return journal.records.map(clone);
+  // A deletion recorded before the name's prefix changed is compared with names read as they are written now.
+  return journal.records.map((record) => ({ ...clone(record), name: asNow(record.name, "psv-") }));
 }
 
 function save(records: BoatDeletionRecord[]): void {

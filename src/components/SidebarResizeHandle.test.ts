@@ -3,7 +3,6 @@ import { act, createElement, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { SIDEBAR_WIDTH_KEY } from "@/lib/sidebar-preferences";
 import { AVATARS_BELOW, nextEdgeDrag, SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 
@@ -35,7 +34,6 @@ const pointer = (type: string, at: number) => act(async () => {
 const key = (name: string) => act(async () => { edge().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); });
 
 beforeEach(() => {
-  setLocale("en");
   const saved = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (name: string) => saved.get(name) ?? null, setItem: (name: string, value: string) => { saved.set(name, value); } });
   seen = [];

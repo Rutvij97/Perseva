@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
+import { keepDamagedState } from "./damaged-state.ts";
 
 export const PUBLISHED_TEAMS_FILE = join(DATA_DIR, "published-teams.json");
 
@@ -29,6 +30,7 @@ function load(): Map<string, PublishedTeam> {
       if (entry.success) teams.set(section, entry.data);
     }
   } catch {
+    keepDamagedState(PUBLISHED_TEAMS_FILE);
   }
   return teams;
 }

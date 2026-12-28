@@ -12,7 +12,6 @@ import { openKeySettings } from "./keys/key-focus";
 
 export function NoEngines() {
   const { state, dispatch, refreshInstances } = useStore();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const [rechecking, setRechecking] = useState(false);
   const recheck = async () => {
     setRechecking(true);
@@ -22,23 +21,6 @@ export function NoEngines() {
       setRechecking(false);
     }
   };
-
-  if (remoteClient) {
-    return (
-      <main className="relative flex h-full min-w-0 flex-1 items-center justify-center bg-app px-6">
-        <WindowDragStrip />
-        <div className="max-w-[520px] ui-card p-6 text-center">
-          <h1 className="text-[22px] font-semibold text-ink">{t("noEngines.remote.title")}</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">
-            {t("noEngines.remote.body", { app: productName() })}
-          </p>
-          <button onClick={() => void recheck()} disabled={rechecking} className="ui-button mt-5">
-            {t(rechecking ? "common.checking" : "common.checkAgain")}
-          </button>
-        </div>
-      </main>
-    );
-  }
 
   const engines = state.instances
     .filter((i) => i.install)
@@ -77,7 +59,7 @@ export function NoEngines() {
               <>
                 {subscription.length > 0 && <EngineGroupLabel className="px-1">{t("engines.cloud")}</EngineGroupLabel>}
                 {subscription.map(card)}
-                {api.length > 0 && window.ogb?.remoteClient?.active !== true && (
+                {api.length > 0 && (
                   <button
                     type="button"
                     data-no-engines-api-keys

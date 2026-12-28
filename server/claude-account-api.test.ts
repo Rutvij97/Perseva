@@ -65,7 +65,7 @@ async function idle(id: string) {
 }
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "omb-claude-account-api-"));
+  home = mkdtempSync(join(tmpdir(), "psv-claude-account-api-"));
   dataDir = join(home, ".perseva");
   mkdirSync(dataDir, { recursive: true });
   cli = join(home, "fixture-claude.mjs");
@@ -116,8 +116,8 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       PATH: process.env.PATH,
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir,
-      OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_SSE_HEARTBEAT_MS: "50",
+      HOME: home, USERPROFILE: home, PSV_DATA_DIR: dataDir,
+      PSV_PORT: String(port), PSV_WEBHOOK_PORT: String(port + 1), PSV_SSE_HEARTBEAT_MS: "50",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

@@ -15,6 +15,10 @@ export function createUploadOwners() {
     owns(uploader: string, name: string): boolean {
       return recent.get(name) === uploader;
     },
+    /** Whether someone else holds the name. Nothing is taken by asking. */
+    heldByAnother(uploader: string, name: string): boolean {
+      return recent.has(name) && recent.get(name) !== uploader;
+    },
     /** Takes a name nobody holds yet, and says whether it is this uploader's: a name someone else holds is never taken over. */
     claim(uploader: string, name: string): boolean {
       if (!recent.has(name)) this.note(uploader, name);
@@ -30,5 +34,6 @@ export function uploadsFor(owners: ReturnType<typeof createUploadOwners>) {
     note: (auth: RequestAuth, name: string) => owners.note(uploaderOf(auth), name),
     owns: (auth: RequestAuth, name: string) => owners.owns(uploaderOf(auth), name),
     claim: (auth: RequestAuth, name: string) => owners.claim(uploaderOf(auth), name),
+    heldByAnother: (auth: RequestAuth, name: string) => owners.heldByAnother(uploaderOf(auth), name),
   };
 }

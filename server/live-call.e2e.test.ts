@@ -81,7 +81,7 @@ posixOnly("Live call e2e", () => {
     chmodSync(FAKE_ACP, 0o755);
     chmodSync(FAKE_CODEX, 0o755);
     live = await startFakeOpenAiLive();
-    home = mkdtempSync(join(tmpdir(), "omb-live-call-"));
+    home = mkdtempSync(join(tmpdir(), "psv-live-call-"));
     mkdirSync(join(home, ".perseva"), { recursive: true });
     steerGate = join(home, "steer.gate");
     titleRoutes = join(home, "title-routes.json");
@@ -124,10 +124,10 @@ posixOnly("Live call e2e", () => {
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         HOME: home,
         USERPROFILE: home,
-        OMB_PORT: String(port),
-        OMB_WEBHOOK_PORT: String(port + 1),
-        OMB_OPENAI_LIVE_URL: live.url,
-        OMB_OPENAI_LIVE_KEY: LIVE_KEY,
+        PSV_PORT: String(port),
+        PSV_WEBHOOK_PORT: String(port + 1),
+        PSV_OPENAI_LIVE_URL: live.url,
+        PSV_OPENAI_LIVE_KEY: LIVE_KEY,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -342,36 +342,6 @@ posixOnly("Live call e2e", () => {
       sse.close();
     }
   }, 60_000);
-
-  it("ends a phone's call, and refuses it another, once the companion says it was unpaired", async () => {
-    const bot = await createBot();
-    const phone = { "x-perseva-companion": "1", "x-perseva-companion-device": "phone-e2e" };
-    const sse = await openSse(`${base}/api/events`);
-    try {
-      const before = live.sessions.length;
-      const started = await post("/api/live/session", { botId: bot.id, sdp: SDP, client: "ios" }, phone);
-      expect(started.status).toBe(201);
-      const { call } = started.body as { call: LiveCallState };
-      const session = live.sessions[before];
-      await live.waitForAttach(session.id);
-      await sse.until((frame) => frame.kind === "live.call" && frame.call?.callId === call.callId && frame.call?.status === "live");
-
-      expect(await post("/api/live/device-revoked", {}, { ...phone, "x-perseva-companion-device": "phone-other" }))
-        .toEqual({ status: 200, body: { call: null } });
-      expect(await post("/api/live/device-revoked", {}, phone)).toMatchObject({ status: 200, body: { call: { callId: call.callId } } });
-      await live.waitForCommand(session.id, (c) => c.type === "session.close", 5_000);
-      const ended = await sse.until(
-        (frame) => frame.kind === "live.call" && frame.call?.callId === call.callId && frame.call?.status === "ended",
-        10_000,
-      );
-      expect(ended.call).toMatchObject({ endReason: "signed-out", error: LIVE_COPY.unpaired });
-      const again = await post("/api/live/session", { botId: bot.id, sdp: SDP, client: "ios" }, phone);
-      expect(again.status).toBe(401);
-      await expect.poll(serverOutput, { timeout: 5_000 }).toMatch(/\[live\] call ended .*client=ios .*end=signed-out/);
-    } finally {
-      sse.close();
-    }
-  }, 40_000);
 
   it("never reads back a line a worker relayed into the call's chat as the caller's own", async () => {
     const bot = await createBot();
@@ -621,7 +591,6 @@ posixOnly("Live call e2e", () => {
 // No plan anywhere and no Live key: a phone's call starts once the person's own OpenAI key is in Settings → API keys.
 posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
   const OPENAI_KEY = "sk-fake-api-keys-openai";
-  const phone = { "x-perseva-companion": "1", "x-perseva-companion-device": "phone-byok" };
   let child: ChildProcess;
   let home = "";
   let base = "";
@@ -641,7 +610,7 @@ posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLAUDE, 0o755);
     live = await startFakeOpenAiLive();
-    home = mkdtempSync(join(tmpdir(), "omb-live-byok-"));
+    home = mkdtempSync(join(tmpdir(), "psv-live-byok-"));
     const dataDir = join(home, ".perseva");
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, "config.json"), JSON.stringify({
@@ -657,9 +626,9 @@ posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
       cwd: join(SERVER_DIR, ".."),
       env: {
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
-        HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir,
-        OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1),
-        OMB_OPENAI_LIVE_URL: live.url,
+        HOME: home, USERPROFILE: home, PSV_DATA_DIR: dataDir,
+        PSV_PORT: String(port), PSV_WEBHOOK_PORT: String(port + 1),
+        PSV_OPENAI_LIVE_URL: live.url,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -688,15 +657,14 @@ posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
     const created = await request("POST", "/api/bots", { name: "Ada", modelSelection: { instanceId: "claude", model: "claude-fake" } });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const botId = created.body.bot.id as string;
-    const start = (client: LiveCallState["client"], headers: Record<string, string> = {}) =>
-      request("POST", "/api/live/session", { botId, sdp: SDP, client }, headers);
+    const start = (client: LiveCallState["client"]) => request("POST", "/api/live/session", { botId, sdp: SDP, client });
     const hangUp = async (callId: string, session: { id: string }) => {
       await live.waitForAttach(session.id);
       expect(await request("POST", "/api/live/call/end", { callId })).toMatchObject({ status: 200, body: { call: { status: "ended" } } });
     };
 
-    for (const [client, headers] of [["ios", phone], ["android", {}], ["desktop", {}]] as const) {
-      expect(await start(client, headers), client).toEqual({
+    for (const client of ["ios", "android", "desktop"] as const) {
+      expect(await start(client), client).toEqual({
         status: 409, body: { error: "Live calls use your own OpenAI key. Add it in Settings → API keys.", needsKey: true },
       });
     }
@@ -705,7 +673,7 @@ posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
     const saved = await request("PUT", "/api/config", { openai: { key: OPENAI_KEY } });
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.live).toMatchObject({ configured: true, keySource: "openai" });
-    const fromPhone = await start("ios", phone);
+    const fromPhone = await start("ios");
     expect(fromPhone.status, JSON.stringify(fromPhone.body)).toBe(201);
     expect(live.sessions).toHaveLength(1);
     expect(live.sessions[0]!.key).toBe(OPENAI_KEY);

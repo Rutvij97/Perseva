@@ -4,6 +4,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 
 import { engineMemory } from "../../engine-memory.ts";
+import { FRAME_TOO_LONG, killCliTree, lineReader } from "../../procs.ts";
 import { appendNative } from "../native.ts";
 import { StderrTail } from "./exit-report.ts";
 import { acpRpcError } from "./rpc-error.ts";
@@ -135,26 +136,24 @@ export class AcpHost {
     this.child = child;
     this.key = key;
     this.options = options;
-    let buf = "";
     // decode as UTF-8 across chunk boundaries — a raw `buf += chunk` splits
     // multibyte characters that straddle two reads and corrupts the text
     child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      buf += chunk;
-      let nl;
-      while ((nl = buf.indexOf("\n")) !== -1) {
-        const line = buf.slice(0, nl);
-        buf = buf.slice(nl + 1);
-        if (!line.trim()) continue;
-        let msg: any;
-        try {
-          msg = JSON.parse(line);
-        } catch {
-          continue;
-        }
-        this.#receive(msg);
+    const read = lineReader((line) => {
+      if (!line.trim()) return;
+      let msg: any;
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        return;
       }
+      this.#receive(msg);
+    }, () => {
+      // An engine that never ends a line is broken: it is stopped, and its exit says why.
+      this.stderrTail.write(`${FRAME_TOO_LONG}\n`);
+      void killCliTree(child);
     });
+    child.stdout.on("data", (chunk: string | Buffer) => read(typeof chunk === "string" ? chunk : chunk.toString("utf8")));
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk: string) => this.stderrTail.write(chunk));
     child.on("error", (error) => {

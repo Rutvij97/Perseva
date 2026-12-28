@@ -17,16 +17,16 @@ afterEach(() => {
 
 describe("speechBridge", () => {
   it("is the page's own Fish Audio listener where the engine is fish-audio", () => {
-    vi.stubGlobal("window", { ogb: { speechStart: vi.fn() } });
+    vi.stubGlobal("window", { psv: { speechStart: vi.fn() } });
     cacheDesktopCapabilities(withDictation(FISH));
     expect(speechBridge()).toBe(fishSpeech);
   });
 
   it("is the desktop app's helper everywhere else", () => {
-    const ogb = { speechStart: vi.fn() };
-    vi.stubGlobal("window", { ogb });
+    const psv = { speechStart: vi.fn() };
+    vi.stubGlobal("window", { psv });
     cacheDesktopCapabilities(withDictation(APPLE));
-    expect(speechBridge()).toBe(ogb);
+    expect(speechBridge()).toBe(psv);
   });
 
   it("is nothing in a browser", () => {

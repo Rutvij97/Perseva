@@ -6,7 +6,7 @@ const { join } = posix;
 
 /** A workspace name: DNS label and Unix user suffix at once. */
 export const FLEET_SLUG = /^[a-z][a-z0-9-]{1,30}$/;
-export const FLEET_USER_PREFIX = "omb-";
+export const FLEET_USER_PREFIX = "psv-";
 export const FLEET_FIRST_PORT = 8810;
 export const FLEET_PORT_STRIDE = 10;
 
@@ -34,7 +34,7 @@ export function fleetLayout(root = "/"): FleetLayout {
     unitFile: at("etc", "systemd", "system", "perseva@.service"),
     fenceFile: at("etc", "perseva", "fence.nft"),
     fenceUnitFile: at("etc", "systemd", "system", "perseva-fence.service"),
-    caddyDir: at("etc", "caddy", "omb.d"),
+    caddyDir: at("etc", "caddy", "psv.d"),
     caddyfile: at("etc", "caddy", "Caddyfile"),
     homesDir: at("var", "lib", "perseva"),
     agentUnitFile: at("etc", "systemd", "system", "perseva-fleet.service"),
@@ -161,7 +161,7 @@ export function templateUnit(spec: { node: string; script: string; layout?: Flee
     `EnvironmentFile=${layout.instancesDir}/%i.env`,
     `Environment=HOME=${layout.homesDir}/%i`,
     "Environment=PATH=/usr/local/bin:/usr/bin:/bin",
-    `ExecStart=${spec.node}${strip} ${spec.script} serve --port \${OMB_PORT} --data-dir \${OMB_DATA_DIR} --public-url \${OMB_PUBLIC_URL} --label %i --no-pair`,
+    `ExecStart=${spec.node}${strip} ${spec.script} serve --port \${PSV_PORT} --data-dir \${PSV_DATA_DIR} --public-url \${PSV_PUBLIC_URL} --label %i --no-pair`,
     "Restart=always",
     "RestartSec=3",
     "KillMode=mixed",
@@ -234,13 +234,13 @@ export function caddyImportLine(layout = fleetLayout()): string {
 
 export function instanceEnv(input: { workspace: FleetWorkspace; dataDir: string; licenseKey?: string; portalUrl?: string }): string {
   const lines = [
-    `OMB_DATA_DIR=${input.dataDir}`,
-    `OMB_PORT=${input.workspace.port}`,
-    `OMB_WEBHOOK_PORT=${input.workspace.webhookPort}`,
-    `OMB_PUBLIC_URL=https://${input.workspace.host}`,
+    `PSV_DATA_DIR=${input.dataDir}`,
+    `PSV_PORT=${input.workspace.port}`,
+    `PSV_WEBHOOK_PORT=${input.workspace.webhookPort}`,
+    `PSV_PUBLIC_URL=https://${input.workspace.host}`,
   ];
-  if (input.licenseKey) lines.push(`OMB_LICENSE_KEY=${input.licenseKey}`);
-  if (input.portalUrl) lines.push(`OMB_ADMIN_URL=${input.portalUrl}`, `OMB_ADMIN_WORKSPACE=${input.workspace.slug}`);
+  if (input.licenseKey) lines.push(`PSV_LICENSE_KEY=${input.licenseKey}`);
+  if (input.portalUrl) lines.push(`PSV_ADMIN_URL=${input.portalUrl}`, `PSV_ADMIN_WORKSPACE=${input.workspace.slug}`);
   return lines.join("\n") + "\n";
 }
 
@@ -259,7 +259,7 @@ export interface WorkspaceSeed {
   brandJson?: string;
 }
 
-export const MANAGED_OPENROUTER = "omb-managed-openrouter";
+export const MANAGED_OPENROUTER = "psv-managed-openrouter";
 
 /** The gateway validates assignments too; keep filesystem seeds bounded and literal. */
 export function openRouterModelIds(value: unknown): string[] {
@@ -477,7 +477,7 @@ export function deletePlan(input: { registry: FleetRegistry; slug: string; keepD
  * fetched from the public registry and run as root, and nobody holds that name there for this app. */
 export function upgradePlan(input: { registry: FleetRegistry; source: string }): FleetStep[] {
   const source = input.source.trim();
-  if (!source || source.startsWith("-")) throw new Error("fleet upgrade needs OMB_FLEET_PACKAGE set to the release to install: a tarball path or address");
+  if (!source || source.startsWith("-")) throw new Error("fleet upgrade needs PSV_FLEET_PACKAGE set to the release to install: a tarball path or address");
   const running = Object.values(input.registry.workspaces).filter((workspace) => workspace.status === "running").sort((a, b) => a.slug.localeCompare(b.slug));
   return [
     { kind: "run", argv: ["npm", "install", "-g", source], why: "install the release every workspace runs from" },
@@ -527,7 +527,7 @@ export function describeSteps(steps: FleetStep[]): string[] {
           lines.push(`# Write ${shellQuote(step.path)} mode ${step.mode.toString(8)} as ${step.owner} (use fleet --yes; tenant content omitted)`);
           break;
         }
-        lines.push(`cat > ${shellQuote(step.path)} <<'OMB_EOF'`, step.content.replace(/\n$/, ""), "OMB_EOF", `chmod ${step.mode.toString(8)} ${shellQuote(step.path)}`);
+        lines.push(`cat > ${shellQuote(step.path)} <<'PSV_EOF'`, step.content.replace(/\n$/, ""), "PSV_EOF", `chmod ${step.mode.toString(8)} ${shellQuote(step.path)}`);
         break;
       case "append-once":
         lines.push(`grep -qxF ${shellQuote(step.line)} ${shellQuote(step.path)} || printf '\\n%s\\n' ${shellQuote(step.line)} >> ${shellQuote(step.path)}`);

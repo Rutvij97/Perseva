@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", () => ({ api }));
@@ -23,7 +22,6 @@ async function render() {
 }
 
 beforeEach(() => {
-  setLocale("en");
   vi.useFakeTimers();
   cards = [app("googlecalendar", "Google Calendar"), app("slack", "Slack")];
   authorize = () => ({ url: "https://connect.composio.dev/link/abc" });

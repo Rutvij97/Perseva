@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { PHONE_ARRIVAL_POLL_MS, TeamPhoneCard, type TeamPhone } from "./TeamPhoneCard";
 
 const fixture = vi.hoisted(() => ({ api: vi.fn(), phones: [] as TeamPhone[], current: "s-desktop" as string | null }));
@@ -17,7 +16,6 @@ const rows = () => [...host.querySelectorAll("[data-team-phone]")].map((row) => 
 const removeButtons = () => [...host.querySelectorAll<HTMLButtonElement>("[data-team-phone-remove]")];
 
 beforeEach(() => {
-  setLocale("en");
   fixture.phones = [phone("ph-ada", "Ada's iPhone", "ada@acme.test")];
   fixture.current = "s-desktop";
   fixture.api.mockReset();

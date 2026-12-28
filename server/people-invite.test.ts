@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
-import { startControlPlaneStub, type ControlPlaneStub } from "./testing/control-plane-stub.ts";
+import { startSignInMailbox, type SignInMailbox } from "./testing/sign-in-mailbox.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,7 @@ const BOB = "bob@acme.test";
 
 let home: string;
 let child: ChildProcess;
-let stub: ControlPlaneStub;
+let mail: SignInMailbox;
 let stderr = "";
 
 interface Reply {
@@ -82,7 +82,7 @@ const cookieOf = (reply: Reply): string => {
 async function signIn(email: string, label: string): Promise<{ reply: Reply; cookie: string }> {
   const started = await remote("/api/auth/email/start", { body: { email } });
   if (started.status !== 200) return { reply: started, cookie: "" };
-  const reply = await remote("/api/auth/email/verify", { body: { email, code: stub.otp, label } });
+  const reply = await remote("/api/auth/email/verify", { body: { email, code: mail.code(email), label } });
   return { reply, cookie: cookieOf(reply) };
 }
 
@@ -90,8 +90,8 @@ const as = (cookie: string) => (path: string, init: CallInit = {}) => remote(pat
 
 beforeAll(async () => {
   port = await freePortBlock([0, 1]);
-  stub = await startControlPlaneStub();
-  home = mkdtempSync(join(tmpdir(), "omb-people-invite-"));
+  mail = await startSignInMailbox();
+  home = mkdtempSync(join(tmpdir(), "psv-people-invite-"));
   const staticDir = join(home, "static");
   mkdirSync(join(home, ".perseva"), { recursive: true });
   mkdirSync(join(staticDir, "assets"), { recursive: true });
@@ -105,13 +105,14 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(port),
-      OMB_WEBHOOK_PORT: String(port + 1),
-      OMB_STATIC_DIR: staticDir,
-      OMB_PUBLIC_URL: `https://${HOST}`,
-      OMB_ENVIRONMENT_LABEL: "acme",
-      OMB_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
-      OMB_CONTROL_PLANE_URL: stub.url,
+      PSV_PORT: String(port),
+      PSV_WEBHOOK_PORT: String(port + 1),
+      PSV_STATIC_DIR: staticDir,
+      PSV_PUBLIC_URL: `https://${HOST}`,
+      PSV_ENVIRONMENT_LABEL: "acme",
+      PSV_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
+      PSV_SIGNIN_SMTP_URL: mail.url,
+      PSV_SIGNIN_SMTP_FROM: "signin@example.test",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -135,7 +136,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (child) await waitForExit(child, { signal: "SIGTERM" });
-  if (stub) await stub.close();
+  if (mail) await mail.close();
   if (home) await removeTempDir(home);
 });
 
@@ -155,7 +156,7 @@ describe("adding people to a hosted workspace", () => {
     expect(saved.status).toBe(200);
     expect((await owner("/api/config")).body.signIn).toEqual({ admins: [ADA], members: [] });
     expect((await remote("/.well-known/perseva/environment")).body.capabilities.emailSignIn).toBe(true);
-    expect(stub.calls).not.toContain("POST /api/auth/email-otp/send-verification-otp");
+    expect(mail.messages).toHaveLength(0);
   });
 
   it("lets that admin sign in and invite a member the way the People card does", async () => {
@@ -209,7 +210,7 @@ describe("adding people to a hosted workspace", () => {
     const refused = await remote("/api/auth/email/start", { body: { email: BOB } });
     expect(refused.status).toBe(403);
     expect(refused.body.error).toMatch(/not on this server's sign-in list/);
-    expect(stub.calls.filter((c) => c === "POST /api/auth/email-otp/send-verification-otp")).toHaveLength(3);
+    expect(mail.messages).toHaveLength(3);
   });
 
   it("immediately revokes every removed account device and its tickets, without reviving them on reinvitation", async () => {

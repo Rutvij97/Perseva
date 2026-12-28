@@ -17,7 +17,7 @@ let show: ((question: Question) => void) | null = null;
  * ConfirmQuestions is mounted, the system's box asks. */
 export function askToConfirm(message: string, { danger = false, label }: { danger?: boolean; label?: string } = {}): Promise<boolean> {
   const present = show;
-  if (!present) return Promise.resolve(window.ogb?.confirm ? window.ogb.confirm(message) : window.confirm(message));
+  if (!present) return Promise.resolve(window.psv?.confirm ? window.psv.confirm(message) : window.confirm(message));
   const [, title = message, body = ""] = /^(.*?[?？])\s+(.+)$/s.exec(message) ?? [];
   return new Promise((answer) => present({ title, body, danger, label, answer }));
 }

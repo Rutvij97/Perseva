@@ -3,14 +3,21 @@ import { MAX_QUESTION_TEXT } from "../shared/ask-question.ts";
 import { HELD_SECRET_MASK, redactSecrets, redactSecretsInText } from "./redact.ts";
 
 export function toolDetailPreview(value: unknown): string | undefined {
-  if (value === undefined) return undefined;
+  return toolPreview(value).text;
+}
+
+/** A tool result as a chat row shows it, and whether that is all of it: `whole` is false once anything was left out or cut. */
+export function toolPreview(value: unknown): { text?: string; whole: boolean } {
+  if (value === undefined) return { whole: true };
+  let whole = true;
+  const left = (note: string) => { whole = false; return note; };
   let budget = 200;
   let textBudget = 256_000;
   const bounded = (item: unknown, depth = 0): unknown => {
-    if (--budget < 0 || depth > 6) return "[additional data omitted]";
+    if (--budget < 0 || depth > 6) return left("[additional data omitted]");
     if (typeof item === "string") {
-      if (item.length > textBudget) return "[large content omitted]";
-      if (/^data:[^,\s]+;base64,/i.test(item)) return "[binary content omitted]";
+      if (item.length > textBudget) return left("[large content omitted]");
+      if (/^data:[^,\s]+;base64,/i.test(item)) return left("[binary content omitted]");
       if (/^\s*[[{]/.test(item)) {
         try { return bounded(JSON.parse(item), depth + 1); }
         catch {}
@@ -20,23 +27,23 @@ export function toolDetailPreview(value: unknown): string | undefined {
     }
     if (typeof item === "bigint") return String(item);
     if (item === null || typeof item !== "object") return item;
-    if (Array.isArray(item)) return item.slice(0, 40).map((child) => bounded(child, depth + 1)).concat(item.length > 40 ? ["[additional items omitted]"] : []);
+    if (Array.isArray(item)) return item.slice(0, 40).map((child) => bounded(child, depth + 1)).concat(item.length > 40 ? [left("[additional items omitted]")] : []);
     const entries = Object.entries(item);
     const result: Record<string, unknown> = Object.create(null);
     for (const [key, child] of entries.slice(0, 40)) {
       result[key] = /token|secret|password|passwd|cookie|authorization|api.?key|(^|[_.-])keys?$/i.test(key)
         ? "[redacted]"
         : /^(data|base64|blob)$/i.test(key) && typeof child === "string"
-          ? "[binary content omitted]"
+          ? left("[binary content omitted]")
           : bounded(child, depth + 1);
     }
-    if (entries.length > 40) result["…"] = "[additional fields omitted]";
+    if (entries.length > 40) result["…"] = left("[additional fields omitted]");
     return result;
   };
   const safe = redactSecrets(bounded(value));
   const text = typeof safe === "string" ? safe : JSON.stringify(safe, null, 2);
-  if (!text?.trim() || text === "{}" || text === "[]") return undefined;
-  return text.length > 6_000 ? `${text.slice(0, 6_000)}\n[… preview shortened]` : text;
+  if (!text?.trim() || text === "{}" || text === "[]") return { whole };
+  return text.length > 6_000 ? { text: `${text.slice(0, 6_000)}\n[… preview shortened]`, whole: false } : { text, whole };
 }
 
 export const COMMAND_SUMMARY_MAX = 200;

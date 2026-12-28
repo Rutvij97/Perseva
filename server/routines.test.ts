@@ -22,7 +22,7 @@ const routineTurn = (id: string, name: string, text: string, trigger: "schedule"
   `[${trigger === "schedule" ? "Scheduled routine" : "Routine"} ${JSON.stringify(name)} — do this now:]\nTrigger id: ${id}\n${text}`;
 
 function tempFile() {
-  const dir = mkdtempSync(join(tmpdir(), "omb-routines-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-routines-"));
   dirs.push(dir);
   return join(dir, "routines.json");
 }
@@ -1089,6 +1089,16 @@ describe("persistent routine results destinations", () => {
     expect(h.taskTitles).toEqual([]);
     expect(h.started).toEqual([expect.objectContaining({ botId: "perseva-1", threadId: "chosen" })]);
     expect(h.manager.listRuns()[0]).toMatchObject({ status: "running", threadId: "chosen" });
+  });
+
+  it("does not start an event's waiting run once its bot has lost the app, and still starts the others", async () => {
+    const h = harness();
+    h.options.eventRefusal = (id) => (id === "lost" ? "Its bot no longer has access to this app" : undefined);
+    for (const id of ["lost", "kept"]) h.manager.enqueueWebhook({ webhookId: id, webhookName: id, prompt: "Incoming", botId: "perseva-1", runOn: "perseva", deliveryId: `delivery-${id}`, receivedAt: Date.now(), eventSource: "app" });
+    await h.manager.tick();
+    expect(h.started).toHaveLength(1);
+    expect(h.manager.listRuns().map((run) => [run.webhookId, run.status]).sort()).toEqual([["kept", "running"], ["lost", "cancelled"]]);
+    expect(h.manager.listRuns().find((run) => run.webhookId === "lost")?.error).toContain("no longer has access");
   });
 
   it("does not route webhook or room-goal executions through bot results tasks", async () => {

@@ -87,7 +87,37 @@ export function supported(evidence: Evidence, conversation: Conversation): boole
 
 /** A proposed skill text that carries something that must never be kept in one. */
 const SECRET = /(?:\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\bxox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:password|passwd|api[_-]?key|secret|token)\s*[:=]\s*["']?[^\s"']{8,})/i;
-export const holdsSecret = (text: string): boolean => SECRET.test(text);
+/** A spoken secret ("the password is Tr1ckY!", "PIN: 4821"): the word, then a value no ordinary sentence has there. */
+const SAID = /\b(?:password|passwd|passphrase|passcode)\s+(?:is|was|=)\s+["']?(?=\S*[\d!@#$%^&*])\S{6,}|\b(?:pin|cvv|cvc|cvv2|otp|security code|passcode)\b\s*(?:is|[:=])\s*["']?\d{3,8}\b/i;
+const CARD_RUN = /(?<![\d.])\d(?:[ -]?\d){12,18}(?![\d.])/g;
+const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g;
+
+/** The check every payment card number passes, so a phone number or an order id of the same length is not one. */
+function luhn(digits: string): boolean {
+  let sum = 0;
+  for (let at = digits.length - 1, double = false; at >= 0; at -= 1, double = !double) {
+    const digit = digits.charCodeAt(at) - 48;
+    sum += double ? (digit > 4 ? digit * 2 - 9 : digit * 2) : digit;
+  }
+  return sum % 10 === 0 && !/^(\d)\1+$/.test(digits);
+}
+
+/** A bank account number in the international form, by its own check digits. */
+function iban(found: string): boolean {
+  const plain = found.replace(/ /g, "");
+  if (plain.length < 15 || plain.length > 34) return false;
+  let rest = 0;
+  for (const char of plain.slice(4) + plain.slice(0, 4)) {
+    const code = char.charCodeAt(0);
+    for (const digit of String(code >= 65 ? code - 55 : code - 48)) rest = (rest * 10 + digit.charCodeAt(0) - 48) % 97;
+  }
+  return rest === 1;
+}
+
+/** A credential, a password said in words, a payment card or a bank account number: nothing a skill may carry. */
+export const holdsSecret = (text: string): boolean => SECRET.test(text) || SAID.test(text)
+  || (text.match(CARD_RUN) ?? []).some((run) => luhn(run.replace(/[ -]/g, "")))
+  || (text.match(IBAN) ?? []).some(iban);
 
 export interface Proposed {
   name: string;
@@ -107,9 +137,10 @@ export function misplaced(change: Proposed): Extract<Refusal, "no-kind" | "wrong
 
 /**
  * The changes that stand, in the order proposed, and why each other one does not. A wrong-step change must update a
- * skill, since there is no step to mend in a skill that does not exist yet.
+ * skill, since there is no step to mend in a skill that does not exist yet. `credential`: the host's own check for a
+ * credential's shape, on top of the few written here, so a skill is held to the same list everything else is masked with.
  */
-export function admit<T extends Proposed & { action: "create" | "update" }>(changes: readonly T[], conversation: Conversation): { kept: T[]; refused: { change: T; why: Refusal }[] } {
+export function admit<T extends Proposed & { action: "create" | "update" }>(changes: readonly T[], conversation: Conversation, credential: (text: string) => boolean = () => false): { kept: T[]; refused: { change: T; why: Refusal }[] } {
   const kept: T[] = [];
   const refused: { change: T; why: Refusal }[] = [];
   for (const change of changes) {
@@ -118,7 +149,7 @@ export function admit<T extends Proposed & { action: "create" | "update" }>(chan
     if (!evidence || (evidence.kind === "wrong_step" && change.action !== "update") || (change.kind === "working" && evidence.kind !== "correction")) refused.push({ change, why: "no-evidence" });
     else if (!supported(evidence, conversation)) refused.push({ change, why: "not-in-conversation" });
     else if (misplaced(change)) refused.push({ change, why: misplaced(change)! });
-    else if (holdsSecret(change.skillMd)) refused.push({ change, why: "secret" });
+    else if ([change.name, change.skillMd].some((text) => holdsSecret(text) || credential(text))) refused.push({ change, why: "secret" });
     else if (kept.length >= CHANGES_PER_REVIEW) refused.push({ change, why: "over-the-limit" });
     else kept.push(change);
   }

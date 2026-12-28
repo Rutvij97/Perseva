@@ -1,13 +1,16 @@
 // Selection matching is adapted from T3 Code's assistantTextSelection.ts
 // (Copyright 2026 T3 Tools Inc., MIT License; see third_party/t3-code/LICENSE).
+import { earlierForms } from "../../shared/earlier-names.ts";
 
 export const CITATION_MAX_QUOTE_LENGTH = 12_000;
 export const CITATION_MAX_COMMENT_LENGTH = 4_000;
 const CITATION_CONTEXT_LENGTH = 64;
-const CITATION_MARKER = "<!--omb-citation-v1:";
-const CITATION_MARKER_RE = /<!--omb-citation-v1:([A-Za-z0-9_-]{1,100000})-->/g;
+const CITATION_MARKER = "<!--psv-citation-v1:";
+// A message kept from before the marker had this name carries its earlier spelling, and is read the same.
+const MARKERS = [CITATION_MARKER, ...earlierForms(CITATION_MARKER)].join("|");
+const CITATION_MARKER_RE = new RegExp(`(?:${MARKERS})([A-Za-z0-9_-]{1,100000})-->`, "g");
 // No length cap here: a marker too long to decode must still never reach a report.
-const CITATION_MARKER_LINE_RE = /<!--omb-citation-v1:[A-Za-z0-9_-]+-->\n?/g;
+const CITATION_MARKER_LINE_RE = new RegExp(`(?:${MARKERS})[A-Za-z0-9_-]+-->\\n?`, "g");
 
 export type CitationSource = {
   ownerType: "bot" | "group";

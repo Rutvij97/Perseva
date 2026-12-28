@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import {
@@ -44,8 +44,14 @@ const MAX_DIR_ENTRIES = 400;
 
 function readText(path: string): string | null {
   try {
-    if (statSync(path).size > MAX_FILE_BYTES) return null;
-    return readFileSync(path, "utf8");
+    // Non-blocking, and read only if it is a file: a pipe left under one of these names would hold the whole server.
+    const fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    try {
+      const info = fstatSync(fd);
+      return info.isFile() && info.size <= MAX_FILE_BYTES ? readFileSync(fd, "utf8") : null;
+    } finally {
+      closeSync(fd);
+    }
   } catch {
     return null;
   }

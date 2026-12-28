@@ -27,7 +27,7 @@ const standup: CalendarEvent = {
 
 function setup(options: { hosted?: boolean; needsYou?: NeedsYouItem[]; language?: string; ideas?: string[] } = {}) {
   let watching = true;
-  const dir = mkdtempSync(join(tmpdir(), "omb-brief-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-brief-"));
   dirs.push(dir);
   let now = Date.parse("2026-10-22T08:00:00Z");
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
@@ -155,48 +155,6 @@ describe("the brief", () => {
     expect(JSON.stringify(today.widget!.root)).not.toContain(ENGLISH_BRIEF.intro);
   });
 
-  it("speaks the language set in Settings, dates included", async () => {
-    const s = setup({ language: "pt-BR", needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    await s.brief.active("desktop", "UTC");
-    s.notified.length = 0;
-    s.items.set("chk-1", { mail: [ada], prep: [] });
-    await s.brief.consume(s.watchRun("chk-1", '{"important": [{"id": "m1", "why": "Ada precisa dos números.", "needsReply": true}], "prep": []}'), "turn-1");
-    const root = s.rows().findLast((message) => message.serverCard && message.widget?.root.title === "Seu resumo")!.widget!.root as WidgetRoot;
-    const shown = JSON.stringify(root);
-    expect(shown).toContain("quinta-feira, 22 de outubro");
-    expect(shown).toContain("Precisa da sua atenção");
-    expect(shown).toContain("Aguardando sua resposta · Ada precisa dos números.");
-    expect(shown).toContain("Sessão encerrada em Claude");
-    expect(shown).not.toMatch(/Needs you|Waiting on your reply|Thursday/);
-    expect(widgetActions(root).map((entry) => entry.label)).toEqual(expect.arrayContaining(["Criar rascunho de resposta para Ada", "Abrir no Gmail", "Dispensar o e-mail de Ada"]));
-    expect(s.notified).toEqual(["Seu resumo: 2 precisam de você"]);
-  });
-
-  it("follows the language the person's app shows over the server's, and switches today's card in place", async () => {
-    const s = setup({ language: "pt-br", needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    await s.brief.active("desktop", "UTC", "es");
-    const title = () => s.rows().findLast((message) => message.serverCard)!.widget!.root.title;
-    const first = s.rows().findLast((message) => message.serverCard)!.id;
-    expect(title()).toBe("Tu resumen");
-    s.advance(2 * MINUTE);
-    expect(await s.brief.active("desktop", "UTC", "de")).toEqual({ returned: false });
-    expect(title()).toBe("Dein Überblick");
-    expect(s.rows().filter((message) => message.serverCard).map((message) => message.id)).toEqual([first]);
-    s.restart();
-    await s.brief.refresh();
-    expect(title()).toBe("Dein Überblick");
-  });
-
-  it("does not tell the person again about the same rows when only the language changed", async () => {
-    const options = { language: "es", needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] as NeedsYouItem[] };
-    const s = setup(options);
-    await s.brief.active("desktop", "UTC");
-    expect(s.notified).toEqual(["Tu resumen: 1 te necesita"]);
-    options.language = "de";
-    await s.brief.refresh();
-    expect(s.rows().findLast((message) => message.serverCard)!.widget!.root.title).toBe("Dein Überblick");
-    expect(s.notified).toHaveLength(1);
-  });
   it("a watch run's answer becomes rows and a prep card, and tells the person once", async () => {
     const s = setup();
     await s.brief.active("desktop", "UTC");

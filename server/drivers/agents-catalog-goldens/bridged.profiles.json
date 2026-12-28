@@ -756,5 +756,33 @@
       "find_tool",
       "use_tool"
     ]
+  },
+  "default+no-long-commands": {
+    "bytes": 21020,
+    "sha256": "010a437dfa5fa42b83c2b770c9eed679ef82f3a55122f54f72802f0f3c30eb73",
+    "tools": [
+      "tool_result_read",
+      "list_room_targets",
+      "coordinate_bots",
+      "list_bots",
+      "list_rooms",
+      "select_computer",
+      "attach_file",
+      "post_to_room",
+      "request_credential",
+      "request_sign_in",
+      "fill_login",
+      "message_person",
+      "memory_update",
+      "goal_open",
+      "goal_items",
+      "goal_finish",
+      "goal_read",
+      "note",
+      "remember_thing",
+      "soul_update",
+      "find_tool",
+      "use_tool"
+    ]
   }
 }

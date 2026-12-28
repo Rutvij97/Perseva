@@ -24,9 +24,9 @@ const runner: HostFacts = { runner: { layout: "installer", dir: "/opt/perseva", 
 
 /** The two folders the installer's compose.yaml gives the server, as the runner leaves them, and a data folder. */
 function host(options: { runnerFile?: string | null; last?: string; writable?: boolean } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "omb-server-update-"));
+  const root = mkdtempSync(join(tmpdir(), "psv-server-update-"));
   dirs.push(root);
-  const dir = join(root, "omb-update");
+  const dir = join(root, "psv-update");
   const data = join(root, "data");
   mkdirSync(join(dir, "request"), { recursive: true });
   mkdirSync(join(dir, "status"), { recursive: true });
@@ -80,7 +80,7 @@ describe("the button's state", () => {
     expect(status({})).toEqual({
       mode: "button", current: "0.1.150", latest: "0.1.151", available: true, activeTurns: 2,
       command: "cd /opt/perseva && sudo ./update.sh", rollback: "cd /opt/perseva && sudo ./update.sh --rollback",
-      logs: "cd /opt/perseva && sudo docker compose logs --tail 50 omb", setup: "cd /opt/perseva && sudo ./update-runner.sh --install",
+      logs: "cd /opt/perseva && sudo docker compose logs --tail 50 psv", setup: "cd /opt/perseva && sudo ./update-runner.sh --install",
     });
     expect(status({ facts: { ...runner, runner: { ...runner.runner!, held: true } } }).mode).toBe("held");
   });

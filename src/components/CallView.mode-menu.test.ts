@@ -72,7 +72,7 @@ function pressPhone(onStart: (mode: CallMode) => void) {
 beforeEach(() => {
   fixture.liveConfigured = true;
   fixture.liveCall = null;
-  vi.stubGlobal("window", { ogb: { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } });
+  vi.stubGlobal("window", { psv: { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } });
   configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
 });
 afterEach(() => {

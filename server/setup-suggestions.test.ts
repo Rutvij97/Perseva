@@ -84,7 +84,7 @@ describe("what is sent", () => {
     expect(long.endsWith("word")).toBe(true);
   });
 
-  it("asks only when there is something to go on, or the fixed answers are not in the app's language", () => {
+  it("asks only when there is something to go on", () => {
     const nothing: SuggestionBasis = { otherJobs: [], language: "English", languageCode: "en", canBrowse: true };
     expect(isPickedBotName("Pesto")).toBe(true);
     expect(isPickedBotName("Pesto 2")).toBe(true);
@@ -96,14 +96,7 @@ describe("what is sent", () => {
     }
     expect(worthAsking(nothing, { known: ["Gmail"] })).toBe(true);
     expect(worthAsking(nothing, { known: [], later: new Promise(() => {}) })).toBe(true);
-    expect(hasSetupChoices("es")).toBe(true);
-    expect(worthAsking({ ...nothing, languageCode: "es" }, null)).toBe(false);
-    expect(hasSetupChoices("de")).toBe(false);
-    expect(hasSetupChoices("zh-tw")).toBe(true);
-    expect(setupChoices("zh-hant")).toEqual([
-      "研究與深入探討主題", "幫我留意各種事情", "電子郵件、行事曆和訊息", "預約、購物和跑腿", "資料、試算表和報告",
-    ]);
-    expect(worthAsking({ ...nothing, languageCode: "de" }, null)).toBe(true);
+    expect(hasSetupChoices("en")).toBe(true);
   });
 
   it("sends a typed name, the title, the department and what the other bots do, and on a shared place no About me or other bots", () => {

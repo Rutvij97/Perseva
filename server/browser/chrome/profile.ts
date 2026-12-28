@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
+import { keptUnder } from "../../../shared/earlier-names.ts";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-/** Every Chrome-related file OMB keeps lives under `<data dir>/browser`. */
+/** Every Chrome-related file PSV keeps lives under `<data dir>/browser`. */
 export function browserRoot(dataDir: string): string {
   return join(dataDir, "browser");
 }
@@ -62,10 +63,11 @@ export interface ProfileRecord {
   migratedFrom?: string;
 }
 
-const RECORD_FILE = "omb-profile.json";
+const RECORD_FILE = "psv-profile.json";
 
 export function readProfileRecord(dir: string): ProfileRecord | null {
-  const record = readJson(join(dir, RECORD_FILE)) as ProfileRecord | null;
+  // A profile made before its record had this name keeps the record it has until the next write.
+  const record = keptUnder(RECORD_FILE, (name) => readJson(join(dir, name))) as ProfileRecord | null | undefined ?? null;
   return record && typeof record.key === "string" ? record : null;
 }
 

@@ -2,7 +2,6 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "../lib/i18n";
 import { ChatMarkdown } from "./ChatMarkdown";
 
 // These are Advanced mode's per-block header controls; Simple mode's plate is tested in ChatMarkdown.test.ts.
@@ -23,7 +22,6 @@ describe("individual Markdown block actions", () => {
   const text = `Outside the blocks.\n\n\`\`\`text\n${plain}\n\`\`\`\n\nBetween the blocks.\n\n\`\`\`typescript\n${code}\n\`\`\``;
 
   beforeEach(async () => {
-    setLocale("en");
     writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     host = document.createElement("div");
     document.body.append(host);

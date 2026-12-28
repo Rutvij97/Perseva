@@ -1,7 +1,7 @@
 import type { GroupDefaultResponder } from "./store.ts";
 
 /** How long a room waits for a bot that is busy elsewhere before it goes on without it. */
-export const GROUP_GOAL_WAIT_MAX_MS = Math.max(1_000, Number(process.env.OMB_GOAL_WAIT_MAX_MS) || 30 * 60_000);
+export const GROUP_GOAL_WAIT_MAX_MS = Math.max(1_000, Number(process.env.PSV_GOAL_WAIT_MAX_MS) || 30 * 60_000);
 
 export interface GoalRunMember {
   id: string;

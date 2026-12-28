@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 
 const storeFixture = vi.hoisted(() => ({ config: null as unknown }));
 vi.mock("@/state/store", async (importOriginal) => {
@@ -53,15 +52,13 @@ const cloudVm: LocalVmInventoryInstance = {
 
 const ownedCloudComputer: CloudComputerInventoryInstance = {
   boxId: "provider-id-must-not-render",
-  name: "ogb-current0-a1b2c3",
+  name: "psv-current0-a1b2c3",
   state: "ready",
   ownerBotId: "current-owner",
   ownerName: "Research",
   orphaned: false,
   inUse: false,
 };
-
-afterEach(() => setLocale("en"));
 
 describe("computer inventory request wiring", () => {
   it("keeps every mount and refresh request observation-only", () => {
@@ -266,7 +263,7 @@ describe("cloud computer inventory UI", () => {
         ownedCloudComputer,
         {
           boxId: "another-provider-id",
-          name: "ogb-orphaned-abcdef",
+          name: "psv-orphaned-abcdef",
           state: "archived",
           ownerBotId: null,
           ownerName: null,
@@ -282,7 +279,7 @@ describe("cloud computer inventory UI", () => {
     expect(markup).toContain("Its bot no longer exists");
     expect(markup).toContain("Running");
     expect(markup).toContain("Sleeping");
-    expect(markup).toContain("ogb-current0-a1b2c3");
+    expect(markup).toContain("psv-current0-a1b2c3");
     expect(markup).not.toMatch(/provider-id-must-not-render|another-provider-id|desktopUrl|password|token=/);
   });
 
@@ -368,24 +365,6 @@ describe("cloud computer inventory UI", () => {
 
       expect(result.instances).toEqual([{ ...ownedCloudComputer, state: "removing" }]);
       expect(result.overrides).toEqual({ [ownedCloudComputer.boxId]: "deleting" });
-    }
-  });
-
-  it("keeps cloud badge meaning and delete requests stable when the language changes", () => {
-    const englishPlan = cloudComputerActionPlan("delete", ownedCloudComputer);
-    for (const [locale, running, sleeping] of [
-      ["pt-br", "Em execução", "Dormindo"],
-      ["ja", "実行中", "スリープ中"],
-    ]) {
-      setLocale(locale);
-      expect(renderCard({ instances: [ownedCloudComputer] }))
-        .toContain(`bg-success/15 text-success">${running}</span>`);
-      expect(renderCard({ instances: [{ ...ownedCloudComputer, state: "archived" }] }))
-        .toContain(`bg-control text-ink-secondary">${sleeping}</span>`);
-      const translatedPlan = cloudComputerActionPlan("delete", ownedCloudComputer);
-      expect(translatedPlan.confirmation).not.toBe(englishPlan.confirmation);
-      expect(translatedPlan.confirmation).toContain(ownedCloudComputer.ownerName);
-      expect(translatedPlan.request).toEqual(englishPlan.request);
     }
   });
 
@@ -556,19 +535,9 @@ describe("VPS computer inventory UI", () => {
     expect(vpsComputerInventoryState({ ...ownedVps, state: "dead" })).toBe("Needs attention");
     expect(vpsComputerInventoryState({ ...ownedVps, inUse: true })).toBe("In use");
   });
-
-  it("keeps running and paused VPS badge colors when labels are translated", () => {
-    setLocale("pt-br");
-    const running = renderCard({ instances: [ownedVps] });
-    expect(running).toContain('bg-success/15 text-success">Em execução</span>');
-    expect(running).toContain("Remover");
-    expect(running).not.toContain(">Remove</button>");
-    expect(renderCard({ instances: [{ ...ownedVps, state: "paused" }] }))
-      .toContain('bg-control text-ink-secondary">Pausado</span>');
-  });
 });
 
-describe("Settings → Computers on an OMB Cloud home", () => {
+describe("Settings → Computers on an PSV Cloud home", () => {
   afterEach(() => { storeFixture.config = null; });
   const cards = () => [...renderToStaticMarkup(createElement(LocalComputerSection)).matchAll(/<div class="text-\[15px\] font-semibold text-ink[^"]*">([^<]+)<\/div>/g)].map((match) => match[1]);
 

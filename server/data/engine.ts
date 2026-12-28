@@ -8,6 +8,7 @@ import { join } from "node:path";
 import type * as DuckDB from "@duckdb/node-api";
 
 import { DATA_LIMITS, DATA_RESULTS_SCHEMA } from "../../shared/data-surface.ts";
+import { earlierForms } from "../../shared/earlier-names.ts";
 import { botFolder as defaultBotFolder } from "../bot-folder.ts";
 import { DATA_DIR } from "../config.ts";
 import {
@@ -51,9 +52,9 @@ export interface DataEngineOptions {
 
 /** Null means the server's own node_modules. */
 export function duckdbDirectory(env: NodeJS.ProcessEnv = process.env): string | null {
-  if (env.OMB_DUCKDB_DIR) return env.OMB_DUCKDB_DIR;
-  if (env.OMB_RESOURCES_PATH) {
-    const staged = join(env.OMB_RESOURCES_PATH, "duckdb");
+  if (env.PSV_DUCKDB_DIR) return env.PSV_DUCKDB_DIR;
+  if (env.PSV_RESOURCES_PATH) {
+    const staged = join(env.PSV_RESOURCES_PATH, "duckdb");
     if (existsSync(staged)) return staged;
   }
   return null;
@@ -73,15 +74,15 @@ export function instanceSettings(folder: string, dataDir: string, duckdbVersion:
   const quarterOfRam = Math.floor(totalmem() / 4);
   const memoryMiB = Math.max(256, Math.floor(Math.min(2 * 1024 ** 3, quarterOfRam) / 1024 ** 2));
   return {
-    memory_limit: env.OMB_DUCKDB_MEMORY_LIMIT || `${memoryMiB}MiB`,
+    memory_limit: env.PSV_DUCKDB_MEMORY_LIMIT || `${memoryMiB}MiB`,
     temp_directory: join(folder, DATA_TMP_DIR),
-    max_temp_directory_size: env.OMB_DUCKDB_MAX_TEMP_SIZE || "20GB",
+    max_temp_directory_size: env.PSV_DUCKDB_MAX_TEMP_SIZE || "20GB",
     threads: String(Math.max(1, Math.min(4, cpus().length || 1))),
     // Extensions are tied to the exact DuckDB version.
     extension_directory: join(dataDir, "duckdb-extensions", duckdbVersion),
     autoinstall_known_extensions: "false",
     autoload_known_extensions: "true",
-    // Persistent secrets sit unencrypted on disk; OMB's broker issues temporary ones.
+    // Persistent secrets sit unencrypted on disk; PSV's broker issues temporary ones.
     allow_persistent_secrets: "false",
     preserve_insertion_order: "false",
   };
@@ -270,6 +271,31 @@ function formatEpoch(seconds: number, dateOnly: boolean): string {
   return dateOnly ? iso.slice(0, 10) : iso.slice(0, 16).replace("T", " ");
 }
 
+
+/** Result tables kept while the results schema had its earlier name are moved to the schema as it is named now, once,
+ * in one transaction. Each stays readable under its earlier name too, as a view: a query the person saved names it
+ * there. A database it cannot move is left as it was. */
+async function adoptEarlierResults(bot: DuckDB.DuckDBConnection): Promise<void> {
+  const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
+  for (const earlier of earlierForms(DATA_RESULTS_SCHEMA)) {
+    const found = await bot.runAndReadAll(`SELECT table_name FROM information_schema.tables WHERE table_catalog = current_database() AND table_schema = '${earlier}' AND table_type = 'BASE TABLE'`);
+    const tables = found.getRowsJson().map((row) => String(row[0]));
+    if (!tables.length) continue;
+    try {
+      await bot.run("BEGIN TRANSACTION");
+      for (const table of tables) {
+        await bot.run(`CREATE TABLE IF NOT EXISTS ${DATA_RESULTS_SCHEMA}.${quoted(table)} AS SELECT * FROM ${earlier}.${quoted(table)}`);
+        await bot.run(`DROP TABLE ${earlier}.${quoted(table)}`);
+        await bot.run(`CREATE VIEW ${earlier}.${quoted(table)} AS SELECT * FROM ${DATA_RESULTS_SCHEMA}.${quoted(table)}`);
+      }
+      await bot.run("COMMIT");
+    } catch (error) {
+      await bot.run("ROLLBACK").catch(() => {});
+      console.warn(`[data] kept results could not be moved to ${DATA_RESULTS_SCHEMA}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
 class BotDb implements BotDatabase {
   private state: Promise<Open> | null = null;
   private closing: Promise<void> | null = null;
@@ -309,6 +335,7 @@ class BotDb implements BotDatabase {
       panel = await instance.connect();
       // A real schema: temp tables would be invisible to the panel's connection.
       await bot.run(`CREATE SCHEMA IF NOT EXISTS ${DATA_RESULTS_SCHEMA}`);
+      await adoptEarlierResults(bot);
       const keywords = await bot.runAndReadAll("SELECT keyword_name FROM duckdb_keywords() WHERE keyword_category = 'reserved'");
       const reserved = new Set(keywords.getRowsJson().map((row) => String(row[0]).toLowerCase()));
       return { binding, instance, lanes: { bot: new Lane(bot), panel: new Lane(panel) }, reserved };
@@ -412,8 +439,15 @@ class BotDb implements BotDatabase {
 
   async dropResult(name: string, connection: DataConnection = "bot"): Promise<void> {
     if (!RESULT_NAME.test(name)) throw new DataFailure({ code: "invalid_input", message: `Result name "${name}" must be a plain identifier (letters, digits, underscore).` });
-    const sql = `DROP TABLE IF EXISTS ${DATA_RESULTS_SCHEMA}.${name}`;
-    await this.statement(connection, sql, {}, (open, conn) => this.read(open, conn, sql));
+    const run = (sql: string) => this.statement(connection, sql, {}, (open, conn) => this.read(open, conn, sql));
+    // With it goes the view an earlier build reads it through (adoptEarlierResults), which would otherwise point at
+    // nothing: that view only, never something else the bot made under the same name.
+    for (const earlier of earlierForms(DATA_RESULTS_SCHEMA)) {
+      const stands = await run(`SELECT 1 FROM duckdb_views() WHERE database_name = current_database() AND schema_name = '${earlier}' AND view_name = '${name}' ` +
+        `AND regexp_matches(replace(sql, '"', ''), '(?i)\\sFROM\\s+${DATA_RESULTS_SCHEMA}\\.${name}(\\W|$)')`);
+      if (stands.rows.length) await run(`DROP VIEW IF EXISTS ${earlier}.${name}`);
+    }
+    await run(`DROP TABLE IF EXISTS ${DATA_RESULTS_SCHEMA}.${name}`);
   }
 
   private async catalog(connection: DataConnection = "panel"): Promise<CatalogEntry[]> {
@@ -521,7 +555,7 @@ class BotDb implements BotDatabase {
     const text = target.trim().replace(/;+\s*$/, "");
     const looksLikeName = /^[\w."$ -]+$/.test(text) && !/\s(?:from|select|with|values)\s/i.test(text) && !/^(?:select|with|from|values|pivot|unpivot|show|describe)\b/i.test(text);
     if (looksLikeName) return this.resolveTable(text);
-    return `(${text}) AS omb_described`;
+    return `(${text}) AS psv_described`;
   }
 
   async describe(target: string, options: RunOptions): Promise<DescribeResult> {
@@ -577,9 +611,9 @@ class BotDb implements BotDatabase {
 
     if (numeric || temporal) {
       const value = numeric ? `CAST(${id} AS DOUBLE)` : `epoch(CAST(${id} AS TIMESTAMP))`;
-      const sql = `WITH omb_range AS (SELECT min(${value}) AS lo, max(${value}) AS hi FROM ${from} WHERE ${id} IS NOT NULL)
-SELECT coalesce(LEAST(floor((${value} - omb_range.lo) / nullif(omb_range.hi - omb_range.lo, 0) * ${bins}), ${bins - 1}), 0)::INTEGER AS bin, count(*) AS n, min(omb_range.lo), min(omb_range.hi)
-FROM ${from}, omb_range WHERE ${id} IS NOT NULL GROUP BY bin ORDER BY bin`;
+      const sql = `WITH psv_range AS (SELECT min(${value}) AS lo, max(${value}) AS hi FROM ${from} WHERE ${id} IS NOT NULL)
+SELECT coalesce(LEAST(floor((${value} - psv_range.lo) / nullif(psv_range.hi - psv_range.lo, 0) * ${bins}), ${bins - 1}), 0)::INTEGER AS bin, count(*) AS n, min(psv_range.lo), min(psv_range.hi)
+FROM ${from}, psv_range WHERE ${id} IS NOT NULL GROUP BY bin ORDER BY bin`;
       const rows = (await this.statement("panel", sql, options, (o, conn) => this.read(o, conn, sql))).rows;
       if (!rows.length) return result;
       const lo = Number(rows[0][2]);
@@ -639,7 +673,8 @@ FROM ${from}, omb_range WHERE ${id} IS NOT NULL GROUP BY bin ORDER BY bin`;
   }
 
   async listTables(): Promise<Array<{ name: string; sqlName?: string; rowCount: number; columns: DataColumn[] }>> {
-    const entries = (await this.catalog()).filter((entry) => entry.schema !== DATA_RESULTS_SCHEMA);
+    const kept = new Set([DATA_RESULTS_SCHEMA, ...earlierForms(DATA_RESULTS_SCHEMA)]);
+    const entries = (await this.catalog()).filter((entry) => !kept.has(entry.schema));
     if (!entries.length) return [];
     const open = await this.open();
     const columnsSql = "SELECT table_schema, table_name, column_name, data_type FROM information_schema.columns WHERE table_catalog = current_database() ORDER BY table_schema, table_name, ordinal_position";
@@ -730,8 +765,8 @@ class Engine implements DataEngine {
       const detail = (error instanceof Error ? error.message : String(error)).split("\n")[0].trim();
       const where = directory ? `from ${directory}` : "from the server's node_modules";
       const action = directory
-        ? "Reinstall Perseva, or point OMB_DUCKDB_DIR at a folder holding node_modules/@duckdb."
-        : "Run pnpm install, or set OMB_DUCKDB_DIR to a folder holding node_modules/@duckdb.";
+        ? "Reinstall Perseva, or point PSV_DUCKDB_DIR at a folder holding node_modules/@duckdb."
+        : "Run pnpm install, or set PSV_DUCKDB_DIR to a folder holding node_modules/@duckdb.";
       this.loaded = { reason: `DuckDB did not load ${where}: ${detail}. ${action}` };
     }
     return this.loaded;

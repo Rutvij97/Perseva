@@ -12,7 +12,7 @@ vi.mock("@/lib/edition", () => ({ edition: { phoneApp: false, updates: true, ups
 
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 
-beforeEach(() => { vi.stubGlobal("window", { ogb: { updater: {} } }); });
+beforeEach(() => { vi.stubGlobal("window", { psv: { updater: {} } }); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it.each([false, true])("keeps update progress on the separate button, iconOnly=%s", (iconOnly) => {

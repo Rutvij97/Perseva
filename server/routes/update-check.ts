@@ -48,7 +48,7 @@ export function updateRouteDeps(where: {
   activeTurns(): number;
   actor(auth: RequestAuth, req: IncomingMessage): AdminActor;
 }): UpdateCheckRouteDeps {
-  const install = installKind({ ...where, service: process.env.OMB_INSTALL === "service", serverRoot: SERVER_ROOT });
+  const install = installKind({ ...where, service: process.env.PSV_INSTALL === "service", serverRoot: SERVER_ROOT });
   const check = createUpdateChecker({ current: serverVersion(), install, source: serverReleaseSource(SERVER_ROOT) });
   const dir = process.env[SERVER_UPDATE_DIR_ENV]?.trim() || (install === "docker" ? SERVER_UPDATE_DIR : undefined);
   const server = createServerUpdater({ dir, dataDir: where.dataDir, install, version: serverVersion(), check, activeTurns: where.activeTurns });

@@ -38,7 +38,7 @@ export function postizAddress(input: string | null | undefined, options: { loopb
 
 /** Postiz Cloud, or the stand-in a test server was started with (https, or http on this computer). */
 export function postizCloud(env: NodeJS.ProcessEnv = process.env): string {
-  const override = env.OMB_POSTIZ_CLOUD_URL?.trim();
+  const override = env.PSV_POSTIZ_CLOUD_URL?.trim();
   if (!override) return POSTIZ_CLOUD;
   try {
     const url = new URL(override);
@@ -72,9 +72,17 @@ export function postizEntryMethod(server: StoredRemoteMcpServer, postiz: { url?:
   }
 }
 
-/** The API key header for a turn's `postiz` server: only when it is the key endpoint the key was saved for. */
-export function postizKeyHeaders(postiz: { key?: string; url?: string } | undefined, name: string, server: { url?: string }): Record<string, string> {
+/** The saved key, while the saved address is the one it was checked at: an address changed alone leaves a key that is
+ * not this address's, and it comes back with the address. A key saved before addresses were recorded has none, and
+ * counts for the address it sits with. */
+export function postizKey(postiz: { key?: string; url?: string; keyAddress?: string } | undefined): string | undefined {
   const key = postiz?.key?.trim();
+  return key && (postiz!.keyAddress === undefined || postiz!.keyAddress === savedPostizAddress(postiz)) ? key : undefined;
+}
+
+/** The API key header for a turn's `postiz` server: only when it is the key endpoint the key was saved for. */
+export function postizKeyHeaders(postiz: { key?: string; url?: string; keyAddress?: string } | undefined, name: string, server: { url?: string }): Record<string, string> {
+  const key = postizKey(postiz);
   if (name !== POSTIZ_SERVER || !key || server.url !== postizKeyUrl(savedPostizAddress(postiz))) return {};
   return { Authorization: `Bearer ${key}` };
 }

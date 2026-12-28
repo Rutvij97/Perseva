@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 
 let fixture: Awaited<ReturnType<typeof launchVerificationServer>>;
 beforeAll(async () => {
@@ -12,7 +12,7 @@ beforeAll(async () => {
 afterAll(async () => { await fixture?.close(); });
 
 it("gives a teammate a file of any type by name, where that teammate can open, show and attach it, and refuses what is not the giver's", async () => {
-  const cli = (...args: string[]) => runControlOmb(args, { env: { PERSEVA_URL: fixture.info.url } }) as Promise<any>;
+  const cli = (...args: string[]) => runControlPsv(args, { env: { PERSEVA_URL: fixture.info.url } }) as Promise<any>;
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const turn = async (bot: any, steps: unknown[]) => {
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { steps, reply: "Done." } }));

@@ -400,6 +400,32 @@ export function pendingFrame(pending: string, child: ChildProcess, stopped: (why
   return "";
 }
 
+/** Hands on each whole line of what a process sends, without the line end. Only what just arrived is searched, so a long
+ * line costs its length once; one that passes `maxChars` unended is dropped whole and `onOverflow` hears, once per line. */
+export function lineReader(onLine: (line: string) => void, onOverflow: () => void, maxChars = MAX_PENDING_FRAME_CHARS): (chunk: string) => void {
+  let parts: string[] = [];
+  let held = 0;
+  let dropping = false;
+  return (chunk) => {
+    let from = 0;
+    for (let end = chunk.indexOf("\n"); end !== -1; end = chunk.indexOf("\n", from)) {
+      if (dropping) dropping = false;
+      else if (held + end - from > maxChars) onOverflow();
+      else onLine(parts.length ? parts.join("") + chunk.slice(from, end) : chunk.slice(from, end));
+      parts = [];
+      held = 0;
+      from = end + 1;
+    }
+    if (dropping || from >= chunk.length) return;
+    held += chunk.length - from;
+    if (held <= maxChars) return void parts.push(from ? chunk.slice(from) : chunk);
+    parts = [];
+    held = 0;
+    dropping = true;
+    onOverflow();
+  };
+}
+
 export function killCliTree(child: ChildProcess, timeoutMs = 5_000): Promise<boolean> {
   const existing = stopping.get(child);
   if (existing) return existing;

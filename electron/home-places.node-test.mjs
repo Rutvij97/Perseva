@@ -7,7 +7,7 @@ import { createHomePlaces } from "./home-places.mjs";
 // The session's list of Clouds as the fixtures write it; the checked reading of it went with the hosted client.
 const parseCloudList = (list) => list;
 
-const HOME = "https://omb-t-1.fly.dev", TEAM = "https://omb-u-acme.fly.dev", OTHER = "https://omb-u-beta.fly.dev";
+const HOME = "https://psv-t-1.fly.dev", TEAM = "https://psv-u-acme.fly.dev", OTHER = "https://psv-u-beta.fly.dev";
 const acme = { id: "team-acme", name: "Acme", role: "admin", machine: { status: "ready", origin: TEAM } };
 const beta = { id: "team-beta", name: "Beta", role: "member", machine: { status: "ready", origin: OTHER } };
 const connected = (teams) => ({ status: "connected", account: { id: "acct-1" }, teams });

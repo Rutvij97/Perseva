@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { IMAGE_DEFAULT_MODELS } from "../shared/image-generation.ts";
-import { generateImage, imageGenerationReady, imageSlots } from "./image-generation.ts";
+import { customImageKeyFollows, generateImage, imageGenerationReady, imageSlots } from "./image-generation.ts";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 const BOTH = {
@@ -16,6 +16,18 @@ function imageResponse(): Response {
 function hostOf(call: Parameters<typeof fetch>): string {
   return new URL(String(call[0])).host;
 }
+
+describe("the custom endpoint's key", () => {
+  it("stays with its site and is dropped when the address moves to another", () => {
+    expect(customImageKeyFollows("https://img.example.com/v1", "https://img.example.com/v2")).toBe(true);
+    expect(customImageKeyFollows("https://img.example.com/v1", "https://img.example.net/v1")).toBe(false);
+    expect(customImageKeyFollows("https://img.example.com/v1", "http://img.example.com/v1")).toBe(false);
+    expect(customImageKeyFollows("https://img.example.com/v1", "")).toBe(false);
+    // Typed before any address: it was meant for the one now being set.
+    expect(customImageKeyFollows(undefined, "https://img.example.com/v1")).toBe(true);
+    expect(customImageKeyFollows("", "https://img.example.com/v1")).toBe(true);
+  });
+});
 
 describe("image slots", () => {
   it("reads an older single-provider config as the base with no backup", () => {

@@ -21,7 +21,7 @@ describe("cloud computer provisioning cleanup", () => {
   const nameFor = (botId: string) => {
     const prefix = botId.slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, "");
     const hash = createHash("sha256").update(botId).digest("hex").slice(0, 6);
-    return `ogb-${prefix}-${hash}`;
+    return `psv-${prefix}-${hash}`;
   };
 
   beforeAll(async () => {
@@ -103,7 +103,7 @@ describe("cloud computer provisioning cleanup", () => {
     });
     await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
     const port = (api.address() as any).port;
-    vi.stubEnv("OMB_BOAT_API", `http://127.0.0.1:${port}/api/v1`);
+    vi.stubEnv("PSV_BOAT_API", `http://127.0.0.1:${port}/api/v1`);
     vi.resetModules();
     ({ provisionBoat } = await import("./boat.ts"));
   });

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type MutableRefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { appVersion, openExternalLink } from "@/lib/app-links";
 import { useStore } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../shared/app";
@@ -37,6 +37,9 @@ export interface AppFrameProps {
 
 const refusal = (message: string): JsonRpcError => ({ code: RPC_HOST_REFUSED, message });
 
+const REPLACED_AGAIN_MS = 5_000;
+const REPLACED_LIMIT = 2;
+
 export function AppFrame(props: AppFrameProps) {
   const box = useRef<HTMLDivElement | null>(null);
   const { flushBotPatches } = useStore();
@@ -44,6 +47,10 @@ export function AppFrame(props: AppFrameProps) {
   const latest = useRef({ ...props, flushBotPatches });
   latest.current = { ...props, flushBotPatches };
   const { doc, botId, threadId, fill } = props;
+  // A frame removed for loading a second document gets a fresh one. One that keeps doing it within seconds is a page
+  // navigating itself away, not a row the page moved: after a few it stays removed.
+  const [mount, setMount] = useState(0);
+  const replacements = useRef({ at: 0, quick: 0 });
 
   useLayoutEffect(() => {
     const container = box.current;
@@ -60,6 +67,13 @@ export function AppFrame(props: AppFrameProps) {
       hostVersion: appVersion(),
       ...(import.meta.env?.DEV ? { log: (params: unknown) => console.info("[app]", params) } : {}),
       ...(fill ? { fill: true } : {}),
+      replaced: () => {
+        const seen = replacements.current;
+        const now = Date.now();
+        seen.quick = now - seen.at < REPLACED_AGAIN_MS ? seen.quick + 1 : 0;
+        seen.at = now;
+        if (seen.quick < REPLACED_LIMIT) setMount((count) => count + 1);
+      },
       adapter: {
         async callRpc(method, params) {
           const outcome = await callAppRpc({ botId, threadId, messageId, method, params });
@@ -74,7 +88,7 @@ export function AppFrame(props: AppFrameProps) {
         },
         async sendMessage(text) {
           // A bot setting just changed is saved before the message starts a turn.
-          await latest.current.flushBotPatches(botId);
+          await latest.current.flushBotPatches(botId, true);
           await sendAppMessage({ botId, threadId, messageId, text, sendId: newAppSendId() });
         },
         openLink: (url) => openExternalLink(url),
@@ -112,8 +126,8 @@ export function AppFrame(props: AppFrameProps) {
       // The row is going: the frame waits out the View's teardown somewhere hidden.
       host.retire();
     };
-    // A new document is a new frame; nothing else remounts it.
-  }, [doc, botId, threadId, fill]);
+    // A new document is a new frame; so is one replacing a frame that loaded something else.
+  }, [doc, botId, threadId, fill, mount]);
 
   return <div ref={box} data-app-frame-box className={fill ? "h-full w-full" : "w-full"} />;
 }

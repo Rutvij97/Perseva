@@ -18,7 +18,7 @@ import { DialogScrim } from "@/components/DialogScrim";
 
 /** Electron 32 removed File.path — only the preload can name a file. */
 export function pathForFile(file: File): string {
-  return window.ogb?.getPathForFile?.(file) ?? "";
+  return window.psv?.getPathForFile?.(file) ?? "";
 }
 
 export function ComposerAttachments({

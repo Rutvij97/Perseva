@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -41,7 +41,7 @@ describe("serve --tailscale without HTTPS", () => {
     const fallback = tailnetListenFallback("https-not-enabled", status, 8799, interfaces);
     expect(fallback?.origin).toBe("http://nuc.tail1234.ts.net:8799");
     // The name alone: the server follows Tailscale's interface, so a restart of Tailscale needs no restart here.
-    expect(fallback?.env).toEqual({ OMB_TAILNET_NAME: "nuc.tail1234.ts.net" });
+    expect(fallback?.env).toEqual({ PSV_TAILNET_NAME: "nuc.tail1234.ts.net" });
     expect(fallback?.line).toContain("login.tailscale.com/admin/dns");
     expect(tailnetListenFallback("needs-operator", status, 8799, interfaces)?.line).toContain("--operator=$USER");
   });
@@ -71,7 +71,7 @@ describe("serve --tailscale", () => {
   };
 
   it("serves in the foreground, notes it, and turns it off when serve stops", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-ts-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-ts-"));
     try {
       const fake = fakeServe(null);
       const served = await tailscaleServe(status, 8799, { dataDir: dir, settleMs: 20, spawnImpl: fake.spawnImpl });
@@ -89,7 +89,7 @@ describe("serve --tailscale", () => {
   });
 
   it("checks first: HTTPS certificates on, and no other Perseva server already on this name; a serve that exits says why", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-ts-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-ts-"));
     try {
       const fake = fakeServe(null);
       expect(await tailscaleServe({ ...status, httpsEnabled: false }, 8799, { dataDir: dir, spawnImpl: fake.spawnImpl })).toEqual({ failure: "https-not-enabled" });
@@ -98,18 +98,36 @@ describe("serve --tailscale", () => {
       const refused = fakeServe(1, "Access denied: serve config denied");
       expect(await tailscaleServe(status, 8799, { dataDir: dir, settleMs: 500, spawnImpl: refused.spawnImpl })).toEqual({ failure: "needs-operator" });
       expect(existsSync(tailscaleMarker(dir))).toBe(false);
+      // A note an earlier run left, for a share it could not turn off, outlives a start that fails.
+      const earlier = JSON.stringify({ cli: "tailscale", httpsPort: 8443, localPort: 8799 });
+      writeFileSync(tailscaleMarker(dir), earlier);
+      expect(await tailscaleServe(status, 8799, { dataDir: dir, settleMs: 500, spawnImpl: fakeServe(1, "Access denied: serve config denied").spawnImpl })).toEqual({ failure: "needs-operator" });
+      expect(readFileSync(tailscaleMarker(dir), "utf8")).toBe(earlier);
       expect(explainTailscaleFailure("other-server")).toContain("different Perseva server");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("turns off a share a crashed run left behind, and nothing without its note", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-ts-"));
+  it("shares nothing when it cannot note the share", async () => {
+    const fake = fakeServe(null);
+    await expect(tailscaleServe(status, 8799, { dataDir: join(tmpdir(), "psv-ts-no-such-folder", "x"), settleMs: 20, spawnImpl: fake.spawnImpl })).rejects.toThrow(/ENOENT/);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it.skipIf(process.platform === "win32")("turns off a share a crashed run left behind, keeps its note while Tailscale will not, and does nothing without the note", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "psv-ts-"));
     try {
+      const cli = (name: string, code: number) => { writeFileSync(join(dir, name), `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 }); return join(dir, name); };
       expect(await clearLeftoverTailscaleServe(dir)).toBe(false);
-      writeFileSync(tailscaleMarker(dir), JSON.stringify({ cli: process.execPath, httpsPort: 443, localPort: 8799 }));
+      writeFileSync(tailscaleMarker(dir), JSON.stringify({ cli: cli("refuses", 1), httpsPort: 443, localPort: 8799 }));
+      expect(await clearLeftoverTailscaleServe(dir)).toBe(false);
+      expect(existsSync(tailscaleMarker(dir))).toBe(true);
+      writeFileSync(tailscaleMarker(dir), JSON.stringify({ cli: cli("works", 0), httpsPort: 443, localPort: 8799 }));
       expect(await clearLeftoverTailscaleServe(dir)).toBe(true);
+      expect(existsSync(tailscaleMarker(dir))).toBe(false);
+      writeFileSync(tailscaleMarker(dir), "{}");
+      expect(await clearLeftoverTailscaleServe(dir)).toBe(false);
       expect(existsSync(tailscaleMarker(dir))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });

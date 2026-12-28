@@ -19,7 +19,7 @@ const DAY = 24 * 3_600_000;
 async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   const client = await ctx.client();
   // A shared server lets a local caller without a session count its engines, not list them: in the server's container
-  // (`docker compose exec omb perseva doctor`, as deploy/update.sh runs it) that count is the answer.
+  // (`docker compose exec psv perseva doctor`, as deploy/update.sh runs it) that count is the answer.
   const counted = (refusal: unknown) => (refusal as { status?: unknown })?.status === 403
     ? client.json<Rec>("/api/health/engines").then((answer) => ({ counted: Number(answer?.engines) || 0 }), () => Promise.reject(refusal))
     : Promise.reject(refusal);
@@ -36,17 +36,17 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   ]);
   const problems: string[] = [];
   const warnings: string[] = [];
-  const isOmb = health.app === "perseva";
-  if (!isOmb) problems.push(`${client.baseUrl} answered, but it is not Perseva`);
+  const isPsv = health.app === "perseva";
+  if (!isPsv) problems.push(`${client.baseUrl} answered, but it is not Perseva`);
   const tooOld = Boolean(server) && server!.capabilities?.jobs !== true;
   if (tooOld) problems.push(`Perseva ${server!.version ?? "(unknown version)"} is too old for the headless commands: it cannot report a conversation's job`);
-  if (isOmb && !availableCount) problems.push("no engine is available: set one up with `perseva engine set KIND --key-env VAR`");
+  if (isPsv && !availableCount) problems.push("no engine is available: set one up with `perseva engine set KIND --key-env VAR`");
   if (session?.kind === "session" && typeof session.expiresAt === "number" && session.expiresAt - Date.now() < 14 * DAY) {
     warnings.push(`this session expires in ${Math.max(0, Math.floor((session.expiresAt - Date.now()) / DAY))} days: get a new one with perseva connect`);
   }
   const browser = config?.browserEngine ?? null;
   if (browser && browser.kind !== "engine") warnings.push(`bots have no built-in browser here: ${browser.reason ?? "not installed"}${browser.installable ? " (install it with `perseva browser install`)" : ""}`);
-  const ok = isOmb && !tooOld && availableCount > 0;
+  const ok = isPsv && !tooOld && availableCount > 0;
   const who = !session ? "unknown" : session.kind === "loopback"
     ? `this computer${session.trust === "service" ? " (as a local service, not the owner)" : " (the owner)"}`
     : `session "${session.label || "unnamed"}" with ${Array.isArray(session.scopes) && session.scopes.includes("admin") ? "full access" : "chat access"}${typeof session.expiresAt === "number" ? `, until ${new Date(session.expiresAt).toISOString().slice(0, 10)}` : ""}`;
@@ -58,7 +58,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
         ...(session.expiresAt !== undefined ? { expiresAt: session.expiresAt } : {}), ...(session.trust ? { trust: session.trust } : {}) } : null,
       browser, problems, warnings,
     },
-    exitCode: ok ? EXIT.done : isOmb && !tooOld ? EXIT.failed : EXIT.unreachable,
+    exitCode: ok ? EXIT.done : isPsv && !tooOld ? EXIT.failed : EXIT.unreachable,
     human: [
       `${server ? `Perseva ${server.version} ("${server.label}")` : "Perseva"} at ${client.baseUrl}: ${ok ? "ready" : "not ready"}`,
       `You are: ${who}`,

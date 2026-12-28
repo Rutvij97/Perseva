@@ -55,7 +55,7 @@ const button = (label: string, within: ParentNode = document) => Array.from(with
   .find((element) => element.textContent?.trim() === label || element.getAttribute("aria-label") === label)!;
 const click = (label: string, within?: ParentNode) => act(async () => { button(label, within).click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
 const chips = () => JSON.parse(host.querySelector("[data-chips]")!.getAttribute("data-chips")!) as unknown[];
-const documents = () => fetchMock.mock.calls.map(([path]) => new URL(path, "http://omb.test")).filter((url) => url.pathname.endsWith("/app"));
+const documents = () => fetchMock.mock.calls.map(([path]) => new URL(path, "http://psv.test")).filter((url) => url.pathname.endsWith("/app"));
 const fromFrame = (data: unknown, source: unknown) => act(async () => {
   window.dispatchEvent(new MessageEvent("message", { data, source: source as MessageEventSource }));
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -65,12 +65,12 @@ const PICK = { jsonrpc: "2.0", method: POINTED_METHOD, params: { tag: "button", 
 beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path) => {
-    const url = new URL(path, "http://omb.test");
+    const url = new URL(path, "http://psv.test");
     const rev = url.searchParams.get("rev");
     return json(200, botHtmlDocument({ messageId: "a1", rev: rev === null ? 0 : Number(rev), html: `<p>${rev === null ? "newest" : `version ${Number(rev) + 1}`}</p>` }));
   });
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("ogb", { openExternal });
+  vi.stubGlobal("psv", { openExternal });
   vi.stubGlobal("IntersectionObserver", undefined);
   pool = createAppPool({ limit: 3 });
   forgetAppRows();
@@ -163,12 +163,12 @@ describe("a bot's page in the chat", () => {
 
     act(() => setAdvancedMode(true));
     await click("Pin to sidebar", card());
-    expect(JSON.parse(localStorage.getItem("omb-web-panels")!)).toEqual([
+    expect(JSON.parse(localStorage.getItem("psv-web-panels")!)).toEqual([
       { id: "panel-1", name: "Pricing", page: { botId: "pepper", threadId: "t1", messageId: "a1" } },
     ]);
     expect(button("Unpin", card()).getAttribute("aria-pressed")).toBe("true");
     await click("Unpin", card());
-    expect(JSON.parse(localStorage.getItem("omb-web-panels")!)).toEqual([]);
+    expect(JSON.parse(localStorage.getItem("psv-web-panels")!)).toEqual([]);
 
     act(() => setWebPanels(Array.from({ length: MAX_WEB_PANELS }, (_, i) => ({ id: `p${i}`, name: `P${i}`, url: `https://p${i}.example/` }))));
     expect(button("Pin to sidebar", card()).disabled).toBe(true);
@@ -181,13 +181,13 @@ describe("a bot's page in the chat", () => {
     setAdvancedMode(true);
     await render(row(payload()));
     // Another window's write whose storage event hasn't arrived yet.
-    localStorage.setItem("omb-web-panels", JSON.stringify([{ id: "panel-9", name: "Other", url: "https://other.example/" }]));
+    localStorage.setItem("psv-web-panels", JSON.stringify([{ id: "panel-9", name: "Other", url: "https://other.example/" }]));
     await click("Pin to sidebar", card());
-    expect(JSON.parse(localStorage.getItem("omb-web-panels")!).map((panel: { name: string }) => panel.name)).toEqual(["Other", "Pricing"]);
+    expect(JSON.parse(localStorage.getItem("psv-web-panels")!).map((panel: { name: string }) => panel.name)).toEqual(["Other", "Pricing"]);
     // The other window unpins everything; Unpin here must not pin the page again.
-    localStorage.setItem("omb-web-panels", "[]");
+    localStorage.setItem("psv-web-panels", "[]");
     await click("Unpin", card());
-    expect(localStorage.getItem("omb-web-panels")).toBe("[]");
+    expect(localStorage.getItem("psv-web-panels")).toBe("[]");
     act(() => { setWebPanels([]); setAdvancedMode(false); });
   });
 

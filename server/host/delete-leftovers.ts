@@ -7,10 +7,16 @@
 // a picture or a routine still names stays; an engine session a remaining conversation still resumes stays. Nothing is
 // reached through a link: every folder between a root and what is removed must be a real folder, and a link found
 // there is removed as a link, never what it points at. Nothing here throws into the delete, which has already happened.
+//
+// What a conversation kept is read before its delete and written down (delete-leftovers.json), and stays written until
+// it has been cleared up: a server stopped in between clears it up at its next start.
 import { lstatSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
+import { writeFileAtomic } from "../atomic.ts";
 import { baseBotId, isLayerId } from "../audience.ts";
+import { claudeOwnDir, codexOwnDir } from "../bot-box/plan.ts";
+import { spillDir } from "../mcp-gate-config.ts";
 
 /** A file in attachments/, by its URL or by its path (as JSON escapes it) a sent document's tag carries. */
 const ATTACHMENT = /attachments(?:\/|\\)+([A-Za-z0-9][\w.-]{0,200})/g;
@@ -46,6 +52,8 @@ export interface DeleteLeftoversDeps {
     /** Set here: the store calls it before it tries to delete these conversations. */
     threadsGoing: (threadIds: readonly string[]) => void;
   };
+  /** Whether a bot or a room still has this conversation. */
+  hasThread(threadId: string): boolean;
   /** Conversations whose messages still name this text (message-db.ts threadsReferencing). */
   threadsReferencing(fragment: string): readonly string[];
   /** Stored names something other than a transcript uses (pictures, routines' files, files on their way into a turn);
@@ -180,6 +188,9 @@ export function engineSessionFolders(dataDir: string, environments: Iterable<Rec
   }
   const plans = join(resolve(dataDir), "providers", "chatgpt-plan");
   for (const plan of entries(plans)) codex.add(join(plans, plan, "codex"));
+  // A boxed bot's own Codex and Claude transcripts (server/bot-box/plan.ts).
+  for (const bot of entries(join(resolve(dataDir), "codex-own"))) codex.add(codexOwnDir(resolve(dataDir), bot));
+  for (const bot of entries(join(resolve(dataDir), "claude-own"))) claude.add(claudeOwnDir(resolve(dataDir), bot));
   return { claude: [...claude], codex: [...codex], pi: [...pi] };
 }
 
@@ -208,15 +219,42 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
   const noted = new Map<string, Noted>();
   const gone = new Map<string, Noted>();
   const goneBots = new Set<string>();
+  const record = join(dataDir, "delete-leftovers.json");
   let scheduled = false;
 
+  /** How many things could not be cleared up so far: a pass that adds to it keeps its conversations noted, to try again. */
+  let stayed = 0;
   const attempt = (what: string, run: () => void) => {
     try {
       run();
     } catch (error) {
+      stayed += 1;
       warn(`delete leftovers: ${what} stayed behind: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
+
+  /** What is noted and not yet cleared up, on disk. */
+  function save(): void {
+    const waiting = [...noted, ...gone].slice(-MAX_NOTED).map(([threadId, found]) => [threadId, { attachments: [...found.attachments], sessions: [...found.sessions] }] as const);
+    if (waiting.length) writeFileAtomic(record, JSON.stringify(Object.fromEntries(waiting)), { mode: 0o600 });
+    else rmSync(record, { force: true });
+  }
+
+  /** What an earlier run noted: a conversation that is gone is cleared up now, one still here was never deleted. */
+  function resume(): void {
+    let saved: Record<string, { attachments?: unknown; sessions?: unknown }>;
+    try {
+      saved = JSON.parse(readFileSync(record, "utf8"));
+    } catch {
+      return;
+    }
+    const names = (list: unknown) => new Set(Array.isArray(list) ? list.filter((name): name is string => typeof name === "string") : []);
+    for (const [threadId, found] of Object.entries(saved ?? {})) {
+      if (ID.test(threadId) && !deps.hasThread(threadId)) gone.set(threadId, { attachments: names(found?.attachments), sessions: names(found?.sessions) });
+    }
+    save();
+    if (gone.size) schedule();
+  }
 
   function note(threadId: string): void {
     if (!ID.test(threadId)) return;
@@ -243,7 +281,7 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
   function removeAttachments(names: ReadonlySet<string>): void {
     if (!names.size) return;
     const kept = deps.keptAttachments();
-    if (!kept) return warn("delete leftovers: uploads stayed behind: what still uses them cannot be read right now");
+    if (!kept) throw new Error("what still uses them cannot be read right now");
     const pictures = memberPictures();
     for (const name of names) {
       const path = join(attachments, name);
@@ -251,6 +289,7 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
       attempt(`the upload ${name}`, () => {
         if (!lstatSync(path, { throwIfNoEntry: false })?.isFile() || deps.threadsReferencing(name).length) return;
         deps.deleteAttachment(name);
+        if (lstatSync(path, { throwIfNoEntry: false })) throw new Error("it could not be removed");
       });
     }
   }
@@ -274,12 +313,16 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
   function removeBoxUploads(threadId: string): void {
     const root = join(dataDir, "box-uploads");
     for (const bot of entries(root)) removeUnder(dataDir, join(root, bot, threadId));
+    // Results too long for a reply, which an added tool server kept for the bot to read (server/mcp-gate-config.ts spillDir).
+    removeUnder(dataDir, spillDir(threadId, dataDir));
   }
 
   function removeBot(botId: string): void {
     if (!ID.test(botId) || isLayerId(botId)) return;
     attempt(`checkpoints of ${botId}`, () => void removeUnder(dataDir, join(dataDir, "checkpoints", botId)));
     attempt(`box uploads of ${botId}`, () => void removeUnder(dataDir, join(dataDir, "box-uploads", botId)));
+    attempt(`Codex stores of ${botId}`, () => void removeUnder(dataDir, codexOwnDir(dataDir, botId)));
+    attempt(`Claude transcripts of ${botId}`, () => void removeUnder(dataDir, claudeOwnDir(dataDir, botId)));
     const live = new Set(deps.store.bots.map((bot) => bot.id));
     for (const layer of entries(join(dataDir, "workspaces"))) {
       if (!isLayerId(layer) || baseBotId(layer) !== botId || live.has(layer)) continue;
@@ -289,6 +332,7 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
 
   function flush(): void {
     scheduled = false;
+    const before = stayed;
     const threads = new Map(gone);
     const bots = [...goneBots];
     gone.clear();
@@ -297,6 +341,9 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
     attempt("engine sessions", () => removeSessions(new Set([...threads.values()].flatMap((found) => [...found.sessions]))));
     for (const threadId of threads.keys()) attempt(`box uploads of ${threadId}`, () => removeBoxUploads(threadId));
     for (const botId of bots) removeBot(botId);
+    // Something stayed: these conversations are tried again with the next delete, or at the next start.
+    if (stayed > before) for (const [threadId, found] of threads) if (!gone.has(threadId)) gone.set(threadId, found);
+    attempt("the record of what is left to clear up", save);
   }
 
   function schedule(): void {
@@ -307,6 +354,7 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
 
   deps.store.threadsGoing = (threadIds) => {
     for (const threadId of new Set(threadIds)) attempt(`leftovers of ${threadId}`, () => note(threadId));
+    attempt("the record of what is left to clear up", save);
   };
   deps.store.onChange((change) => {
     if (change.type === "thread.deleted" && change.threadId && ID.test(change.threadId)) {
@@ -318,6 +366,7 @@ export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
       schedule();
     }
   });
+  attempt("what an earlier run left to clear up", resume);
 
   return { flush };
 }

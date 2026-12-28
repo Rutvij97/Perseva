@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import type { RuntimeEvent } from "../shared/runtime-events.ts";
 import { EventBus } from "./harness/bus.ts";
-import { publicRuntimeEvent } from "./public-runtime-event.ts";
+import { LiveTextGate } from "./live-text-gate.ts";
+import { publicRuntimeEvents } from "./public-runtime-event.ts";
 import { addHeldSecretScrubber } from "./redact.ts";
 
 const SECRET = "hunter2-held-value";
@@ -13,7 +14,11 @@ function shownWithSecretHeld(event: RuntimeEvent): string {
   const bus = new EventBus(async () => {});
   const remove = addHeldSecretScrubber((text) => text.replaceAll(SECRET, "••••••"));
   try {
-    return JSON.stringify(publicRuntimeEvent(event, (live) => bus.redacted(live)));
+    // Streamed text waits for what settles its last word: the turn's end here.
+    const gate = new LiveTextGate();
+    const sent = publicRuntimeEvents(event, (live) => bus.redacted(live), gate);
+    if (event.type === "content.delta") sent.push(...gate.close().map((rest) => bus.redacted(rest)));
+    return JSON.stringify(sent.length === 1 ? sent[0] : sent);
   } finally {
     remove();
   }

@@ -29,7 +29,7 @@ describe("Mistral provider", () => {
   });
 
   it("keeps the desktop store's workspace key away from an instance with its own URL", async () => {
-    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
+    vi.stubEnv("PSV_DESKTOP_PARENT", "1");
     vi.stubEnv("MISTRAL_API_KEY", "fixture-workspace-key");
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
     const instance = await MistralDriver.create({ instanceId: "own-url", displayName: "Mine", enabled: true,

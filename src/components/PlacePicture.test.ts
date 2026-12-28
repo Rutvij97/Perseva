@@ -8,13 +8,13 @@ vi.mock("@/lib/place-banner", async (original) => ({
   ...(await original<typeof import("@/lib/place-banner")>()),
   prepareBanner: banner.prepare, uploadBanner: banner.upload, removeBanner: banner.remove,
 }));
-const { setLocale } = await import("@/lib/i18n");
+await import("@/lib/i18n");
 const { PlacePicture } = await import("./PlacePicture");
 const { PlaceTop } = await import("./PlaceTint");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root | null = null;
-beforeEach(() => { setLocale("en"); host = document.createElement("div"); document.body.append(host); vi.clearAllMocks(); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); vi.clearAllMocks(); });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); });
 const render = async (element: ReturnType<typeof createElement>) => {
   root ??= createRoot(host);

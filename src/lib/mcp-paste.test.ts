@@ -144,6 +144,22 @@ describe("pasting anything else", () => {
     });
   });
 
+  it("reads a docker entry in JSON the same way: a value in its arguments moves out, one the entry gives is passed through once", () => {
+    const entry = one(JSON.stringify({ mcpServers: { Tools: { command: "docker", args: ["run", "-i", "--env=API_KEY=sk_secret", "-e", "MODE", "example/image"], env: { MODE: "demo" } } } }));
+    expect(entry).toMatchObject({ transport: "stdio", name: "tools", command: "docker", args: ["run", "-i", "-e", "API_KEY", "-e", "MODE", "example/image"] });
+    expect((entry as { env: Array<{ name: string; value: string }> }).env.map(({ name, value }) => [name, value]).sort()).toEqual([["API_KEY", "sk_secret"], ["MODE", "demo"]]);
+  });
+
+  it("moves a docker value written against its flag out of the arguments too", () => {
+    const pasted = one("docker run -i --rm --env=GITHUB_TOKEN=ghp_secret -eAPI_KEY=sk_secret --env=MODE --env-file=.env ghcr.io/acme/github-mcp-server");
+    expect(pasted).toEqual({
+      transport: "stdio", name: "github", command: "docker",
+      args: ["run", "-i", "--rm", "-e", "GITHUB_TOKEN", "-e", "API_KEY", "-e", "MODE", "--env-file=.env", "ghcr.io/acme/github-mcp-server"],
+      env: [{ name: "GITHUB_TOKEN", value: "ghp_secret" }, { name: "API_KEY", value: "sk_secret" }, { name: "MODE", value: "", gap: { kind: "variable", names: ["MODE"], before: "", after: "" } }],
+    });
+    expect(JSON.stringify((pasted as { args: string[] }).args)).not.toMatch(/secret/);
+  });
+
   it("says plainly that garbage isn't a server, and never echoes a value it read", () => {
     for (const garbage of ["hello world", "please connect my server", "rm -rf /", "claude --help", "git clone https://example.com/x.git", "claude mcp list", "npm install", "{}", "[1, 2]", "{\"mcpServers\": {\"a\": 5}}"]) {
       expect(readMcpPaste(garbage), garbage).toEqual({ ok: false, error: "mcp.paste.notRecognized" });

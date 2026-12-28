@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const HIDDEN_ARG = "--omb-hidden";
+export const HIDDEN_ARG = "--psv-hidden";
 const MARK = "X-Perseva-Lending=true";
 /** Windows keeps one Run entry per name, so the person's own entry has a name apart from lending's (the app's). */
 const CHOSEN_NAME = "Perseva at login";
@@ -31,7 +31,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
   const added = () => saved().added === true;
   const remember = (value) => store({ added: value });
   /** Electron 43.7 on Windows: `openAtLogin` compares the Run entry's arguments with the `args` asked about (none by
-   * default), so lending's `--omb-hidden` entry reads as off; `launchItems` lists the entries that start this executable,
+   * default), so lending's `--psv-hidden` entry reads as off; `launchItems` lists the entries that start this executable,
    * each with its name, arguments and whether Task Manager has it enabled. */
   const windowsStartsApp = () => (app.getLoginItemSettings().launchItems ?? []).filter(item => item.enabled !== false);
   const ours = () => { try { return fs.readFileSync(autostart, "utf8").includes(MARK); } catch { return false; } };

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
@@ -22,7 +22,7 @@ it("a message to a working core bot does not stop the step; it is read when the 
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
     headers: { ...Object.fromEntries(new Headers(init.headers)), "x-perseva-desktop-owner": owner } });
-  const fixture = await launchVerificationServer({ ...process.env, OMB_TEST_DESKTOP_OWNER_TOKEN: owner,
+  const fixture = await launchVerificationServer({ ...process.env, PSV_TEST_DESKTOP_OWNER_TOKEN: owner,
     FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_STEER_RECEIVED: received });
   try {
     const api = async (method: string, path: string, body?: unknown) => {
@@ -30,7 +30,7 @@ it("a message to a working core bot does not stop the step; it is read when the 
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, body: await response.json() as any };
     };
-    const bot = ((await runControlOmb(["new-bot", "--name", "Scout", "--url", fixture.info.url])) as { bot: { id: string; activeTaskId: string } }).bot;
+    const bot = ((await runControlPsv(["new-bot", "--name", "Scout", "--url", fixture.info.url])) as { bot: { id: string; activeTaskId: string } }).bot;
     const threadId = bot.activeTaskId;
     const transcript = async (): Promise<any[]> => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).body.messages;
     const busy = async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((entry: { id: string }) => entry.id === bot.id)?.busy === true;
@@ -79,7 +79,7 @@ async function writeToABotWithWorkHandedOut(sendNow = false) {
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
     headers: { ...Object.fromEntries(new Headers(init.headers)), "x-perseva-desktop-owner": owner } });
-  const fixture = await launchVerificationServer({ ...process.env, OMB_TEST_DESKTOP_OWNER_TOKEN: owner,
+  const fixture = await launchVerificationServer({ ...process.env, PSV_TEST_DESKTOP_OWNER_TOKEN: owner,
     FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_RELEASE: release });
   try {
     const api = async (method: string, path: string, body?: unknown) => {
@@ -87,7 +87,7 @@ async function writeToABotWithWorkHandedOut(sendNow = false) {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, body: await response.json() as any };
     };
-    const newBot = async (name: string) => ((await runControlOmb(["new-bot", "--name", name, "--url", fixture.info.url])) as { bot: { id: string; activeTaskId: string } }).bot;
+    const newBot = async (name: string) => ((await runControlPsv(["new-bot", "--name", name, "--url", fixture.info.url])) as { bot: { id: string; activeTaskId: string } }).bot;
     const lead = await newBot("Lead");
     const checker = await newBot("Checker");
     const threadId = lead.activeTaskId;

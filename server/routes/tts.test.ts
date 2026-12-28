@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppConfig } from "../config.ts";
-import { addHeldSecretScrubber } from "../redact.ts";
+import { addHeldSecretScrubber, partialSecretStart } from "../redact.ts";
 import { VOICE_FIRST_BLOCK_MAX_CHARS } from "../tts/speech-text.ts";
 import { PASS } from "./table.ts";
 import { createTtsRoutes, TRANSCRIBE_MAX_BYTES } from "./tts.ts";
@@ -44,6 +44,23 @@ describe("voice routes", () => {
       expect(utterances[0]!.length).toBeLessThanOrEqual(VOICE_FIRST_BLOCK_MAX_CHARS);
       expect(utterances.length).toBeGreaterThan(2);
       expect(utterances.join(" ")).not.toContain("correct-horse-battery");
+    } finally {
+      remove();
+    }
+  });
+
+  it("keeps the first words of a held secret out of every block while the reply is still arriving", async () => {
+    const secret = "correct horse battery staple";
+    const remove = addHeldSecretScrubber((text) => text.replaceAll(secret, "••••••"), (text) => partialSecretStart(text, [secret]));
+    try {
+      const text = `${Array.from({ length: 12 }, (_, i) => `I checked item ${i}.`).join(" ")} The passphrase is correct horse batt`;
+      const spoken = async (body: object) => ((await call("POST", "/api/tts/prepare", body)).answers[0]![1] as { utterances: string[] }).utterances.join(" ");
+      // Still arriving: nothing of the passphrase is in any block, and the words before it are.
+      expect(await spoken({ text, partial: true })).not.toContain("correct");
+      expect(await spoken({ text, partial: true })).toContain("The passphrase is");
+      // Whole: masked. Finished without being the secret after all: said as written.
+      expect(await spoken({ text: `${text}ery staple and it worked.`, partial: true })).toContain("•••••• and it worked.");
+      expect(await spoken({ text })).toContain("correct horse batt");
     } finally {
       remove();
     }

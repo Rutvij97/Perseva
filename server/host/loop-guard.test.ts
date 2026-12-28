@@ -838,25 +838,25 @@ describe("loop guard setting", () => {
 
   it("stops only when a stop count is set, in the file or the environment", () => {
     expect(loopGuardSettings({ loopGuard: { enabled: true, steerAt: 3, stopAt: 8 } }, {})).toEqual({ enabled: true, steerAt: 3, toolSteerAt: 3, stopAt: 8 });
-    expect(loopGuardSettings({ loopGuard: { enabled: true } }, { OMB_LOOP_GUARD_STOP_AT: "12" })).toEqual({ enabled: true, steerAt: 5, toolSteerAt: 3, stopAt: 12 });
+    expect(loopGuardSettings({ loopGuard: { enabled: true } }, { PSV_LOOP_GUARD_STOP_AT: "12" })).toEqual({ enabled: true, steerAt: 5, toolSteerAt: 3, stopAt: 12 });
     // the environment wins over the file when it is a count in range
-    expect(loopGuardSettings({ loopGuard: { enabled: true, stopAt: 8 } }, { OMB_LOOP_GUARD_STOP_AT: " 20 " }).stopAt).toBe(20);
+    expect(loopGuardSettings({ loopGuard: { enabled: true, stopAt: 8 } }, { PSV_LOOP_GUARD_STOP_AT: " 20 " }).stopAt).toBe(20);
     for (const junk of ["", "ten", "1", "2.5", "1001", "-4"]) {
-      expect(loopGuardSettings({ loopGuard: { enabled: true, stopAt: 8 } }, { OMB_LOOP_GUARD_STOP_AT: junk }).stopAt).toBe(8);
-      expect("stopAt" in loopGuardSettings({ loopGuard: { enabled: true } }, { OMB_LOOP_GUARD_STOP_AT: junk })).toBe(false);
+      expect(loopGuardSettings({ loopGuard: { enabled: true, stopAt: 8 } }, { PSV_LOOP_GUARD_STOP_AT: junk }).stopAt).toBe(8);
+      expect("stopAt" in loopGuardSettings({ loopGuard: { enabled: true } }, { PSV_LOOP_GUARD_STOP_AT: junk })).toBe(false);
     }
     // null is how a patch takes the stop back out
     expect("stopAt" in loopGuardSettings({ loopGuard: { enabled: true, stopAt: null } }, {})).toBe(false);
     // a stop count does not switch a guard that was switched off back on
-    expect(loopGuardSettings({ loopGuard: { enabled: false, stopAt: 8 } }, { OMB_LOOP_GUARD_STOP_AT: "12" }).enabled).toBe(false);
+    expect(loopGuardSettings({ loopGuard: { enabled: false, stopAt: 8 } }, { PSV_LOOP_GUARD_STOP_AT: "12" }).enabled).toBe(false);
   });
 
-  it("is switched on by OMB_LOOP_GUARD=1 and off by =0, over the file, still without a stop", () => {
-    expect(loopGuardSettings({}, { OMB_LOOP_GUARD: "1" })).toEqual({ enabled: true, steerAt: 5, toolSteerAt: 3 });
-    expect(loopGuardSettings({ loopGuard: { enabled: false, stopAt: 20 } }, { OMB_LOOP_GUARD: "1" })).toEqual({ enabled: true, steerAt: 5, toolSteerAt: 3, stopAt: 20 });
-    expect(loopGuardSettings({ loopGuard: { enabled: false } }, { OMB_LOOP_GUARD: "yes" }).enabled).toBe(false);
-    expect(loopGuardSettings({ loopGuard: { enabled: true } }, { OMB_LOOP_GUARD: "0" }).enabled).toBe(false);
-    expect(loopGuardSettings({}, { OMB_LOOP_GUARD: "0" }).enabled).toBe(false);
+  it("is switched on by PSV_LOOP_GUARD=1 and off by =0, over the file, still without a stop", () => {
+    expect(loopGuardSettings({}, { PSV_LOOP_GUARD: "1" })).toEqual({ enabled: true, steerAt: 5, toolSteerAt: 3 });
+    expect(loopGuardSettings({ loopGuard: { enabled: false, stopAt: 20 } }, { PSV_LOOP_GUARD: "1" })).toEqual({ enabled: true, steerAt: 5, toolSteerAt: 3, stopAt: 20 });
+    expect(loopGuardSettings({ loopGuard: { enabled: false } }, { PSV_LOOP_GUARD: "yes" }).enabled).toBe(false);
+    expect(loopGuardSettings({ loopGuard: { enabled: true } }, { PSV_LOOP_GUARD: "0" }).enabled).toBe(false);
+    expect(loopGuardSettings({}, { PSV_LOOP_GUARD: "0" }).enabled).toBe(false);
   });
 
   it("validates a patch", () => {
@@ -875,7 +875,7 @@ describe("loop guard setting", () => {
     expect(correctiveRounds({ loopGuard: { enabled: true } }, {})).toBe(0);
     expect(correctiveRounds({ loopGuard: { enabled: false, correctiveRounds: 2 } }, {})).toBe(0);
     expect(correctiveRounds({ loopGuard: { correctiveRounds: 2 } }, {})).toBe(2);
-    expect(correctiveRounds({ loopGuard: { correctiveRounds: 2 } }, { OMB_LOOP_GUARD: "0" })).toBe(0);
+    expect(correctiveRounds({ loopGuard: { correctiveRounds: 2 } }, { PSV_LOOP_GUARD: "0" })).toBe(0);
     expect(parseConfigPatch({ loopGuard: { correctiveRounds: 5 } })).toEqual({ loopGuard: { correctiveRounds: 5 } });
     for (const bad of [-1, 1.5, 6, "2", null]) expect(() => parseConfigPatch({ loopGuard: { correctiveRounds: bad } })).toThrow();
   });

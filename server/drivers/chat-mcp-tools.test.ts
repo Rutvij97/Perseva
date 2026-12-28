@@ -42,7 +42,7 @@ const controllers: AbortController[] = [];
 const schema = { type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false };
 
 function fixture(body = "", toolSchema: Record<string, unknown> = schema) {
-  const dir = mkdtempSync(join(tmpdir(), "omb-chat-mcp-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-chat-mcp-"));
   dirs.push(dir);
   const script = join(dir, "fake-mcp.mjs");
   const receipt = join(dir, "receipt.json");
@@ -63,7 +63,7 @@ function fixture(body = "", toolSchema: Record<string, unknown> = schema) {
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
         const message = JSON.parse(line);
         calls.push(message);
-        writeFileSync(receipt, JSON.stringify({pid:process.pid,path:process.env.PATH,omb:Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("OMB_"))),calls}));
+        writeFileSync(receipt, JSON.stringify({pid:process.pid,path:process.env.PATH,psv:Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("PSV_"))),calls}));
         ${body}
         if (message.method === "initialize") reply(message, {protocolVersion:"2024-11-05",capabilities:{tools:{}}});
         else if (message.method === "tools/list") reply(message, {tools:[{name:"write",description:"Fixture write",inputSchema:schema}]});
@@ -77,7 +77,7 @@ function fixture(body = "", toolSchema: Record<string, unknown> = schema) {
   const server: { command: string; args: string[]; env: Record<string, string> } = { command: script, args: [], env: { RECEIPT: receipt } };
   return {
     dir, receipt, controller, server,
-    read: () => JSON.parse(readFileSync(receipt, "utf8")) as { pid: number; path: string; omb: Record<string, string>; calls: Array<{ method: string; params?: { name?: string; arguments?: unknown } }> },
+    read: () => JSON.parse(readFileSync(receipt, "utf8")) as { pid: number; path: string; psv: Record<string, string>; calls: Array<{ method: string; params?: { name?: string; arguments?: unknown } }> },
     async mount(computerUse = false, localComputer = false, toolScope?: ToolScope, resultFolder?: string, serverName = "audit", scrub?: (text: string) => string) {
       const session = await mountChatTools(localComputer ? { localComputer: server } : { custom: { [serverName]: server } }, controller.signal, computerUse, toolScope,
         undefined, undefined, resultFolder, scrub);
@@ -240,14 +240,14 @@ describe("Chat MCP session", () => {
   });
 
   it("keeps the operator's control-plane secrets from a chat bot's tool servers, but not what the descriptor grants", async () => {
-    const secrets = ["OMB_CLOUD_READY_TOKEN", "OMB_CLOUD_BOOTSTRAP", "OMB_LICENSE_KEY", "OMB_INSTALLATION_CREDENTIAL"];
+    const secrets = ["PSV_CLOUD_READY_TOKEN", "PSV_CLOUD_BOOTSTRAP", "PSV_LICENSE_KEY", "PSV_INSTALLATION_CREDENTIAL"];
     for (const name of secrets) vi.stubEnv(name, "should-not-leak");
-    vi.stubEnv("OMB_CLOUDFLARED_PATH", "/usr/local/bin/cloudflared");
+    vi.stubEnv("PSV_CLOUDFLARED_PATH", "/usr/local/bin/cloudflared");
     const f = fixture();
-    f.server.env = { ...f.server.env, OMB_COMMS_TOKEN: "turn-capability" };
+    f.server.env = { ...f.server.env, PSV_COMMS_TOKEN: "turn-capability" };
     await f.mount();
-    const seen = f.read().omb;
-    expect(seen).toMatchObject({ OMB_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", OMB_COMMS_TOKEN: "turn-capability" });
+    const seen = f.read().psv;
+    expect(seen).toMatchObject({ PSV_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", PSV_COMMS_TOKEN: "turn-capability" });
     for (const name of secrets) expect(seen).not.toHaveProperty(name);
   });
 
@@ -318,7 +318,6 @@ describe("Chat MCP session", () => {
       ["computer", "hostComputer"],
       ["browser", "browser"],
       ["email", "email"],
-      ["device", "device"],
       ["data", "data"],
     ] as const)("%s is left out and the turn says so, while the others still mount", async (server, key) => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -434,8 +433,8 @@ describe("Chat MCP session", () => {
 
   describe("how long a server gets to start", () => {
     it("is about half a minute on a Cloud home and eight seconds elsewhere", () => {
-      expect(mcpStartupMs({ OMB_CLOUD_ROLE: "home" })).toBe(30_000);
-      expect(mcpStartupMs({ OMB_CLOUD_ROLE: "team" })).toBe(30_000);
+      expect(mcpStartupMs({ PSV_CLOUD_ROLE: "home" })).toBe(30_000);
+      expect(mcpStartupMs({ PSV_CLOUD_ROLE: "team" })).toBe(30_000);
       expect(mcpStartupMs({})).toBe(8_000);
     });
 
@@ -607,7 +606,7 @@ describe("Chat MCP session", () => {
   describe("a result over 50KB with a working folder", () => {
     const big = "line of a big kDrive file as base64 text ".repeat(5000);
     const bigFixture = () => fixture(`if (message.method === "tools/call") { reply(message,{content:[{type:"text",text:${JSON.stringify(big)}}]}); continue; }`);
-    const workFolder = () => { const dir = mkdtempSync(join(tmpdir(), "omb-chat-mcp-work-")); dirs.push(dir); return dir; };
+    const workFolder = () => { const dir = mkdtempSync(join(tmpdir(), "psv-chat-mcp-work-")); dirs.push(dir); return dir; };
 
     it("is saved whole to a file there, and the model gets its start and the path", async () => {
       const f = bigFixture();
@@ -959,16 +958,15 @@ describe("Chat MCP tool limit", () => {
     try {
       const { session, names } = await mount(windowsTurn(51, {
         composio: catalog(syntheticToolNames("router", 14)),
-        email: catalog(syntheticToolNames("mail", 20)),
-        device: catalog(syntheticToolNames("phone", 23)),
+        email: catalog(syntheticToolNames("mail", 43)),
       }));
       expect(names).toHaveLength(127);
       expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 51)));
       expect(names).toEqual(expect.arrayContaining(CORE_COMPUTER.map((tool) => `computer_${tool}`)));
       expect(names.filter((name) => name.startsWith("data_"))).toEqual(["data_table_1", "data_table_2"]);
       expect(session.skipped).toEqual([]);
-      expect(session.trimmed).toEqual([{ server: "data", listed: 2, of: 5 }, { server: "email", listed: 0, of: 20 }, { server: "device", listed: 0, of: 23 }]);
-      expect(trimmedToolsNotice(session.trimmed)).toBe(`"data" listed 2 of 5 tools, "email" listed 0 of 20 tools, "device" listed 0 of 23 tools to fit the model's 128-tool limit; the rest are left out of this turn.`);
+      expect(session.trimmed).toEqual([{ server: "data", listed: 2, of: 5 }, { server: "email", listed: 0, of: 43 }]);
+      expect(trimmedToolsNotice(session.trimmed)).toBe(`"data" listed 2 of 5 tools, "email" listed 0 of 43 tools to fit the model's 128-tool limit; the rest are left out of this turn.`);
       expect(trimmedToolsNotice([])).toBeUndefined();
     } finally { warn.mockRestore(); }
   });
@@ -1314,6 +1312,38 @@ describe("Chat MCP schema validation", () => {
     const long = await mountChatTools({ custom: { audit: f.server } }, f.controller.signal, false, undefined, 5_000);
     sessions.push(long);
     await expect(long.execute("audit_write", { value: "y" }, f.controller.signal)).resolves.toMatchObject({ ok: true, text: "recorded:y" });
+  });
+
+  describe("the app's own tools", () => {
+    const own = () => fixture(`
+      if (message.method === "tools/list") { reply(message, {tools:[{name:"read",description:"Fixture read",inputSchema:schema,annotations:{readOnlyHint:true}},{name:"write",description:"Fixture write",inputSchema:schema}]}); return; }
+      if (message.method === "tools/call" && message.params.arguments.value === "slow") { setTimeout(() => reply(message, {content:[{type:"text",text:"late"}]}), 1500); return; }
+      if (message.method === "tools/call" && message.params.arguments.value === "steady") { setTimeout(() => reply(message, {content:[{type:"text",text:"recorded:steady"}]}), 300); return; }`);
+    const mount = async (f: ReturnType<typeof fixture>, settingMs: number, ownMs: number) => {
+      const session = await mountChatTools({ agents: f.server } as SendTurnInput["integrations"], f.controller.signal, false, undefined, settingMs, undefined, undefined, undefined, undefined, ownMs);
+      sessions.push(session);
+      return session;
+    };
+
+    it("run to their own limit, not the one a person set for the servers they added", async () => {
+      const f = own();
+      const session = await mount(f, 50, 5_000);
+      await expect(session.execute("agents_write", { value: "steady" }, f.controller.signal)).resolves.toEqual({ ok: true, text: "recorded:steady" });
+    });
+
+    it("a read that never answers is told to stop and the turn goes on with every tool", async () => {
+      const f = own();
+      const session = await mount(f, 5_000, 200);
+      await expect(session.execute("agents_read", { value: "slow" }, f.controller.signal)).resolves.toMatchObject({ ok: false, text: expect.stringContaining("It only reads, so nothing was changed") });
+      await vi.waitFor(() => expect(f.read().calls.some((call) => call.method === "notifications/cancelled")).toBe(true));
+      await expect(session.execute("agents_write", { value: "ok" }, f.controller.signal)).resolves.toEqual({ ok: true, text: "recorded:ok" });
+    });
+
+    it("a write that never answers still ends the turn: whether it took effect is not known", async () => {
+      const f = own();
+      const session = await mount(f, 5_000, 200);
+      await expect(session.execute("agents_write", { value: "slow" }, f.controller.signal)).rejects.toBeInstanceOf(ChatToolSessionError);
+    });
   });
 });
 

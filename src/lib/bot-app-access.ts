@@ -50,8 +50,9 @@ export function appSwitchPatch(
   on: boolean,
 ): AccessBot {
   const enabling = on && bot.composio === false;
-  const connectorScopes = enabling && !bot.connectorScopes
-    ? { apps: { [slug]: "write" as const } }
+  // An earlier list is not brought back with it: the switches all read off, so only the one turned on is granted.
+  const connectorScopes = enabling
+    ? { apps: { [slug]: bot.connectorScopes?.apps[slug] ?? "write" as const } }
     : withBotApp(bot.connectorScopes, connected, slug, on);
   return {
     ...(enabling ? { composio: true } : {}),

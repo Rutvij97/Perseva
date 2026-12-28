@@ -52,7 +52,7 @@ export function useChoosesVisibility(): boolean {
   const { state } = useStore();
   const ownerOrAdmin = useOwnerOrAdmin();
   const teamName = useTeamName();
-  return !window.ogb && ownerOrAdmin === true && Boolean(state.config) && !teamName;
+  return !window.psv && ownerOrAdmin === true && Boolean(state.config) && !teamName;
 }
 
 export function visibilityLabel(visibility: BotVisibility | undefined): string {

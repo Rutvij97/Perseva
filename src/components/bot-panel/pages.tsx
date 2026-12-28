@@ -192,7 +192,8 @@ export function MemoryPage({ bot }: PageContext) {
     }
   };
   const write = (doc: MemoryDoc, text: string) => change(async () => {
-    const result = await saveMemoryDoc(bot.id, doc.path, text, doc.exists ? doc.hash : undefined, memory.mine);
+    // A file not there yet has a hash too (of nothing): sent, it catches the notes the bot wrote since this was read.
+    const result = await saveMemoryDoc(bot.id, doc.path, text, doc.hash, memory.mine);
     if (result.ok) {
       memory.setDoc(result.doc);
       return true;

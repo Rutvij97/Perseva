@@ -118,7 +118,7 @@ async function pairingCode(scopes?: string[]): Promise<{ code: string; credentia
 }
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "omb-remote-test-"));
+  home = mkdtempSync(join(tmpdir(), "psv-remote-test-"));
   const staticDir = join(home, "static");
   mkdirSync(join(home, ".perseva"), { recursive: true });
   mkdirSync(join(staticDir, "assets"), { recursive: true });
@@ -137,15 +137,15 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
-      OMB_WEBHOOK_PORT: String(WEBHOOK_PORT),
-      OMB_STATIC_DIR: staticDir,
-      OMB_PUBLIC_URL: `${PUBLIC_URL}/`,
-      OMB_APP_VERSION: "9.9.9-test",
-      OMB_ENVIRONMENT_LABEL: "cab mini",
-      OMB_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
+      PSV_PORT: String(PORT),
+      PSV_WEBHOOK_PORT: String(WEBHOOK_PORT),
+      PSV_STATIC_DIR: staticDir,
+      PSV_PUBLIC_URL: `${PUBLIC_URL}/`,
+      PSV_APP_VERSION: "9.9.9-test",
+      PSV_ENVIRONMENT_LABEL: "cab mini",
+      PSV_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
       // Slow heartbeat: the revocation test must prove the revoke itself ends the stream.
-      OMB_SSE_HEARTBEAT_MS: "4000",
+      PSV_SSE_HEARTBEAT_MS: "4000",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -278,7 +278,7 @@ describe("pairing", () => {
       body: JSON.stringify({ code: opened.code.toLowerCase() }),
     });
     expect(paired.status).toBe(200);
-    expect(paired.body.token).toMatch(/^omb_sess_/);
+    expect(paired.body.token).toMatch(/^psv_sess_/);
     expect(paired.body.session.label).toBe("Safari on Mac");
     expect(paired.body.environment.label).toBe("cab mini");
     const again = await call("/api/auth/pair", { method: "POST", headers: remote("10.0.0.3"), body: JSON.stringify({ code: opened.code }) });
@@ -290,7 +290,7 @@ describe("pairing", () => {
     expect(me.body).toMatchObject({ kind: "session", via: "bearer", label: "Safari on Mac", scopes: ["admin", "client"] });
 
     const ticket = await call("/api/auth/stream-ticket", { method: "POST", headers: bearer });
-    expect(ticket.body.ticket).toMatch(/^omb_tick_/);
+    expect(ticket.body.ticket).toMatch(/^psv_tick_/);
     const stream = await openSse(`${BASE}/api/events?ticket=${ticket.body.ticket}`, { host: REMOTE_HOST });
     try {
       const hello = await stream.until((f) => f.kind === "hello", 5_000);
@@ -322,7 +322,7 @@ describe("pairing", () => {
     expect(res.status).toBe(200);
     expect(res.body.token).toBeUndefined();
     const setCookie = header(res.headers, "set-cookie");
-    expect(setCookie).toMatch(new RegExp(`^omb_session_${PORT}_[a-f0-9]{12}=omb_sess_`));
+    expect(setCookie).toMatch(new RegExp(`^psv_session_${PORT}_[a-f0-9]{12}=psv_sess_`));
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).toContain("Secure");
@@ -334,7 +334,7 @@ describe("pairing", () => {
     expect(refreshed.split(";")[0]).toBe(cookie);
     expect(refreshed).toMatch(/Max-Age=\d+/);
     expect(refreshed).toContain("HttpOnly");
-    const stranger = await call("/api/bots", { headers: remote("10.0.0.4", { cookie: `${cookie.split("=")[0]}=omb_sess_nope`, origin: `http://${REMOTE_HOST}` }) });
+    const stranger = await call("/api/bots", { headers: remote("10.0.0.4", { cookie: `${cookie.split("=")[0]}=psv_sess_nope`, origin: `http://${REMOTE_HOST}` }) });
     expect(stranger.status).toBe(401);
     expect(header(stranger.headers, "set-cookie")).toBe("");
     const noOrigin = await call("/api/auth/session", { headers: remote("10.0.0.4", { cookie }) });
@@ -346,44 +346,6 @@ describe("pairing", () => {
     const logout = await call("/api/auth/logout", { method: "POST", headers: remote("10.0.0.4", { cookie }) });
     expect(header(logout.headers, "set-cookie")).toContain("Max-Age=0");
     expect((await call("/api/bots", { headers: remote("10.0.0.4", { cookie }) })).status).toBe(401);
-  });
-
-  it("pairs a native companion app on its own route, with the body shape it sends", async () => {
-    const opened = await pairingCode(["client"]);
-    expect(opened.credential).toMatch(/^omb_pair_[A-Za-z0-9_-]{43}$/);
-
-    const paired = await call("/api/pair", {
-      method: "POST",
-      headers: remote("10.0.0.31"),
-      body: JSON.stringify({ credential: opened.credential, deviceName: "Pixel 9", pairRequestId: "11111111-2222-4333-8444-555555555555" }),
-    });
-    expect(paired.status).toBe(200);
-    // Exactly the fields android/core's PairResponseSerializer requires.
-    expect(typeof paired.body.token).toBe("string");
-    expect(paired.body.token.startsWith("omb_sess_")).toBe(true);
-    expect(paired.body.serverName).toBe(opened.serverName);
-    expect(paired.body.device.name).toBe("Pixel 9");
-    expect(typeof paired.body.device.id).toBe("string");
-    expect(typeof paired.body.device.createdAt).toBe("number");
-    expect(typeof paired.body.device.lastSeenAt).toBe("number");
-
-    const used = await call("/api/bots", { headers: remote("10.0.0.31", { authorization: `Bearer ${paired.body.token}` }) });
-    expect(used.status).toBe(200);
-    const listed = await call("/api/auth/sessions");
-    expect(listed.body.sessions.some((s: { label: string }) => s.label === "Pixel 9")).toBe(true);
-
-    const again = await call("/api/pair", {
-      method: "POST",
-      headers: remote("10.0.0.32"),
-      body: JSON.stringify({ credential: opened.credential, deviceName: "Pixel 9" }),
-    });
-    expect(again.status).toBe(401);
-    const byCode = await call("/api/auth/pair", {
-      method: "POST",
-      headers: remote("10.0.0.32"),
-      body: JSON.stringify({ code: opened.code, label: "same window" }),
-    });
-    expect(byCode.status).toBe(401);
   });
 
   it("offers the app-scheme invite the Android scanner can read", async () => {
@@ -398,16 +360,6 @@ describe("pairing", () => {
     expect(invite.searchParams.get("token")).toBe(opened.credential);
     expect(invite.searchParams.get("name")).toBe(opened.serverName);
     expect(opened.url).toBe(`${PUBLIC_URL}/pair#code=${opened.code}`);
-  });
-
-  it("refuses a native pairing body that is not JSON", async () => {
-    const opened = await pairingCode(["client"]);
-    const refused = await call("/api/pair", {
-      method: "POST",
-      headers: remote("10.0.0.33", { "content-type": "text/plain" }),
-      body: opened.credential,
-    });
-    expect(refused.status).toBe(415);
   });
 
   it("only accepts JSON for the exchange, and replays a lost response by attempt id", async () => {

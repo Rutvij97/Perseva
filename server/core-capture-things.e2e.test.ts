@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { CAPTURE_MARKER, capturePrompt } from "./memory-capture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
@@ -34,8 +34,8 @@ it("the people and things the person named in passing are kept as files with how
     };
     const { bot } = (await api("POST", "/api/bots", { name: "Ledger" })).body;
     expect((await api("PUT", "/api/config", { memory: { captureQuietMs: 1_000 } })).status).toBe(200);
-    await runControlOmb(["send", "--bot", bot.id, "--task", bot.threadId, "--text", SAID, "--url", url]);
-    expect(await runControlOmb(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
+    await runControlPsv(["send", "--bot", bot.id, "--task", bot.threadId, "--text", SAID, "--url", url]);
+    expect(await runControlPsv(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
 
     const file = async (path: string) => (await api("GET", `/api/bots/${bot.id}/memory/file?path=${encodeURIComponent(path)}`));
     await expect.poll(async () => (await file("memory/thing-anika-rao.md")).body.text ?? "", { timeout: hostTimeout(30_000) }).toContain("Anika Rao");

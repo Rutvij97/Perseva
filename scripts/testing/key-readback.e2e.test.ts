@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { launchVerificationServer, verificationServerArgs, verificationServerEnvironment, type VerificationServer } from "../control-omb.ts";
+import { launchVerificationServer, verificationServerArgs, verificationServerEnvironment, type VerificationServer } from "../control-psv.ts";
 import { waitForExit } from "../../server/testing/cleanup.ts";
 import { hostTimeout } from "../../server/testing/host-timeout.ts";
 
@@ -22,7 +22,6 @@ vi.mock("@/state/store", async (original) => {
 });
 const { KEY_CATALOG, savedState } = await import("@/components/keys/key-catalog");
 const { KeyCatalogRow } = await import("@/components/keys/KeysPage");
-const { setLocale } = await import("@/lib/i18n");
 
 const ROOT = new URL("../..", import.meta.url);
 const ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
@@ -93,9 +92,9 @@ beforeAll(async () => {
   writeFileSync(configFile, JSON.stringify({ ...JSON.parse(readFileSync(configFile, "utf8")), decider }));
   const env = {
     ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
-    OMB_BOAT_API: origin, OMB_COMPOSIO_API: `${origin}/composio`, OMB_COMPOSIO_TOOLKITS_API: `${origin}/composio`,
-    OMB_GEMINI_TTS_API: `${origin}/gemini`,
-    OMB_ELEVENLABS_API: `${origin}/eleven`, OMB_FISH_AUDIO_API: `${origin}/fish`, OMB_POSTIZ_CLOUD_URL: `${origin}/postiz`,
+    PSV_BOAT_API: origin, PSV_COMPOSIO_API: `${origin}/composio`, PSV_COMPOSIO_TOOLKITS_API: `${origin}/composio`,
+    PSV_GEMINI_TTS_API: `${origin}/gemini`,
+    PSV_ELEVENLABS_API: `${origin}/eleven`, PSV_FISH_AUDIO_API: `${origin}/fish`, PSV_POSTIZ_CLOUD_URL: `${origin}/postiz`,
   };
   const log = openSync(fixture.info.logPath, "a", 0o600);
   server = spawn(process.execPath, verificationServerArgs(env), { cwd: fileURLToPath(ROOT), env, stdio: ["ignore", log, log] });
@@ -117,7 +116,6 @@ afterAll(async () => {
 const saveds = KEY_CATALOG.filter((entry) => entry.target || EXTRA_PATCH[entry.id]);
 
 it("saves every kind of credential, reads it back and shows it masked to its last four, then removes it", async () => {
-  setLocale("en");
   expect(saveds.map((entry) => entry.id)).toEqual([
     "openai", "anthropic", "xai", "openrouter", "mistral", "cerebras", "groq", "greenference", "modelgo", "meta", "deepseek", "opencodeGo", "openaiCompat",
     "liveKey", "elevenlabs", "geminiTts", "fishAudio", "box", "composio", "treg", "postiz", "jev", "openrouterHelper", "workersAi", "imageOpenai", "imageCustom",

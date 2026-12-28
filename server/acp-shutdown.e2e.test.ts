@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb, verificationServerArgs, verificationServerEnvironment } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv, verificationServerArgs, verificationServerEnvironment } from "../scripts/control-psv.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("keeps an ACP partial reply in the transcript across graceful shutdown and restart", async () => {
@@ -35,7 +35,7 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
       await waitForExit(server, { signal: "SIGTERM" });
     }
   };
-  const cli = (...args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
+  const cli = (...args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>;
   try {
     await stop();
     const configPath = join(dataDir, "config.json");
@@ -47,10 +47,11 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
     const { bot } = await cli("new-bot", "--name", "Shutdown probe");
     await cli("set-model", "--bot", bot.id, "--instance", "cline", "--model", "cline-default");
     await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "hello");
+    // The log gets a stalled run after a moment, without its last word: that may be the first part of a secret.
     await expect.poll(() => {
       try {
         return readFileSync(join(dataDir, "events", `${bot.activeTaskId}.ndjson`), "utf8")
-          .includes('"delta":"half an answer, then silence"');
+          .includes('"delta":"half an answer, then ');
       } catch { return false; }
     }, { timeout: 15_000 }).toBe(true);
 

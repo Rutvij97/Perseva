@@ -4,7 +4,7 @@ import { isTailnetHost, isTailnetName } from "./tailnet.mjs";
 
 export const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const PAIRING_CODE_LENGTH = 12;
-const PAIRING_CREDENTIAL = /^omb_pair_[A-Za-z0-9_-]{43}$/;
+const PAIRING_CREDENTIAL = /^psv_pair_[A-Za-z0-9_-]{43}$/;
 /** The port `perseva serve` and the desktop app listen on. */
 export const DEFAULT_PORT = 8799;
 export const EXAMPLE_ADDRESS = `http://192.168.1.20:${DEFAULT_PORT}`;
@@ -74,13 +74,13 @@ export function formatPairingCode(code) {
 /**
  * A pairing code as typed: `{ kind: "code", code }` (formatted XXXX-XXXX-XXXX), the high-entropy credential a QR may
  * carry, nothing, or the wrong kind of secret with what it is: an emailed sign-in code (8 digits), a code from an older
- * Perseva (6 digits), a script key (`omb_sess_…`), or not a code at all.
+ * Perseva (6 digits), a script key (`psv_sess_…`), or not a code at all.
  */
 export function readPairingCode(raw) {
   const value = String(raw ?? "").trim();
   if (!value) return { kind: "empty" };
-  if (value.startsWith("omb_sess_")) return { kind: "wrong", problem: "scriptKey" };
-  if (value.startsWith("omb_pair_")) return PAIRING_CREDENTIAL.test(value) ? { kind: "credential", credential: value } : { kind: "wrong", problem: "notACode" };
+  if (value.startsWith("psv_sess_")) return { kind: "wrong", problem: "scriptKey" };
+  if (value.startsWith("psv_pair_")) return PAIRING_CREDENTIAL.test(value) ? { kind: "credential", credential: value } : { kind: "wrong", problem: "notACode" };
   const digits = value.replace(/[\s-]/g, "");
   if (/^\d{8}$/.test(digits)) return { kind: "wrong", problem: "emailCode" };
   if (/^\d{6}$/.test(digits)) return { kind: "wrong", problem: "oldCode" };

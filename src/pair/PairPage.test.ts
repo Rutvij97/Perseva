@@ -27,7 +27,7 @@ it("in the desktop app, a code the link carried connects at once; a browser stil
 });
 
 it("opening My Cloud from the app needs no click and no code to type", async () => {
-  vi.stubGlobal("window", { ogb: { workspaces: {} } });
+  vi.stubGlobal("window", { psv: { workspaces: {} } });
   f.pair.mockResolvedValue({ ok: true });
   const html = render(code);
   expect(html).toContain("Connecting to this Perseva…");
@@ -38,7 +38,7 @@ it("opening My Cloud from the app needs no click and no code to type", async () 
 });
 
 it("a code that no longer works falls back to the form, with the reason", async () => {
-  vi.stubGlobal("window", { ogb: { workspaces: {} } });
+  vi.stubGlobal("window", { psv: { workspaces: {} } });
   f.pair.mockResolvedValue({ ok: false, error: "That pairing code has expired." });
   render(code); f.effects[0](); await flush();
   expect(replaced).toEqual([]);
@@ -61,7 +61,7 @@ it("names the server it connects or signs in to", () => {
 it("names a wrong kind of code instead of letting it be sent as a wrong one", () => {
   expect(codeProblem("1234 5678")).toBe(en["serverError.pair.emailCode"]);
   expect(codeProblem("123456")).toBe(en["serverError.pair.oldCode"]);
-  expect(codeProblem(`omb_sess_${"a".repeat(43)}`)).toBe(en["serverError.pair.scriptKey"]);
+  expect(codeProblem(`psv_sess_${"a".repeat(43)}`)).toBe(en["serverError.pair.scriptKey"]);
   expect(codeProblem("7KQ2-M9XD")).toBeNull();
   expect(codeReady("7kq2 m9xd h4tp")).toBe(true);
   expect(codeReady("1234 5678")).toBe(false);

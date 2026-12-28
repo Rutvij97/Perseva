@@ -1,7 +1,7 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { AppSettingsSection } from "@/state/store";
 import type { Switch } from "./SettingsPrimitives";
 import { SECTIONS, SIMPLE_FOLDED, SIMPLE_HIDDEN_SECTIONS, SIMPLE_PAGES, SettingsModal, revealSettingsBlock } from "./SettingsModal";
@@ -52,9 +52,8 @@ const { marker } = vi.hoisted(() => ({
 vi.mock("./EnginesSettings", () => ({ EnginesSettings: marker("engines") }));
 vi.mock("./DecisionModelSettings", () => ({ DecisionModelSettings: marker("decisionModel") }));
 vi.mock("./keys/KeysPage", () => ({ KeysPage: marker("apiKey") }));
-vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: marker("companion") }));
 vi.mock("./CustomDomainSettings", () => ({ CustomDomainSettings: () => null }));
-vi.mock("./PhoneDevicesSection", () => ({ PhoneDevicesSection: () => null }));
+vi.mock("./PhoneReachSection", () => ({ PhoneReachSection: marker("companion") }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: () => null }));
 vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
 vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: marker("computer") }));
@@ -72,7 +71,7 @@ vi.mock("@/lib/updater", async (importOriginal) => ({
   useUpdaterState: () => fixture.updater,
 }));
 
-const desktop = { ogb: { environments: {}, organization: {}, companion: {} } };
+const desktop = { psv: { environments: {}, organization: {}, reach: {} } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,14 +84,12 @@ beforeEach(() => {
   fixture.rail = null;
   fixture.railHidden = [];
   fixture.api.mockResolvedValue({});
-  vi.stubGlobal("window", desktop);
+  vi.stubGlobal("window", desktop); vi.stubGlobal("psv", desktop.psv);
   vi.stubGlobal("document", { documentElement: { dataset: {} } });
-  setLocale("en");
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  setLocale("en");
 });
 
 const render = () => renderToStaticMarkup(createElement(SettingsModal));
@@ -175,7 +172,6 @@ describe("Settings in Simple mode", () => {
     expect(looks).toContain('data-settings-block="looks"');
     expect(looks).not.toContain("data-place-picture");
     expect(looks.indexOf('aria-label="Show tool calls in chat"')).toBeGreaterThan(looks.indexOf('data-settings-block="looks"'));
-    expect(renderToStaticMarkup(createElement(SimpleLooksPage, { toolCalls: false }))).not.toContain("Show tool calls");
   });
 
   it("shows the rail's switch only where this window has a rail to hide", () => {
@@ -191,7 +187,7 @@ describe("Settings in Simple mode", () => {
   it("keeps the everyday rows, puts limits and Automatic recovery behind More settings, and leaves the five other builder controls to Advanced, where search still points", () => {
     const general = open("general");
     for (const shown of ['aria-label="Color my messages with the bot&#x27;s color"', 'aria-label="Send messages with"',
-      'aria-label="Notification sounds"', 'aria-label="Show the notification feed"', 'aria-label="App language"', 'role="radiogroup" aria-label="Light or dark"']) {
+      'aria-label="Notification sounds"', 'aria-label="Show the notification feed"', 'role="radiogroup" aria-label="Light or dark"']) {
       expect(placement(general, shown), shown).toBe("shown");
     }
     const everyPage = ["general", "engines", "companion", "usage", "updates"].map((section) => open(section as AppSettingsSection)).join("");
@@ -218,7 +214,7 @@ describe("Settings in Simple mode", () => {
   });
 
   it("names this app and its version on Updates, then the welcome tour and diagnostics", () => {
-    vi.stubGlobal("window", { ogb: { ...desktop.ogb, updater: { check: vi.fn(), install: vi.fn(), onState: vi.fn() } } });
+    vi.stubGlobal("window", { psv: { ...desktop.psv, updater: { check: vi.fn(), install: vi.fn(), onState: vi.fn() } } });
     fixture.updater = { status: "idle" };
     const html = open("updates");
     expect(html).toMatch(/>Perseva [^<]+<\/div>/);
@@ -233,7 +229,7 @@ describe("Settings in Simple mode", () => {
   it("with no release channel, Updates names the version and offers no check, in the app and from a browser", () => {
     edition.updates = false;
     try {
-      vi.stubGlobal("window", { ogb: { ...desktop.ogb, updater: { check: vi.fn(), install: vi.fn(), onState: vi.fn() } } });
+      vi.stubGlobal("window", { psv: { ...desktop.psv, updater: { check: vi.fn(), install: vi.fn(), onState: vi.fn() } } });
       fixture.updater = { status: "idle" };
       const app = open("updates");
       expect(app).toMatch(/>Perseva [^<]+<\/div>/);
@@ -244,13 +240,11 @@ describe("Settings in Simple mode", () => {
     } finally { edition.updates = true; }
   });
 
-  it("opens the fold that holds a linked setting: API keys, Servers or this app as a client", () => {
+  it("opens the fold that holds a linked setting: API keys or Servers", () => {
     expect(placement(open("connections"), "MARKER:apiKey;")).toBe("shown");
     expect(placement(open("engines"), "MARKER:apiKey;")).toBe("folded");
     expect(placement(open("desktopWorkspaces"), "MARKER:desktopWorkspaces;")).toBe("shown");
-    expect(placement(open("remote"), "MARKER:companion;")).toBe("shown");
-    expect(placement(open("companion"), "MARKER:companion;")).toBe("folded");
-    expect(SIMPLE_FOLDED).toEqual({ connections: "ai-keys", remote: "computer-elsewhere", desktopWorkspaces: "computer-elsewhere" });
+    expect(SIMPLE_FOLDED).toEqual({ connections: "ai-keys", desktopWorkspaces: "computer-elsewhere" });
   });
 
   it("shows the AI page as Your AI, then API keys", () => {
@@ -267,7 +261,7 @@ describe("Settings in Simple mode", () => {
     fixture.section = "companion";
     const html = render();
     expect(currentPage(html)).toBe("computer");
-    expect(blocks(html)).toEqual(["computer", "companion", "browser", "logins", "elsewhere", "desktopWorkspaces", "remote"]);
+    expect(blocks(html)).toEqual(["computer", "companion", "browser", "logins", "elsewhere", "desktopWorkspaces"]);
     expect(groupLabels(html)).toEqual(["Your bots’ computers", "Phone &amp; devices", "Built-in browser"].map((label) => label.replace("’", "&#x27;")));
     expect(html).toContain('aria-label="Enable the built-in browser"');
   });
@@ -292,22 +286,6 @@ describe("Settings in Simple mode", () => {
     expect(groupLabels(html)).toContain("Activity");
   });
 
-  it("keeps a paired remote client's reduced set: General for appearance, and Computer with your devices and Connect from elsewhere", () => {
-    vi.stubGlobal("window", { ogb: { ...desktop.ogb, remoteClient: { active: true } } });
-    fixture.section = "desktopWorkspaces";
-    const html = render();
-    expect(pages(html)).toEqual(["general", "computer"]);
-    expect(currentPage(html)).toBe("computer");
-    expect(blocks(html)).toEqual(["companion", "elsewhere", "desktopWorkspaces", "remote"]);
-    expect(html).not.toContain('aria-label="Enable the built-in browser"');
-    fixture.section = "appearance";
-    const general = render();
-    expect(currentPage(general)).toBe("general");
-    expect(general).not.toContain(">Your name</div>");
-    expect(general).toContain('aria-label="App language"');
-    expect(general).toContain('aria-label="Advanced mode"');
-  });
-
   it.each<[AppSettingsSection, string]>([
     ["general", "general"],
     ["appearance", "general"],
@@ -316,7 +294,6 @@ describe("Settings in Simple mode", () => {
     ["engines", "ai"],
     ["connections", "ai"],
     ["companion", "computer"],
-    ["remote", "computer"],
     ["desktopWorkspaces", "computer"],
     ["computer", "computer"],
     ["logins", "computer"],
@@ -326,7 +303,7 @@ describe("Settings in Simple mode", () => {
     fixture.section = section;
     const html = render();
     expect(currentPage(html)).toBe(page);
-    expect(blocks(html)).toContain(section === "remote" ? "remote" : section);
+    expect(blocks(html)).toContain(section);
   });
 
   it.each<[AppSettingsSection, string]>([
@@ -365,7 +342,7 @@ describe("Settings in Advanced mode", () => {
     expect(html).toContain('data-settings-look="advanced"');
     expect(html).not.toContain("data-settings-page=");
     expect([...html.matchAll(/data-settings-group="([^"]+)"/g)].map((match) => match[1])).toEqual(["you", "everyBot", "connections", "people", "account", "advanced"]);
-    expect(html.indexOf('aria-label="Advanced mode"')).toBeLessThan(html.indexOf("Language"));
+    expect(html.indexOf('aria-label="Advanced mode"')).toBeLessThan(html.indexOf(t("settings.profile.sharedSubtitle")));
     expect(html).toContain("Show every technical control on this device");
     expect(html).not.toContain("More settings");
     for (const kept of ["Group turns", 'aria-label="Effort for new bots"', "Diagnostics"]) {

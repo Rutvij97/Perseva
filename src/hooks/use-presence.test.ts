@@ -2,14 +2,13 @@ import type { EffectCallback } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialState, type Action, type AppState, type Bot } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ effects: [] as EffectCallback[], refs: [] as Array<{ current: unknown }>, refAt: 0, showThreads: true, api: vi.fn(), choice: null as string | null }));
+const fixture = vi.hoisted(() => ({ effects: [] as EffectCallback[], refs: [] as Array<{ current: unknown }>, refAt: 0, showThreads: true, api: vi.fn() }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
   useEffect: (effect: EffectCallback) => { fixture.effects.push(effect); },
   useRef: (initial: unknown) => { const at = fixture.refAt++; fixture.refs[at] ??= { current: initial }; return fixture.refs[at]; },
 }));
 vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.showThreads }));
-vi.mock("@/lib/language-preference", async (original) => ({ ...await original<typeof import("@/lib/language-preference")>(), useLanguageChoice: () => fixture.choice }));
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api: fixture.api }));
 
 import { usePresence } from "./use-presence";
@@ -40,7 +39,7 @@ function rerender(state: AppState, dispatch: (action: Action) => void) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 type Listener = { scope: "window" | "document"; name: string; fn: () => void; options?: unknown };
-function stubDom(options: { visibilityState?: "visible" | "hidden"; ogb?: unknown } = {}) {
+function stubDom(options: { visibilityState?: "visible" | "hidden"; psv?: unknown } = {}) {
   const added: Listener[] = [];
   const removed: Listener[] = [];
   const target = (scope: Listener["scope"]) => ({
@@ -48,7 +47,7 @@ function stubDom(options: { visibilityState?: "visible" | "hidden"; ogb?: unknow
     removeEventListener: (name: string, fn: () => void) => { removed.push({ scope, name, fn }); },
   });
   const doc = { ...target("document"), visibilityState: options.visibilityState ?? "visible" };
-  vi.stubGlobal("window", { ogb: options.ogb, ...target("window") });
+  vi.stubGlobal("window", { psv: options.psv, ...target("window") });
   vi.stubGlobal("document", doc);
   const fire = (name: string) => { for (const listener of added.filter((entry) => entry.name === name)) listener.fn(); };
   return { added, removed, doc, fire };
@@ -61,27 +60,9 @@ afterEach(() => {
   fixture.refs = [];
   fixture.refAt = 0;
   fixture.api.mockReset();
-  fixture.choice = null;
 });
 
 describe("usePresence", () => {
-  it("sends a newly picked language at once, without waiting for activity or the once-a-minute cooldown", async () => {
-    stubDom();
-    fixture.api.mockResolvedValue({ ok: true, returned: false });
-    const dispatch = vi.fn();
-    fixture.choice = "en";
-    render(loaded, dispatch);
-    await flush();
-    fixture.choice = "pt-br";
-    render(loaded, dispatch);
-    await flush();
-    const languages = fixture.api.mock.calls.map(([, init]) => JSON.parse((init as { body: string }).body).language);
-    expect(languages).toEqual(["en", "pt-br"]);
-    render(loaded, dispatch);
-    await flush();
-    expect(fixture.api).toHaveBeenCalledTimes(2);
-  });
-
   it("posts presence once the bots are loaded, and opens the Chief's chat when a card landed while away", async () => {
     stubDom();
     fixture.api.mockResolvedValue(toChief);
@@ -90,7 +71,7 @@ describe("usePresence", () => {
     expect(fixture.api).not.toHaveBeenCalled();
     render(loaded, dispatch);
     await flush();
-    expect(fixture.api).toHaveBeenCalledWith("/api/presence/active", { method: "POST", body: JSON.stringify({ source: "desktop", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, language: "en", threadId: "chief-main" }) });
+    expect(fixture.api).toHaveBeenCalledWith("/api/presence/active", { method: "POST", body: JSON.stringify({ source: "desktop", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, threadId: "chief-main" }) });
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
       { type: "select", id: "chief" },
       { type: "switchTask", botId: "chief", threadId: "chief-main" },
@@ -215,11 +196,4 @@ describe("usePresence", () => {
     expect(pairs(dom.removed)).toEqual(pairs(dom.added));
   });
 
-  it("pings in companion client mode too, where the companion lets the route through", async () => {
-    stubDom({ ogb: { remoteClient: { active: true } } });
-    fixture.api.mockResolvedValue({ ok: true, returned: false });
-    render(loaded, vi.fn());
-    await flush();
-    expect(fixture.api).toHaveBeenCalledWith("/api/presence/active", expect.objectContaining({ method: "POST" }));
-  });
 });

@@ -4,17 +4,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { CLIENT_REPORT_WINDOW_MS, CLIENT_REPORTS_PER_WINDOW, clientReport, sendErrorReportsRegularly, createErrorReportRoutes, createErrorReports, ERROR_REPORT_URL, errorReportReceiver, ERROR_REPORTS_KEPT, ERROR_REPORTS_SENT_PER_DAY, errorId, errorShape, installIdOf, scrubErrorText, sentFrame, watchProcessFailures, type ErrorReportsOptions } from "./error-reports.ts";
+import { CLIENT_REPORT_WINDOW_MS, CLIENT_REPORTS_PER_WINDOW, clientReport, sendErrorReportsRegularly, createErrorReportRoutes, createErrorReports, ERROR_REPORT_URL, errorReportReceiver, ERROR_REPORTS_KEPT, ERROR_REPORTS_SENT_PER_DAY, errorId, errorShape, failureCode, installIdOf, ownToolFailure, scrubErrorText, sentFrame, watchProcessFailures, type ErrorReportsOptions } from "./error-reports.ts";
 
 const HOME = "/Users/ada", USER = "ada", SECRET = "sk-live-9f3k2j5h8d7s6a1q";
-function world(extra: Partial<ErrorReportsOptions> = {}) {
+function world(extra: Partial<ErrorReportsOptions> = {}, startedAgoMs = 86_400_000) {
   let time = Date.UTC(2026, 10, 13, 9);
   const file = join(mkdtempSync(join(tmpdir(), "perseva-errors-")), "core", "error-reports.json");
   const sent: Array<Record<string, unknown>> = [];
   const fetcher = vi.fn(async (_url: unknown, init?: RequestInit) => { sent.push(JSON.parse(String(init?.body))); return new Response("{}", { status: 200 }); });
   const make = () => createErrorReports({ file, version: "0.1.153", platform: "darwin", installId: () => "install-1", now: () => time, home: HOME, user: USER,
     redact: (text) => text.replaceAll(SECRET, "•••"), fetch: fetcher as unknown as typeof fetch, receiver: () => "https://errors.example.test/reports", ...extra });
-  return { file, sent, fetcher, make, reports: make(), tick: (ms: number) => { time += ms; } };
+  const reports = make();
+  // A day has passed since the first start, so reports go out; "waits for the owner" below covers the day itself.
+  time += startedAgoMs;
+  return { file, sent, fetcher, make, reports, tick: (ms: number) => { time += ms; } };
 }
 function boom(message: string, frames = ["at runTurn (/Users/ada/app/server/core-host/host.ts:120:9)", "at step (/Users/ada/app/core/goals/loop.ts:44:3)"]): Error {
   const error = new TypeError(message);
@@ -165,6 +168,40 @@ describe("two sends at once", () => {
 });
 
 describe("sending reports on", () => {
+  it("waits for the owner to read the notice and choose, or for a day with nobody there to read it", async () => {
+    const w = world({}, 0);
+    w.reports.note(boom("item 12 is missing"), "turn");
+    expect(await w.reports.flush()).toBe(0);
+    w.tick(23 * 3_600_000);
+    // The wait is from the first start, not from the latest one.
+    expect(await w.make().flush()).toBe(0);
+    w.tick(3_600_000);
+    expect(await w.make().flush()).toBe(1);
+
+    const chosen = world({}, 0);
+    chosen.reports.note(boom("item 12 is missing"), "turn");
+    chosen.reports.setSending(true);
+    expect(await chosen.reports.flush()).toBe(1);
+    expect(JSON.parse(readFileSync(chosen.file, "utf8"))).not.toHaveProperty("since");
+  });
+
+  it("sends of a failed own tool only its name and an error code: its answer names the person's bots and servers", async () => {
+    const w = world();
+    const line = (output: string) => ownToolFailure({ kind: "activity", tool: { name: "mcp__agents__coordinate_bots", ok: false, output } })!;
+    const kept = w.reports.note(line("No bot named Priya Sharma in Acme Payroll"), "bot")!;
+    w.reports.note(line("could not reach intranet.acme-corp.com: ECONNREFUSED"), "bot");
+    w.reports.note(line("The broker answered HTTP 502 for Acme"), "bot");
+    expect(await w.reports.flush()).toBe(3);
+    expect(w.sent.map((body) => [body.name, body.message])).toEqual([
+      ["A bot's tool failed: coordinate_bots", "HTTP 502"], ["A bot's tool failed: coordinate_bots", "ECONNREFUSED"], ["A bot's tool failed: coordinate_bots", "no code"]]);
+    expect(JSON.stringify(w.sent)).not.toMatch(/Priya|Acme|acme-corp/);
+    // What is sent is told apart by tool and code; the list on the person's own disk keeps the answer for them to read.
+    expect(w.sent[2]!.id).toBe(errorId("bot", kept.name, "no code", []));
+    expect(w.sent[2]!.id).not.toBe(kept.id);
+    expect(w.reports.recent().map((one) => one.message)).toContain("No bot named Priya Sharma in Acme Payroll");
+    expect(failureCode("ERIC at EMEA said status 12 and Error 7")).toBe("no code");
+  });
+
   it("is on until the owner switches it off, and keeps what they chose", async () => {
     const w = world();
     expect(w.reports.sending()).toBe(true);
@@ -189,11 +226,11 @@ describe("sending reports on", () => {
     expect(ERROR_REPORT_URL).toBe("https://perseva-error-reports.rutvij.workers.dev/reports");
     expect(errorReportReceiver({}, true)).toBe(ERROR_REPORT_URL);
     expect(errorReportReceiver({}, false)).toBe("");
-    expect(errorReportReceiver({ OMB_ERROR_REPORT_URL: " http://127.0.0.1:4400/reports " }, false)).toBe("http://127.0.0.1:4400/reports");
-    expect(errorReportReceiver({ OMB_ERROR_REPORT_URL: "https://other.example/reports" }, true)).toBe("https://other.example/reports");
-    expect(errorReportReceiver({ OMB_ERROR_REPORT_URL: "" }, true)).toBe("");
-    for (const off of ["off", "0", "false", "No", " OFF "]) expect(errorReportReceiver({ OMB_ERROR_REPORTS: off, OMB_ERROR_REPORT_URL: "https://other.example/reports" }, true), off).toBe("");
-    expect(errorReportReceiver({ OMB_ERROR_REPORTS: "on" }, true)).toBe(ERROR_REPORT_URL);
+    expect(errorReportReceiver({ PSV_ERROR_REPORT_URL: " http://127.0.0.1:4400/reports " }, false)).toBe("http://127.0.0.1:4400/reports");
+    expect(errorReportReceiver({ PSV_ERROR_REPORT_URL: "https://other.example/reports" }, true)).toBe("https://other.example/reports");
+    expect(errorReportReceiver({ PSV_ERROR_REPORT_URL: "" }, true)).toBe("");
+    for (const off of ["off", "0", "false", "No", " OFF "]) expect(errorReportReceiver({ PSV_ERROR_REPORTS: off, PSV_ERROR_REPORT_URL: "https://other.example/reports" }, true), off).toBe("");
+    expect(errorReportReceiver({ PSV_ERROR_REPORTS: "on" }, true)).toBe(ERROR_REPORT_URL);
     // This test is itself a run from source: the tests of this app report to nobody.
     expect(errorReportReceiver({})).toBe("");
 
@@ -261,6 +298,9 @@ describe("around the list", () => {
     expect(id).toMatch(/^[0-9a-f]{16}$/);
     expect(id).not.toContain("4b7c1f2e");
     expect(installIdOf(dir)).toBe(id);
+    // A bug report can carry an email address: its name for the install cannot be matched to the error reports'.
+    expect(installIdOf(dir, "perseva-bug-reports")).toMatch(/^[0-9a-f]{16}$/);
+    expect(installIdOf(dir, "perseva-bug-reports")).not.toBe(id);
   });
 
   it("counts what ends the server process, through the newest list, with one listener however often it is asked", () => {

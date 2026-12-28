@@ -28,6 +28,7 @@ export { defaultRunner, type VpsCommandOptions, type VpsCommandRunner } from "./
 import { prepareVpsSsh } from "./vps-ssh.ts";
 import { loadEnvironmentId } from "./environment.ts";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
+import { desktopProblem } from "./computer-probe.ts";
 import { dockerCliMissing, dockerCliMissingProblem } from "./vps-hints.ts";
 
 export const VPS_IMAGE = CUA_IMAGE;
@@ -377,10 +378,12 @@ function statusProblem(status: VpsComputerStatus): string | null {
   return null;
 }
 
+/** `probe` "alive": the desktop is asked one question over its socket, enough before a turn (see desktopProblem). */
 async function computeVpsComputerStatus(
   cfg: AppConfig,
   botId: string,
   runner: VpsCommandRunner,
+  probe: "alive" | "full" = "full",
 ): Promise<VpsComputerStatus> {
   const alias = vpsSshAlias(cfg);
   const status = emptyStatus(botId, alias);
@@ -484,44 +487,9 @@ async function computeVpsComputerStatus(
       status.mounts === "none" &&
       status.security === "hardened";
     if (canProbe && containerRef) {
-      try {
-        const version = await run(cuaExecArgs(["--version"], { container: containerRef }));
-        if (version.stdout.trim() !== `cua-driver ${CUA_DRIVER_VERSION}`) throw new Error("unexpected Cua Driver version");
-        await run(cuaExecArgs(["status", "--socket", CUA_SOCKET], { container: containerRef }));
-        const health = await run(
-          cuaExecArgs(["call", "health_report", "{}", "--socket", CUA_SOCKET], { container: containerRef }),
-          15_000,
-        );
-        const report = JSON.parse(health.stdout) as {
-          schema_version?: string;
-          overall?: string;
-          checks?: unknown[];
-        };
-        if (
-          report.schema_version !== "1" ||
-          !Array.isArray(report.checks) ||
-          (report.overall !== "ok" && report.overall !== "degraded")
-        ) {
-          throw new Error(`Cua health report is ${report.overall ?? "invalid"}`);
-        }
-        await run(
-          cuaExecArgs(["call", "get_desktop_state", "{}", "--socket", CUA_SOCKET], { container: containerRef }),
-          20_000,
-        );
-        status.desktopReady = true;
-      } catch (error) {
-        status.desktopReady = false;
-        status.desktop_error = error instanceof Error ? error.message.slice(0, 320) : null;
-        try {
-          const errorLog = await run(
-            ["exec", containerRef, "tail", "-n", "4", "/var/log/supervisor/cua-driver.error.log"],
-            10_000,
-          );
-          status.desktop_error =
-            errorLog.stdout.replace(/\s+/g, " ").trim().slice(0, 320) || status.desktop_error;
-        } catch {
-        }
-      }
+      // Over SSH a command takes longer than beside the server: none gets less than ten seconds.
+      status.desktop_error = await desktopProblem((args, ms) => run(args, Math.max(ms ?? 0, 10_000)), containerRef, probe === "alive" ? "alive" : "answers");
+      status.desktopReady = status.desktop_error === null;
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -1032,10 +1000,10 @@ export async function inspectVpsForAuto(
 ): Promise<VpsComputerStatus> {
   cfg = snapshotVpsConfig(cfg);
   const key = vpsLockKey(cfg, botId);
-  if (!key) return computeVpsComputerStatus(cfg, botId, runner);
+  if (!key) return computeVpsComputerStatus(cfg, botId, runner, "alive");
   const pending = pendingAutoInspections.get(key);
   if (pending && pending.runner === runner && lifecycleLocks.get(key) === pending.lock) return pending.inspection;
-  const inspection = withVpsLifecycleLock(key, () => computeVpsComputerStatus(cfg, botId, runner), PREPARATION_LOCK_TIMEOUT_MS);
+  const inspection = withVpsLifecycleLock(key, () => computeVpsComputerStatus(cfg, botId, runner, "alive"), PREPARATION_LOCK_TIMEOUT_MS);
   // withVpsLifecycleLock queues synchronously, so the newest lock slot is this inspection's own.
   const entry = { inspection, lock: lifecycleLocks.get(key), runner };
   pendingAutoInspections.set(key, entry);

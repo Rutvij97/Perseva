@@ -10,7 +10,7 @@ const OTHER = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const scratch: string[] = [];
 const stores: CloudSyncStore[] = [];
 function setup() {
-  const home = mkdtempSync(join(tmpdir(), "omb-sync-store-"));
+  const home = mkdtempSync(join(tmpdir(), "psv-sync-store-"));
   scratch.push(home);
   const dataDir = join(home, ".perseva");
   mkdirSync(dataDir);
@@ -23,9 +23,9 @@ afterEach(() => {
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-it("puts synced folders beside the data folder unless OMB_SYNC_ROOT says otherwise", () => {
+it("puts synced folders beside the data folder unless PSV_SYNC_ROOT says otherwise", () => {
   expect(syncRoot("/data/.perseva", {})).toBe(join("/data", "Synced"));
-  expect(syncRoot("/data/.perseva", { OMB_SYNC_ROOT: "/mnt/sync" })).toBe("/mnt/sync");
+  expect(syncRoot("/data/.perseva", { PSV_SYNC_ROOT: "/mnt/sync" })).toBe("/mnt/sync");
 });
 
 it("keeps a lent folder's copy in the data folder, out of bots' reach and the prompt; a copy kept before stays where it is", () => {
@@ -102,7 +102,7 @@ it("lists a folder with hashes, hashing again only what changed", async () => {
 
 it("keeps a removed file in the trash for 30 days", async () => {
   let now = 1_000;
-  const home = mkdtempSync(join(tmpdir(), "omb-sync-trash-"));
+  const home = mkdtempSync(join(tmpdir(), "psv-sync-trash-"));
   scratch.push(home);
   const store = new CloudSyncStore({ dataDir: join(home, ".perseva"), now: () => now });
   stores.push(store);

@@ -26,7 +26,7 @@ describe("service units", () => {
     const unit = systemdUnit(spec);
     expect(unit).toContain("Description=Perseva (agentada)");
     expect(unit).toContain("User=perseva");
-    expect(unit).toContain("Environment=OMB_DATA_DIR=/home/perseva/.perseva");
+    expect(unit).toContain("Environment=PSV_DATA_DIR=/home/perseva/.perseva");
     expect(unit).toContain("ExecStart=/usr/bin/node /usr/lib/node_modules/perseva/cli.js serve --port 8799 --data-dir /home/perseva/.perseva --domain perseva.example.com --no-pair");
     expect(unit).toContain("Restart=always");
     expect(unit).toContain("AmbientCapabilities=CAP_NET_BIND_SERVICE");
@@ -123,12 +123,12 @@ describe("service units", () => {
   });
 
   it("keeps every path one quoted value in the systemd unit, and refuses one no unit can hold", () => {
-    const spec = { node: "/usr/bin/node", script: "/srv/omb/cli.js", dataDir: "/home/perseva/100% $HOME\\", home: "/home/my perseva", out: "/home/my perseva/.local/state/perseva-sentinel" };
+    const spec = { node: "/usr/bin/node", script: "/srv/psv/cli.js", dataDir: "/home/perseva/100% $HOME\\", home: "/home/my perseva", out: "/home/my perseva/.local/state/perseva-sentinel" };
     const unit = sentinelSystemdService(spec);
     expect(unit).toContain('Environment="HOME=/home/my perseva"');
     // % is no specifier, $ no variable, and the trailing backslash no continuation
     expect(unit).toContain('"/home/perseva/100%% $$HOME\\\\"');
-    expect(sentinelUnitCommand(unit)).toEqual({ node: "/usr/bin/node", script: "/srv/omb/cli.js" });
+    expect(sentinelUnitCommand(unit)).toEqual({ node: "/usr/bin/node", script: "/srv/psv/cli.js" });
     expect(sentinelUnitCommand(sentinelSystemdService({ ...spec, script: "/srv/100% $x/cli.js" }))?.script).toBe("/srv/100% $x/cli.js");
     for (const bad of ["/home/perseva\n[Service]\nExecStartPre=/bin/true", "/home/perseva\r", "/home/\0perseva"]) {
       expect(() => sentinelSystemdService({ ...spec, home: bad })).toThrow(/line break or NUL/);
@@ -137,9 +137,9 @@ describe("service units", () => {
   });
 
   it("reads back what an installed unit runs, and calls it stale when either path is gone", () => {
-    const spec = { node: "/opt/node & co/bin/node", script: "/srv/omb/cli.js", dataDir: "/home/perseva/My Data", home: "/home/perseva", out: "/home/perseva/.local/state/perseva-sentinel" };
-    expect(sentinelUnitCommand(sentinelLaunchdPlist(spec))).toEqual({ node: "/opt/node & co/bin/node", script: "/srv/omb/cli.js" });
-    expect(sentinelUnitCommand(sentinelSystemdService(spec))).toEqual({ node: "/opt/node & co/bin/node", script: "/srv/omb/cli.js" });
+    const spec = { node: "/opt/node & co/bin/node", script: "/srv/psv/cli.js", dataDir: "/home/perseva/My Data", home: "/home/perseva", out: "/home/perseva/.local/state/perseva-sentinel" };
+    expect(sentinelUnitCommand(sentinelLaunchdPlist(spec))).toEqual({ node: "/opt/node & co/bin/node", script: "/srv/psv/cli.js" });
+    expect(sentinelUnitCommand(sentinelSystemdService(spec))).toEqual({ node: "/opt/node & co/bin/node", script: "/srv/psv/cli.js" });
     expect(sentinelUnitCommand("[Service]\nType=oneshot\n")).toBeNull();
 
     const unit = "/home/perseva/.config/systemd/user/perseva-sentinel.service";
@@ -147,7 +147,7 @@ describe("service units", () => {
     const files = new Map([[unit, sentinelSystemdService(spec)]]);
     const fs = (present: string[]) => ({ exists: (path: string) => files.has(path) || present.includes(path), read: (path: string) => files.get(path)! });
     expect(checkSentinelInstall("linux", "/home/perseva", fs([spec.node, spec.script, timer]))).toMatchObject({ status: "ok", unit });
-    expect(checkSentinelInstall("linux", "/home/perseva", fs([spec.node, timer]))).toMatchObject({ status: "stale", missing: ["/srv/omb/cli.js"] });
+    expect(checkSentinelInstall("linux", "/home/perseva", fs([spec.node, timer]))).toMatchObject({ status: "stale", missing: ["/srv/psv/cli.js"] });
     // the service without its timer never runs
     expect(checkSentinelInstall("linux", "/home/perseva", fs([spec.node, spec.script]))).toMatchObject({ status: "stale", missing: [timer] });
     expect(checkSentinelInstall("darwin", "/Users/perseva", fs([]))).toEqual({ status: "not_installed", unit: "/Users/perseva/Library/LaunchAgents/com.perseva.sentinel.plist" });

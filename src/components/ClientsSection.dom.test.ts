@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostLine } from "../../core/access/view.ts";
 import { manualClock, memoryFs } from "../../core/testing/memory-ports.ts";
 import { createClients } from "../../server/core-host/clients.ts";
-import { setLocale } from "@/lib/i18n";
 
 const fx = vi.hoisted(() => ({ api: vi.fn(), bots: [] as unknown[] }));
 vi.mock("@/state/store", async (original) => {
@@ -91,7 +90,6 @@ async function invite(email: string, choice?: string) {
 }
 
 beforeEach(() => {
-  setLocale("en");
   fx.api.mockReset();
   fx.bots = [{ id: "b1", name: "Sprout", threadId: "main-1", tasks: [{ threadId: "task-9", title: "Old task" }, { threadId: "room-0", title: "A client's room", botApi: true }] }];
   host = document.createElement("div");
@@ -340,14 +338,6 @@ describe("the owner's clients page", () => {
     await click(q("[data-clients-new-link]"));
     await click(q('[data-clients-disclosure="record"] button'));
     expect(all('[data-clients-disclosure="record"] li').map((li) => li.querySelector("span")!.textContent)).toEqual(["New link made · ana@client.test", "Invited · ana@client.test"]);
-  });
-
-  it("is in the reader's language", async () => {
-    backend();
-    setLocale("de");
-    await page();
-    expect(q("[data-clients-empty]")!.textContent).toBe("Noch ist niemand eingeladen.");
-    expect([...q<HTMLSelectElement>('select[name="choice"]')!.options].map((option) => option.textContent)).toEqual(["Ansehen", "Kommentieren", "Ansehen und kommentieren", "Mit dem Bot schreiben"]);
   });
 
   it("warns in plain words when the link would travel unencrypted, and says nothing when it would not", async () => {

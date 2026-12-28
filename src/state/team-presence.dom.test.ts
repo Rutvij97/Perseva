@@ -18,7 +18,6 @@ vi.mock("./api", async (original) => ({ ...await original<typeof import("./api")
 
 import { HereDot, ThreadPresenceFaces } from "@/components/TeamPresence";
 import { SidebarPeople } from "@/components/SidebarPeople";
-import { setLocale } from "@/lib/i18n";
 import { publishLiveFrame, publishMissedFrames } from "@/lib/live-events";
 import { initialState, StoreContext, type AppState, type Bot } from "./store";
 import { setTeamPeople, type TeamPeople } from "./team-people";
@@ -44,7 +43,6 @@ function Pinger({ value }: { value: AppState }) {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ kind: "session", id: "s1", scopes: ["client"] }), { status: 200 })));
-  setLocale("en");
   sent.length = 0;
   container = document.createElement("div");
   document.body.append(container);

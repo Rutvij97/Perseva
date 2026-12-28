@@ -2,7 +2,6 @@ import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { RoutineRunReport } from "../shared/routines.ts";
-import "./server-line-packs.ts";
 import { automationContextText, createAutomationReports, newestAutomationLines, readRunReply, recoveredText, typedRunReply } from "./automation-reports.ts";
 import { DATA_DIR } from "./config.ts";
 import type { RoutineRun } from "./routines.ts";
@@ -17,7 +16,6 @@ describe("typedRunReply", () => {
     expect(typedRunReply({ report: { status: "done", summary: "Three orders." } })).toEqual({ quiet: false, text: "Three orders." });
     expect(typedRunReply({ report: { status: "failed", summary: "The export was missing." } })).toEqual({ quiet: false, text: "The export was missing.", failed: true });
     expect(typedRunReply({ ask: { question: "Hold or cancel?", default: "I will hold it." } })).toEqual({ quiet: false, text: "Hold or cancel?\n\nIf nobody says otherwise: I will hold it.", question: "Hold or cancel?" });
-    expect(typedRunReply({ ask: { question: "Hold or cancel?", default: "Ich halte sie." } }, "de")).toMatchObject({ text: "Hold or cancel?\n\nWenn niemand etwas anderes sagt: Ich halte sie." });
     expect(typedRunReply({ ask: { question: "Hold or cancel?" } })).toEqual({ quiet: false, text: "Hold or cancel?", question: "Hold or cancel?" });
   });
 
@@ -281,9 +279,8 @@ describe("automation reports", () => {
     expect(f.notified).toEqual([]);
   });
 
-  it("says a failed run and its recovery in the language of the chat's person", () => {
-    const asked = new Set<string>();
-    const f = fixture({ threadLanguage: (threadId) => { asked.add(threadId); return "de"; } });
+  it("says a failed run and its recovery", () => {
+    const f = fixture();
     const failed = f.finished(null, "Posteingang", { status: "failed", error: "Timed out" });
     f.reports.runFailed(failed, "it ran past its 25-minute limit.");
     const finishedAt = Date.UTC(2026, 9, 26, 2, 40);
@@ -292,12 +289,10 @@ describe("automation reports", () => {
     const plain = f.finished(null, "Posteingang", { status: "failed" });
     f.reports.runFailed(plain, "");
     expect(f.lines().map((line) => line.text)).toEqual([
-      "Diese Ausführung wurde nicht beendet: it ran past its 25-minute limit.",
-      recoveredText("Posteingang", finishedAt, "de"),
-      "Diese Ausführung wurde nicht beendet.",
+      "This run didn't finish: it ran past its 25-minute limit.",
+      recoveredText("Posteingang", finishedAt),
+      "This run didn't finish.",
     ]);
-    expect(recoveredText("Posteingang", finishedAt, "de")).toMatch(/^Wieder in Ordnung: Posteingang wurde um \d{1,2}:\d\d \S+ erfolgreich beendet$/);
-    expect([...asked]).toEqual([f.main]);
   });
 
   it("says when a recovered run finished, in the host's clock", () => {
@@ -414,16 +409,16 @@ describe("automation reports", () => {
     expect(f.lines().at(-1)?.automation).not.toHaveProperty("copyOf");
   });
 
-  it("names a card the run waits on in the language of the chat's person", () => {
-    const f = fixture({ threadLanguage: () => "de" });
+  it("names a card the run waits on", () => {
+    const f = fixture();
     const run = f.finished(null, "Dashboard check", { status: "running" });
     f.store.appendMessage(run.threadId!, { role: "bot", kind: "signin", text: "Sign in", signIn: { url: "https://example.com", site: "example.com", place: "browser", reason: "das Dashboard braucht eine Anmeldung" } });
     f.store.appendMessage(run.threadId!, { role: "bot", kind: "connector", connector: { slug: "clarity", label: "Microsoft Clarity", description: "", status: "required", resumeKey: "resume-key-1" } });
     f.store.appendMessage(run.threadId!, { role: "bot", kind: "secret", secret: { target: "xaiApiKey", label: "xAI API key", description: "", placeholder: "", helpUrl: "", requestKey: "secret-1" } });
     expect(f.lines().map((line) => line.text)).toEqual([
-      "Bitte melde dich bei example.com an: das Dashboard braucht eine Anmeldung.",
-      "Bitte verbinde Microsoft Clarity.",
-      "Bitte hinterlege xAI API key.",
+      "I need you to sign in to example.com: das Dashboard braucht eine Anmeldung.",
+      "I need you to connect Microsoft Clarity.",
+      "I need your xAI API key.",
     ]);
   });
 

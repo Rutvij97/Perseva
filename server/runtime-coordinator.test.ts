@@ -608,6 +608,21 @@ describe("RuntimeCoordinator: one answer to the same request from two teammates"
     return w.coordinator.node(id)!;
   };
 
+  it("works the second request itself when sharing stopped being allowed while it waited", async () => {
+    const w = world(hold);
+    sharing(w);
+    const first = send(w, chief, "gen-1", undefined, builder, ASK);
+    const second = send(w, lead, "gen-2", undefined, builderForLead, ASKED_AGAIN);
+    w.coordinator.tick(); await flush();
+    expect(w.host.runs.filter((run) => run.node.botId === "builder").map((run) => run.node.id)).toEqual([first.node.id]);
+    // Who may see one of the two conversations changes before the first answer comes.
+    w.host.shareAnswer = () => false;
+    await w.host.release(first.node.id, { ok: true, text: "About 15 days." });
+    w.coordinator.tick(); await flush();
+    await vi.waitFor(() => expect(w.host.runs.filter((run) => run.node.botId === "builder").map((run) => run.node.id)).toEqual([first.node.id, second.node.id]), { timeout: 5_000, interval: 50 });
+    expect(w.coordinator.node(second.node.id)?.result ?? "").not.toContain("About 15 days.");
+  });
+
   it("gives the second teammate the first one's answer while the bot works on it: one turn, one answer, both resumed", async () => {
     const w = world(hold);
     const joined = sharing(w);

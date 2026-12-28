@@ -4,12 +4,10 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, type InstanceInfo, type useStore } from "@/state/store";
 import { EngineSetup, grokKeyInstead } from "./EngineSetup";
 
 const CURL = "curl -fsSL https://x.ai/cli/install.sh | bash";
-const NOT_INSTALLED = "Grok with your grok.com subscription isn't installed here. Use an xAI API key instead.";
 const grok = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
   instanceId: "grok", driverKind: "grokAgent", displayName: "Grok",
   models: { default: "grok-4.7", options: [] }, snapshot,
@@ -19,21 +17,19 @@ const grok = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
 const signedOut = grok({ state: "available", authenticated: false, version: "grok 1.0.41" });
 const missing = grok({ state: "unavailable", reason: "`grok` CLI not found" });
 
-const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => true), remoteClient: { active: false } };
-const pairedDesktop = { ...desktop, remoteClient: { active: true } };
+const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => true) };
 
 let host: HTMLDivElement;
 let root: Root;
 const dispatch = vi.fn();
-function render(engine: InstanceInfo, ogb: object | undefined, cloudHome = false): string {
-  vi.stubGlobal("ogb", ogb);
+function render(engine: InstanceInfo, psv: object | undefined, cloudHome = false): string {
+  vi.stubGlobal("psv", psv);
   const store = { state: { config: cloudHome ? { cloudHome: true } : {} }, dispatch, refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;
 }
 
 beforeEach(() => {
-  setLocale("en");
   dispatch.mockReset();
   host = document.createElement("div");
   document.body.append(host);
@@ -70,12 +66,6 @@ describe("Grok cannot run here: an xAI key instead", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("has no button on a paired desktop, whose Settings hide the keys", () => {
-    const html = render(missing, pairedDesktop);
-    expect(html).toContain(NOT_INSTALLED);
-    expect(html).not.toContain("<button");
-  });
-
   it("keeps the install on the desktop, where a terminal can run it", () => {
     const html = render(missing, desktop);
     expect(grokKeyInstead(missing)).toBe(false);
@@ -85,7 +75,7 @@ describe("Grok cannot run here: an xAI key instead", () => {
   });
 
   it("is about Grok Build alone, and only while it cannot run", () => {
-    vi.stubGlobal("ogb", undefined);
+    vi.stubGlobal("psv", undefined);
     expect(grokKeyInstead(signedOut)).toBe(false);
     expect(grokKeyInstead({ ...missing, driverKind: "kimiAgent" })).toBe(false);
   });

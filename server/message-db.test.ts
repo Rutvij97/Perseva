@@ -7,6 +7,8 @@ import { DATA_DIR } from "./config.ts";
 import { closeMessageDb,
   deleteThread,
   deleteThreads,
+  finishThreadDeletes,
+  threadDeletesDone,
   indexMemoryFile,
   indexedMemoryFiles,
   insertMessage,
@@ -31,6 +33,7 @@ import { closeMessageDb,
   setActiveLeaf,
   updateMessage, describeMissingFts5 } from "./message-db.ts";
 import type { NotificationLogEntry } from "../shared/notification.ts";
+import { unfinishedThreadDeletes } from "./thread-delete-journal.ts";
 import { withPeerProvenance } from "./peer-provenance.ts";
 import { Store, type Message } from "./store.ts";
 import type { ModelSelection } from "./contracts.ts";
@@ -184,6 +187,27 @@ describe("message-db", () => {
     }
     expect(readThread("keep", legacy("keep")).messages).toHaveLength(1);
     expect(() => deleteThreads([])).not.toThrow();
+  });
+
+  it("finishes, at the next start, a delete whose other save went through before its rows were removed", () => {
+    for (const id of ["gone", "kept", "other"]) insertMessage(id, msg("m1", `text of ${id}`));
+    // The app dies after the registry is saved and before the rows' removal is committed.
+    expect(() => deleteThreads(["gone", "kept"], () => { throw new Error("killed"); })).toThrow("killed");
+    expect(readThread("gone", legacy("gone")).messages).toHaveLength(1);
+    expect(unfinishedThreadDeletes()).toEqual(["gone", "kept"]);
+    // "kept" is still in the registry: its delete never happened. "gone" is in nobody's any more.
+    expect(finishThreadDeletes((id) => id === "kept")).toEqual(["gone"]);
+    expect(readThread("gone", legacy("gone")).messages).toEqual([]);
+    expect(readThread("kept", legacy("kept")).messages).toHaveLength(1);
+    expect(readThread("other", legacy("other")).messages).toHaveLength(1);
+    // The note stays until the caller has cleared up what else the conversation left (its files, its jobs).
+    expect(unfinishedThreadDeletes()).toEqual(["gone"]);
+    threadDeletesDone(["gone"]);
+    expect(unfinishedThreadDeletes()).toEqual([]);
+    // So does the note of a delete whose rows went: a stop before the rest is cleared up is finished at the next start.
+    deleteThreads(["other"], () => {});
+    expect(unfinishedThreadDeletes()).toEqual(["other"]);
+    threadDeletesDone(["other"]);
   });
 
   it("deleteThreads rolls the whole batch back when any statement fails", () => {

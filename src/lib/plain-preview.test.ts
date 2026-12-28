@@ -4,7 +4,7 @@ import { plainPreviewText } from "./plain-preview";
 describe("plainPreviewText", () => {
   it.each([
     ["I added the **cover card** to the deck (11 slides).", "I added the cover card to the deck (11 slides)."],
-    ["I read **[Prudctual/Perseva](https://github.com/Prudctual/OpenMausBot)** and the issues.", "I read Prudctual/Perseva and the issues."],
+    ["I read **[Prudctual/Perseva](https://github.com/Prudctual/Perseva)** and the issues.", "I read Prudctual/Perseva and the issues."],
     ["See [the guide](https://example.com/a_(b)) first", "See the guide first"],
     ["![chart](/api/attachments/chart.png) is attached", "chart is attached"],
     ["Open <https://example.com/x> now", "Open https://example.com/x now"],

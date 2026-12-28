@@ -1,10 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { InstanceInfo, Message } from "@/state/store";
 import { failedTurnTool } from "../../shared/failed-turn";
 import { TRIAL_CREDIT_REFUSED } from "../../shared/trial-credit";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -30,22 +29,7 @@ const show = (tool: NonNullable<Message["tool"]>, onRetry?: () => void) => {
   return { html, buttons: (html.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? []).map(button => button.replace(/<[^>]+>/g, "")) };
 };
 
-beforeEach(() => setLocale("en"));
-afterEach(() => setLocale("en"));
-
 describe("a turn the trial's Claude credit refused", () => {
-  it("is said in the reader's language, never the server's English, with connect your own AI as the next step", () => {
-    setLocale("de");
-    const usedUp = show(stored("used_up"));
-    expect(usedUp.html).toContain("Dein Claude-Guthaben der Testphase ist aufgebraucht.");
-    expect(usedUp.html).not.toContain("Your trial Claude credit is used up");
-    expect(usedUp.buttons).toEqual(["Eigene KI verbinden"]);
-    expect(show(stored("ended")).html).toContain("Das Claude-Guthaben der Testphase ist in der Cloud nicht mehr verfügbar.");
-    expect(show(stored("too_low")).html).toContain("reicht für diesen Chat nicht aus");
-    const paused = show(stored("paused"), vi.fn());
-    expect(paused.html).toContain("Das Claude-Guthaben der Testphase ist vorübergehend pausiert.");
-    expect(paused.buttons.some(label => label.includes("Eigene KI"))).toBe(false);
-  });
 
   it("used up or gone, is a quiet note with the one way on, never an error; paused and too low stay errors", () => {
     for (const kind of ["used_up", "ended"] as const) {

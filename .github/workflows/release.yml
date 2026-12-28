@@ -35,7 +35,7 @@ jobs:
       - name: The server's and the app's tests
         run: pnpm vitest run --exclude 'scripts/testing/**'
         env:
-          OMB_VITEST_WORKERS: 3
+          PSV_VITEST_WORKERS: 3
       - name: The built server starts and answers
         run: pnpm test:packaged-server
       - name: Build the server package

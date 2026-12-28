@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// scripts/mcp-server.ts snapshots process.env at import time: scrub ambient OMB_* / PERSEVA_* values first.
-import "./testing/scrub-ambient-omb-env.ts";
+// scripts/mcp-server.ts snapshots process.env at import time: scrub ambient PSV_* / PERSEVA_* values first.
+import "./testing/scrub-ambient-psv-env.ts";
 
 import {
   handleToolCall,
@@ -756,7 +756,7 @@ describe("connection security and discovery", () => {
 
   it("requires an explicit destination before sending a bearer token", async () => {
     process.env.PERSEVA_TOKEN = "proxy-token";
-    await expect(resolveBaseUrl()).rejects.toThrow("PERSEVA_URL or OMB_PORT");
+    await expect(resolveBaseUrl()).rejects.toThrow("PERSEVA_URL or PSV_PORT");
   });
 
   it("validates direct tool arguments", () => {

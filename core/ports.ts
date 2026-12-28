@@ -13,6 +13,10 @@ export interface FsPort {
   writeAtomic(path: string, content: string): void;
   /** Adds to the end of the file, creating it when missing. */
   appendText(path: string, content: string): void;
+  /** The names directly inside a folder; none when it does not exist. */
+  names(dir: string): string[];
+  /** Removes a folder and all it holds; nothing when it does not exist. */
+  removeFolder(path: string): void;
 }
 
 export interface EngineUsage {

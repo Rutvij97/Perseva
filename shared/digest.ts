@@ -1,4 +1,4 @@
-// Observed per-turn evidence, shared by server and companion renderers.
+// Observed per-turn evidence, shared by the server and the page.
 export type HookCoverage = "full" | "preview" | "none";
 
 export interface DigestFiles {

@@ -8,7 +8,7 @@ subprocesses.
 
 To customize, copy `.env.example` to `.env` in the repository root.
 The `.env` file is ignored by Git. Shell environment variables take precedence.
-`OMB_HTTP_PORT` changes the host port and the default public URL.
+`PSV_HTTP_PORT` changes the host port and the default public URL.
 Caddy reaches the server over Unix sockets in the `edge` volume, never its ports.
 `ENGINES` selects space-separated npm packages; an empty value skips installation.
 The server is built from this source; no image is downloaded for it. The first
@@ -18,23 +18,23 @@ For Grok Build, add the optional layer once the first build is done:
 then `docker compose up -d`. Grok and Codex sign in from the app's engine setup
 with a one-time code, no terminal needed.
 
-For Tailscale Serve, set `OMB_PUBLIC_URL` to your HTTPS URL and
-`OMB_HTTPS_HOST` to its hostname without scheme or path. Configure Tailscale
+For Tailscale Serve, set `PSV_PUBLIC_URL` to your HTTPS URL and
+`PSV_HTTPS_HOST` to its hostname without scheme or path. Configure Tailscale
 Serve on the host to forward to the chosen localhost HTTP port.
-Keep the default `OMB_BIND_ADDRESS=127.0.0.1`. Caddy refuses to start when
-`OMB_HTTPS_HOST` is set with any other bind address, so direct remote HTTP
+Keep the default `PSV_BIND_ADDRESS=127.0.0.1`. Caddy refuses to start when
+`PSV_HTTPS_HOST` is set with any other bind address, so direct remote HTTP
 clients cannot claim HTTPS semantics by supplying that hostname.
 The hostname mapping preserves HTTPS
 semantics for that host while localhost access continues to use HTTP.
 Private tailnet webhook URLs are only reachable by callers on that tailnet.
-Without `OMB_HTTPS_HOST`, the bind address can be changed for HTTP access.
+Without `PSV_HTTPS_HOST`, the bind address can be changed for HTTP access.
 Only use HTTPS hostname mapping with a trusted local TLS-terminating proxy.
 
 Sign in and pair:
 
 ```sh
-docker compose exec omb codex login --device-auth
-docker compose exec omb perseva pair
+docker compose exec psv codex login --device-auth
+docker compose exec psv perseva pair
 ```
 
 With the defaults, `pair` prints a sign-in link for a browser on the Docker
@@ -42,8 +42,8 @@ host. For the desktop app or a phone on the same network, publish the port
 there and name the address they use (only on a machine behind your router):
 
 ```sh
-OMB_BIND_ADDRESS=0.0.0.0 OMB_PUBLIC_URL=http://192.168.1.20:8080 docker compose up -d
-docker compose exec omb perseva pair    # Link http://192.168.1.20:8080/pair#code=…
+PSV_BIND_ADDRESS=0.0.0.0 PSV_PUBLIC_URL=http://192.168.1.20:8080 docker compose up -d
+docker compose exec psv perseva pair    # Link http://192.168.1.20:8080/pair#code=…
 ```
 
 Paste that link into Perseva under **＋ → Connect to a server**; the app
@@ -54,8 +54,9 @@ On Windows, `./perseva.ps1` forwards arguments to Compose using the repository
 directory. It respects Docker's selected context and `DOCKER_CONTEXT`.
 
 Data and engine credentials persist in the named data volume. For an existing
-volume, set `OMB_DATA_VOLUME` to its name and `OMB_DATA_EXTERNAL=true`.
+volume, set `PSV_DATA_VOLUME` to its name and `PSV_DATA_EXTERNAL=true`.
 Fresh installs create their volume automatically.
 
 Update with `docker compose build --pull` followed by `docker compose up -d`.
+A `.env` written before 0.1.167 names its settings with another three-letter prefix: rename each to start with `PSV_` before the first update.
 Stop with `docker compose stop`. `docker compose down -v` deletes managed volumes.

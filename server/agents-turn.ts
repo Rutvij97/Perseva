@@ -15,6 +15,8 @@ export interface AgentsConversation {
   teamComputer: boolean;
   /** Only bots or automation drive it (`botDrivenConversation`): no turn in it is a person's own message to pick a computer for. */
   botDriven?: boolean;
+  /** The bot's engine and computer let a command outlive the step that started it. */
+  leavesCommands?: boolean;
   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too. */
   host: { skillAuthoring: boolean; sharedComputers: boolean; voiceNotes: boolean; x: boolean; research: boolean; imageGeneration: boolean; meetings?: boolean };
 }
@@ -35,22 +37,23 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
   const { bot, host } = conversation;
   return {
     ...AGENTS_PROXY_ENV,
-    OMB_HARNESS_URL: harnessUrl,
-    OMB_BOT_ID: bot.id,
-    OMB_THREAD_ID: conversation.threadId,
-    OMB_COMMS_TOKEN: bearer(turn),
-    OMB_TURN_DEPTH: String(turn.depth),
-    OMB_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),
-    OMB_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),
-    OMB_SHARED_COMPUTERS_ENABLED: flag(host.sharedComputers),
-    OMB_ROOM: flag(conversation.room),
-    OMB_VOICE_NOTES: flag(host.voiceNotes),
-    OMB_X_RESEARCH: flag(host.x && bot.xResearch !== false),
-    OMB_RESEARCH: flag(host.x && host.research && bot.xResearch !== false),
+    PSV_HARNESS_URL: harnessUrl,
+    PSV_BOT_ID: bot.id,
+    PSV_THREAD_ID: conversation.threadId,
+    PSV_COMMS_TOKEN: bearer(turn),
+    PSV_TURN_DEPTH: String(turn.depth),
+    PSV_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),
+    PSV_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),
+    PSV_SHARED_COMPUTERS_ENABLED: flag(host.sharedComputers),
+    PSV_ROOM: flag(conversation.room),
+    PSV_VOICE_NOTES: flag(host.voiceNotes),
+    PSV_X_RESEARCH: flag(host.x && bot.xResearch !== false),
+    PSV_RESEARCH: flag(host.x && host.research && bot.xResearch !== false),
     ...roleToolEnv(bot),
-    OMB_IMAGE_GENERATION: flag(host.imageGeneration),
-    OMB_MEETINGS: flag(host.meetings === true && !conversation.room),
-    OMB_COMPUTER_SELECTION: flag(!conversation.room && bot.computer !== "off" && !conversation.teamComputer && !conversation.botDriven),
+    PSV_IMAGE_GENERATION: flag(host.imageGeneration),
+    PSV_MEETINGS: flag(host.meetings === true && !conversation.room),
+    PSV_LEAVES_COMMANDS: flag(conversation.leavesCommands === true),
+    PSV_COMPUTER_SELECTION: flag(!conversation.room && bot.computer !== "off" && !conversation.teamComputer && !conversation.botDriven),
   };
 }
 

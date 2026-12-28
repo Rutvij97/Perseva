@@ -109,6 +109,13 @@ export function shouldUseFallback(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && (error as { neverStarted?: unknown }).neverStarted === true);
 }
 
+/** Whether the key saved for the custom endpoint at `before` may still go to `next`: a key belongs to the site it was
+ * typed for. With no address before, the key had nowhere to go yet, so it was typed for the one being set. */
+export function customImageKeyFollows(before: string | undefined, next: string): boolean {
+  const site = (url: string | undefined) => { try { return new URL(url?.trim() ?? "").origin; } catch { return ""; } };
+  return !site(before) || site(before) === site(next);
+}
+
 export function customImageUrl(cfg: ImageCredentials): string {
   try {
     if (cfg.imageGen?.customUrl?.trim()) return normalizeImageGenerationUrl(cfg.imageGen.customUrl);

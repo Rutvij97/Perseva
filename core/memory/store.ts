@@ -11,6 +11,8 @@ export interface ShortTermStore {
   save(memory: ShortTerm): void;
   /** Notes that left the set are appended here, one per line, so nothing the bot chose to keep is ever only deleted. */
   archive(conversationId: string, notes: readonly Note[], kind: "decision" | "state"): void;
+  /** Lets go of what is held in memory for the conversations named. Their folders are the host's to remove. */
+  forget(gone: (conversationId: string) => boolean): void;
 }
 
 /** `dir` holds one folder per conversation. Conversation ids are the host's own; it never passes one it did not make. */
@@ -46,6 +48,9 @@ export function openShortTermStore(fs: FsPort, dir: string): ShortTermStore {
     archive(conversationId, notes, kind) {
       if (!notes.length) return;
       fs.appendText(path(conversationId, "notes-archive.ndjson"), notes.map((note) => JSON.stringify({ kind, ...note }) + "\n").join(""));
+    },
+    forget(gone) {
+      for (const id of cache.keys()) if (gone(id)) cache.delete(id);
     },
   };
 }

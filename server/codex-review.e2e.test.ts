@@ -25,7 +25,7 @@ const api = async (method: string, path: string, body?: unknown) => {
 };
 const start = async () => {
   child = spawn(process.execPath, [join(root, "server", "index.ts")], {
-    cwd: root, env: { ...process.env, HOME: home, USERPROFILE: home, OMB_PORT: String(port) },
+    cwd: root, env: { ...process.env, HOME: home, USERPROFILE: home, PSV_PORT: String(port) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   stderr = "";
@@ -40,7 +40,7 @@ const start = async () => {
 
 beforeAll(async () => {
   chmodSync(fake, 0o755);
-  home = mkdtempSync(join(tmpdir(), "omb-codex-review-"));
+  home = mkdtempSync(join(tmpdir(), "psv-codex-review-"));
   mkdirSync(join(home, ".perseva"));
   writeFileSync(join(home, ".perseva", "config.json"), JSON.stringify({ instances: {
     codex: { driver: "codex", environment: {

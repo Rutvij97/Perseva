@@ -2,7 +2,6 @@ import { Children, createElement, isValidElement, type ReactElement, type ReactN
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot, InstanceInfo } from "@/state/store";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, bots: [] as unknown[], instances: [] as unknown[], dispatch: vi.fn(),
   // Bot ids whose PATCH the server keeps; any other switch is refused and rolled back.
@@ -64,8 +63,7 @@ beforeEach(() => {
     modelSelection: fixture.kept.has(botId) ? { instanceId: "company.fixture.anthropic", model: "company-claude" } : { instanceId: "claude", model: "saved-model" } }));
   fixture.instances = [personalClaude, personalCodex, workingGrok, companyClaude, companyCodex];
   fixture.bots = [bot("b1", "Scout", "claude"), bot("b2", "Writer", "grok"), bot("b3", "Perseva", "removed-instance")];
-  vi.stubGlobal("window", { ogb: { platform: "darwin" } });
-  setLocale("en");
+  vi.stubGlobal("window", { psv: { platform: "darwin" } });
 });
 
 describe("Company models in the connected Organisation panel", () => {

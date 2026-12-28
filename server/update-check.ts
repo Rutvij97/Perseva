@@ -11,12 +11,12 @@ const STALE_MS = 24 * 60 * 60_000;
 const RETRY_MS = 5 * 60_000;
 
 /** "managed" is a hosted server that is updated for its owner; "service" is one deploy/vps/setup.sh installed, which
- * says so in the service's environment (OMB_INSTALL=service). */
+ * says so in the service's environment (PSV_INSTALL=service). */
 export type InstallKind = "desktop" | "managed" | "docker" | "podman" | "service" | "npm" | "git" | "unknown";
 
 /**
  * Where this server reads its releases: the repository its package.json names, or the mirror its environment names
- * (OMB_RELEASE_API and OMB_RELEASE_DOWNLOAD). Null while neither names one, and then nothing is asked of anyone.
+ * (PSV_RELEASE_API and PSV_RELEASE_DOWNLOAD). Null while neither names one, and then nothing is asked of anyone.
  */
 export function serverReleaseSource(root: string, env: NodeJS.ProcessEnv = process.env): ReleaseSource | null {
   let repository = "";
@@ -28,7 +28,7 @@ export function serverReleaseSource(root: string, env: NodeJS.ProcessEnv = proce
       // not this folder's
     }
   }
-  return releaseSource(repository, { api: env.OMB_RELEASE_API, download: env.OMB_RELEASE_DOWNLOAD });
+  return releaseSource(repository, { api: env.PSV_RELEASE_API, download: env.PSV_RELEASE_DOWNLOAD });
 }
 
 /**

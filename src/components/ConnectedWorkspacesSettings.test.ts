@@ -1,7 +1,6 @@
 import { Children, createElement, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[] }));
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(),
   useState: (initial: unknown) => { const index = f.index++; if (!(index in f.values)) f.values[index] = typeof initial === "function" ? (initial as () => unknown)() : initial;
@@ -32,7 +31,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
 const VPS = { id: "vps", name: "VPS", origin: "https://bots.example.test" };
 function stub(extra: Record<string, unknown> = {}) {
   vi.stubGlobal("window", {
-    ogb: { environments: { state: vi.fn().mockResolvedValue({ localOrigin: "http://127.0.0.1:1", remote: false, activeId: "local", environments: [VPS] }),
+    psv: { environments: { state: vi.fn().mockResolvedValue({ localOrigin: "http://127.0.0.1:1", remote: false, activeId: "local", environments: [VPS] }),
       switch: vi.fn(), forget: vi.fn(), addFromLink: vi.fn(), onOpenSettings: () => () => {} }, ...extra },
     location: { search: "", href: "http://127.0.0.1:1/settings" }, history: { replaceState: () => {} },
   });
@@ -40,9 +39,9 @@ function stub(extra: Record<string, unknown> = {}) {
 async function mount() { render(); for (const effect of f.effects) effect(); await flush(); }
 beforeEach(() => {
   f.values = []; f.index = 0; f.effects = [];
-  stub(); setLocale("en");
+  stub();
 });
-afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); config.value = {}; });
+afterEach(() => { vi.unstubAllGlobals(); config.value = {}; });
 
 const LOCAL_ENV = { id: "env-1", kind: "local", name: "Work", dataDir: "/home/me/.perseva-work", missing: false };
 const GONE_ENV = { id: "env-2", kind: "local", name: "Old", dataDir: "/home/me/.perseva-old", missing: true };
@@ -50,10 +49,10 @@ const envState = (overrides: Record<string, unknown> = {}) => ({
   localOrigin: "http://127.0.0.1:1", remote: false, packaged: true, activeId: "local",
   environments: [LOCAL_ENV, GONE_ENV, VPS], ...overrides,
 });
-function stubEnvironments(stateOverrides: Record<string, unknown> = {}, bridgeExtra: Record<string, unknown> = {}, ogbExtra: Record<string, unknown> = {}) {
+function stubEnvironments(stateOverrides: Record<string, unknown> = {}, bridgeExtra: Record<string, unknown> = {}, psvExtra: Record<string, unknown> = {}) {
   const environments = { state: vi.fn().mockResolvedValue(envState(stateOverrides)), switch: vi.fn(),
     forget: vi.fn(), addFromLink: vi.fn(), create: vi.fn(), pickDir: vi.fn(), onOpenSettings: () => () => {}, ...bridgeExtra };
-  stub({ environments, ...ogbExtra });
+  stub({ environments, ...psvExtra });
   return environments;
 }
 const rowButton = (ariaLabel: string) => render().nodes.filter(n => n.type === "button" && n.props["aria-label"] === ariaLabel)[0];
@@ -174,10 +173,10 @@ it("offers no Forget for the environment this app is on", async () => {
 
 it("a Cloud of the person's own has no lending control here, since this computer is lent to it by itself; other servers keep Computer access", async () => {
   config.value = { features: { sharedComputers: true } };
-  const cloud = { id: "cloud", name: "My Cloud", origin: "https://omb-u-1.fly.dev", home: true };
-  const other = { id: "a", name: "Client A", origin: "https://omb-c-a.fly.dev", cloud: { id: "c-a", role: "owner" } };
+  const cloud = { id: "cloud", name: "My Cloud", origin: "https://psv-u-1.fly.dev", home: true };
+  const other = { id: "a", name: "Client A", origin: "https://psv-c-a.fly.dev", cloud: { id: "c-a", role: "owner" } };
   stub({ computerSharing: { state: vi.fn() } });
-  vi.mocked((globalThis.window as unknown as { ogb: { environments: { state: ReturnType<typeof vi.fn> } } }).ogb.environments.state)
+  vi.mocked((globalThis.window as unknown as { psv: { environments: { state: ReturnType<typeof vi.fn> } } }).psv.environments.state)
     .mockResolvedValue({ localOrigin: "http://127.0.0.1:1", remote: false, activeId: "local", environments: [VPS, cloud, other] });
   await mount();
   const { html } = render();
@@ -201,11 +200,4 @@ it("a server of the person's own has Share this computer with the maintainer fla
   expect(render().html).toContain("Computer access · VPS");
   list.props.onShare("vps", false); await flush();
   expect(sharing.revoke).toHaveBeenCalledWith("vps");
-});
-
-it("shows local environment controls in Simplified Chinese", async () => {
-  stubEnvironments(); setLocale("zh"); await mount();
-  const { html } = render();
-  expect(html).toContain("每个环境都有自己的机器人、会话和数据文件夹");
-  expect(html).not.toContain("Separate setups on this computer");
 });

@@ -6,7 +6,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setWelcomingBot, stageIntro } from "@/lib/default-bot";
-import { setLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../shared/helper-followup";
 
@@ -73,7 +73,6 @@ const tick = async (ms: number) => {
 };
 
 beforeEach(() => {
-  setLocale("en");
   f.dispatch.mockReset();
   f.detect.mockReset();
   f.advanced = false;

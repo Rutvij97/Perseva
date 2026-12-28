@@ -65,13 +65,28 @@ export function personMentionRanges(text: string, options: PersonTagOptions = {}
   return ranges;
 }
 
-/** CommonMark: a fence closes only on the same character at least as long; an unclosed fence runs to the end. */
+const INDENTED = /^(?: {4}|\t)/;
+const LIST_ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
+
+/** CommonMark: a fence closes only on the same character at least as long; an unclosed fence runs to the end. A block
+ * indented four spaces after a blank line is code too, unless it carries on a list item. */
 function maskFences(text: string): string {
   let open: { char: string; length: number } | null = null;
+  // What the last line with text was: prose a paragraph can carry on from, a list item, or indented code.
+  let above: "prose" | "list" | "code" = "prose", gap = true;
   return text.split("\n").map((line) => {
     const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (!open) {
-      if (!marker || (marker[0] === "`" && line.slice(line.indexOf(marker) + marker.length).includes("`"))) return line;
+      if (!marker || (marker[0] === "`" && line.slice(line.indexOf(marker) + marker.length).includes("`"))) {
+        if (!line.trim()) { gap = true; return line; }
+        const indented = INDENTED.test(line);
+        const code = indented && (above === "code" || (gap && above === "prose"));
+        if (code) above = "code";
+        else if (!indented) above = LIST_ITEM.test(line) ? "list" : "prose";
+        gap = false;
+        return code ? " ".repeat(line.length) : line;
+      }
+      above = "prose"; gap = false;
       open = { char: marker[0]!, length: marker.length };
     } else if (marker && marker[0] === open.char && marker.length >= open.length && !line.trim().slice(marker.length).trim()) {
       open = null;

@@ -1,5 +1,5 @@
 // The environment a boxed process gets: an allow-list, never the server's whole environment. The drivers already strip
-// the workspace credentials and every OMB_CLOUD_ setting before a spawn (server/config.ts stripWorkspaceCredentialEnv);
+// the workspace credentials and every PSV_CLOUD_ setting before a spawn (server/config.ts stripWorkspaceCredentialEnv);
 // this is the second gate, applied at the box boundary, so a name a driver forgot never reaches a bot's shell.
 
 /** Names a bot's engine, its tools and the proxies Perseva starts inside the box may read. */
@@ -14,25 +14,25 @@ export const BOX_ENV_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Perseva's own variables a boxed process reads: what the harness sets for a bot's engine, its hooks and the MCP
- * proxies it starts. Security: no other `OMB_` name passes, whatever the operator set on the server (an SMTP URL, a
- * token); env.test.ts lists every `OMB_` name the server knows, so a new one needs a decision. */
-export const BOX_ENV_OMB_NAMES: ReadonlySet<string> = new Set([
-  "OMB_HARNESS_URL", "OMB_BOT_ID", "OMB_THREAD_ID", "OMB_COMMS_TOKEN", "OMB_TURN_DEPTH", "OMB_EXTERNAL_RUNTIME",
-  "OMB_CHIEF_OF_STAFF", "OMB_PERSEVA", "OMB_SKILL_AUTHORING_ENABLED", "OMB_MEMORY_ENABLED", "OMB_SHARED_COMPUTERS_ENABLED",
-  "OMB_VOICE_NOTES", "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_COMPUTER_SELECTION", "OMB_ROOM",
-  "OMB_IMAGE_GENERATION", "OMB_MEETINGS", "OMB_AGENTS_TOOL_BRIDGE", "OMB_TOOL_LIMIT", "OMB_TOOL_SCHEMA_PROFILE",
-  "OMB_MCP_CONFIG", "OMB_MCP_RESTART", "OMB_MCP_RESULT_BUDGET",
-  "OMB_HOOK_URL", "OMB_HOOK_TOKEN_FILE", "OMB_HOOK_TIMEOUT_MS", "OMB_PERMISSION_TOOL_SCOPE",
-  "OMB_CONNECTOR_UPSTREAM_URL", "OMB_CONNECTOR_UPSTREAM_HEADERS", "OMB_CONNECTOR_TOKEN", "OMB_CONNECTOR_ALLOWED_TOOLS",
-  "OMB_CONNECTOR_SERVICE_SLUGS", "OMB_CONNECTOR_APP_TOOLS", "OMB_CONNECTOR_APP_TOOL_NAMES",
-  "OMB_GATE_NAME", "OMB_GATE_UPSTREAM", "OMB_GATE_BUDGET", "OMB_GATE_SPILL_DIR", "OMB_GATE_SPILL_HINT", "OMB_GATE_TOOL_SCOPE",
-  "OMB_GATE_DIRECTORY", "OMB_GATE_APPS", "OMB_REMOTE_MCP_SERVER", "OMB_REMOTE_MCP_DIRECTORY", "OMB_REMOTE_MCP_APPS",
-  "OMB_CONTROL_URL", "OMB_CONTROL_TOKEN", "OMB_DRIVER_SAVED", "OMB_DRIVER_ASLEEP", "OMB_DESKTOP_DOOR", "OMB_COMPUTER_JOURNAL", "OMB_CUA_ARGS", "OMB_CUA_COMMAND", "OMB_CUA_PLATFORM",
-  "OMB_PHONE_TOKEN", "OMB_ADB_PATH", "OMB_RESOURCES_PATH", "OMB_CODEX_AUTH_SOCKET", "OMB_CODEX_AUTH_SECRET",
-  "OMB_COPILOT_MCP_CONFIG", "OMB_BROWSER_PROFILE", "OMB_BOX_PROBE", "OMB_EXTRA_PATH", "OMB_TEST_SEALED_PATH",
+ * proxies it starts. Security: no other `PSV_` name passes, whatever the operator set on the server (an SMTP URL, a
+ * token); env.test.ts lists every `PSV_` name the server knows, so a new one needs a decision. */
+export const BOX_ENV_PSV_NAMES: ReadonlySet<string> = new Set([
+  "PSV_HARNESS_URL", "PSV_BOT_ID", "PSV_THREAD_ID", "PSV_COMMS_TOKEN", "PSV_TURN_DEPTH", "PSV_EXTERNAL_RUNTIME",
+  "PSV_CHIEF_OF_STAFF", "PSV_PERSEVA", "PSV_SKILL_AUTHORING_ENABLED", "PSV_MEMORY_ENABLED", "PSV_SHARED_COMPUTERS_ENABLED",
+  "PSV_VOICE_NOTES", "PSV_X_RESEARCH", "PSV_RESEARCH", "PSV_COMPUTER_SELECTION", "PSV_ROOM", "PSV_LEAVES_COMMANDS",
+  "PSV_IMAGE_GENERATION", "PSV_MEETINGS", "PSV_AGENTS_TOOL_BRIDGE", "PSV_TOOL_LIMIT", "PSV_TOOL_SCHEMA_PROFILE",
+  "PSV_MCP_CONFIG", "PSV_MCP_RESTART", "PSV_MCP_RESULT_BUDGET",
+  "PSV_HOOK_URL", "PSV_HOOK_TOKEN_FILE", "PSV_HOOK_TIMEOUT_MS", "PSV_PERMISSION_TOOL_SCOPE",
+  "PSV_CONNECTOR_UPSTREAM_URL", "PSV_CONNECTOR_UPSTREAM_HEADERS", "PSV_CONNECTOR_TOKEN", "PSV_CONNECTOR_ALLOWED_TOOLS",
+  "PSV_CONNECTOR_SERVICE_SLUGS", "PSV_CONNECTOR_APP_TOOLS", "PSV_CONNECTOR_APP_TOOL_NAMES",
+  "PSV_GATE_NAME", "PSV_GATE_UPSTREAM", "PSV_GATE_BUDGET", "PSV_GATE_SPILL_DIR", "PSV_GATE_SPILL_HINT", "PSV_GATE_TOOL_SCOPE",
+  "PSV_GATE_DIRECTORY", "PSV_GATE_APPS", "PSV_REMOTE_MCP_SERVER", "PSV_REMOTE_MCP_DIRECTORY", "PSV_REMOTE_MCP_APPS",
+  "PSV_CONTROL_URL", "PSV_CONTROL_TOKEN", "PSV_DRIVER_SAVED", "PSV_DRIVER_ASLEEP", "PSV_DESKTOP_DOOR", "PSV_COMPUTER_JOURNAL", "PSV_CUA_ARGS", "PSV_CUA_COMMAND", "PSV_CUA_PLATFORM",
+  "PSV_PHONE_TOKEN", "PSV_ADB_PATH", "PSV_RESOURCES_PATH", "PSV_CODEX_AUTH_SOCKET", "PSV_CODEX_AUTH_SECRET",
+  "PSV_COPILOT_MCP_CONFIG", "PSV_BROWSER_PROFILE", "PSV_BOX_PROBE", "PSV_EXTRA_PATH", "PSV_TEST_SEALED_PATH",
 ]);
 /** Families of the same, one variable per server or kind: a harness MCP server's token, a gated or remote server's config. */
-export const BOX_ENV_OMB_PREFIXES: readonly string[] = ["OMB_MCP_TOKEN_", "OMB_GATE_CONFIG_", "OMB_REMOTE_MCP_CONFIG_"];
+export const BOX_ENV_PSV_PREFIXES: readonly string[] = ["PSV_MCP_TOKEN_", "PSV_GATE_CONFIG_", "PSV_REMOTE_MCP_CONFIG_"];
 
 /** Prefixes of the engines' own settings and keys (T0b replaces the keys with per-turn broker tokens). */
 export const BOX_ENV_PREFIXES: readonly string[] = [
@@ -46,20 +46,20 @@ export const BOX_ENV_PREFIXES: readonly string[] = [
  * CLI's session token and server address (server/headless/client.ts) too: nothing in a box reads them, and one an
  * operator set on the server would otherwise pass under the engines' PERSEVA_ prefix. */
 export const BOX_ENV_NEVER: ReadonlySet<string> = new Set([
-  "OMB_LICENSE_KEY", "OMB_INSTALLATION_CREDENTIAL", "OMB_LOOPBACK_TRUST", "OMB_CLOUD_SECRETS_FD",
-  "OMB_DATA_DIR", "OMB_STATIC_DIR", "OMB_DUCKDB_DIR", "OMB_PORT", "OMB_WEBHOOK_PORT",
+  "PSV_LICENSE_KEY", "PSV_INSTALLATION_CREDENTIAL", "PSV_LOOPBACK_TRUST", "PSV_CLOUD_SECRETS_FD",
+  "PSV_DATA_DIR", "PSV_STATIC_DIR", "PSV_DUCKDB_DIR", "PSV_PORT", "PSV_WEBHOOK_PORT",
   "PERSEVA_TOKEN", "PERSEVA_URL",
 ]);
-export const BOX_ENV_NEVER_PREFIXES: readonly string[] = ["OMB_CLOUD_"];
+export const BOX_ENV_NEVER_PREFIXES: readonly string[] = ["PSV_CLOUD_"];
 
 /** `allow` is what one spawn vouches for: the keys the person saved for its engine, under whatever name that engine reads
  * (NANO_GPT_API_KEY, OPENCODE_API_KEY). Security: it lifts the allow-list and `deny` for that process only, and never for
- * a name of Perseva's own (`OMB_`) or one on the never-list. */
+ * a name of Perseva's own (`PSV_`) or one on the never-list. */
 export function boxEnvironmentAllows(name: string, deny: ReadonlySet<string> = new Set(), allow: ReadonlySet<string> = new Set()): boolean {
   if (BOX_ENV_NEVER.has(name) || BOX_ENV_NEVER_PREFIXES.some((prefix) => name.startsWith(prefix))) return false;
-  if (allow.has(name) && !name.startsWith("OMB_")) return true;
+  if (allow.has(name) && !name.startsWith("PSV_")) return true;
   if (deny.has(name)) return false;
-  if (name.startsWith("OMB_")) return BOX_ENV_OMB_NAMES.has(name) || BOX_ENV_OMB_PREFIXES.some((prefix) => name.startsWith(prefix));
+  if (name.startsWith("PSV_")) return BOX_ENV_PSV_NAMES.has(name) || BOX_ENV_PSV_PREFIXES.some((prefix) => name.startsWith(prefix));
   return BOX_ENV_NAMES.has(name) || BOX_ENV_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
 

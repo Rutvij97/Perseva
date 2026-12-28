@@ -16,6 +16,14 @@ describe("the @devs tag", () => {
     }
   });
 
+  it("is not a tag inside a block indented as code, and still is one in a list item's indented line", () => {
+    expect(tags("Here is the log:\n\n    mail to @devs failed\n    retry @devs\n\nthat is all")).toEqual([]);
+    expect(tags("    @devs in a code block at the top")).toEqual([]);
+    expect(tags("the first line\n    @devs carries on the same paragraph")).toEqual(["@devs"]);
+    expect(tags("- the list\n\n    @devs in the item's second paragraph")).toEqual(["@devs"]);
+    expect(tags("code:\n\n    one\n\n    two @devs\nand then @devs please look")).toEqual(["@devs"]);
+  });
+
   it("gives way to a bot named devs, or with a longer name starting with it", () => {
     expect(tagsDevs("@devs hi", ["Devs"])).toBe(false);
     expect(tagsDevs("@devs team is down", ["devs team"])).toBe(false);

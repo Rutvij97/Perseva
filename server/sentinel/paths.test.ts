@@ -13,17 +13,17 @@ describe("sentinel paths", () => {
   });
 
   it("gives any other data dir its own subfolder, the same one every time", () => {
-    const other = defaultSentinelOut("/srv/omb-data", "linux", "/home/perseva", {});
+    const other = defaultSentinelOut("/srv/psv-data", "linux", "/home/perseva", {});
     expect(other).toMatch(/^\/home\/perseva\/\.local\/state\/perseva-sentinel\/data-[0-9a-f]{12}$/);
-    expect(defaultSentinelOut("/srv/omb-data", "linux", "/home/perseva", {})).toBe(other);
-    expect(defaultSentinelOut("/srv/omb-data-2", "linux", "/home/perseva", {})).not.toBe(other);
+    expect(defaultSentinelOut("/srv/psv-data", "linux", "/home/perseva", {})).toBe(other);
+    expect(defaultSentinelOut("/srv/psv-data-2", "linux", "/home/perseva", {})).not.toBe(other);
   });
 
   it("knows when a folder is inside another", () => {
-    expect(isInside("/d/omb/sentinel", "/d/omb", "linux")).toBe(true);
-    expect(isInside("/d/omb", "/d/omb", "linux")).toBe(true);
-    expect(isInside("/d/omb-sentinel", "/d/omb", "linux")).toBe(false);
-    expect(isInside("/d", "/d/omb", "linux")).toBe(false);
-    expect(isInside("C:\\d\\omb\\x", "C:\\d\\omb", "win32")).toBe(true);
+    expect(isInside("/d/psv/sentinel", "/d/psv", "linux")).toBe(true);
+    expect(isInside("/d/psv", "/d/psv", "linux")).toBe(true);
+    expect(isInside("/d/psv-sentinel", "/d/psv", "linux")).toBe(false);
+    expect(isInside("/d", "/d/psv", "linux")).toBe(false);
+    expect(isInside("C:\\d\\psv\\x", "C:\\d\\psv", "win32")).toBe(true);
   });
 });

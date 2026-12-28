@@ -9,7 +9,7 @@
 // secret as the password of the browser's own sign-in prompt (any user name): it is never part of an address, where a
 // proxy's log or a browser's history would keep it. Put the server behind HTTPS (a reverse proxy or a tunnel), start it
 // with --behind-proxy so each sender is counted by the address the proxy reports, and build the app with
-// OMB_ERROR_REPORT_URL=https://<host>/reports.
+// PSV_ERROR_REPORT_URL=https://<host>/reports.
 import { createServer } from "node:http";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";

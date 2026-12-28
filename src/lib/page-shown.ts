@@ -2,7 +2,7 @@
 // shows again.
 
 /** Background requests (polls nobody asked for just now) carry this header. */
-export const BACKGROUND_HEADER = "x-omb-background";
+export const BACKGROUND_HEADER = "x-psv-background";
 
 /** The page is out of sight: a background tab, a minimized or hidden window. */
 export function pageHidden(): boolean {

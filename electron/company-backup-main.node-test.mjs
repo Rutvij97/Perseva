@@ -59,6 +59,7 @@ function fixture() {
     },
     createManagedDesktopClient: options => { f.onState = options.onState; f.clientOptions = options; return client; },
     tailnetShare: { recheck: () => { f.tailnetRechecks = (f.tailnetRechecks ?? 0) + 1; } },
+    lanShare: { recheck: () => { f.lanRechecks = (f.lanRechecks ?? 0) + 1; } },
     createOrgLibrary: options => { f.libraryOptions = options; return f.library; },
     managedDesktopRelay: { sendLibrary: async (proc, library) => { f.librarySent.push({ proc, library }); } },
     createCompanyBackupSchedule: options => {
@@ -206,9 +207,9 @@ test("scheduled native transfer receives fresh client state and disable cancels 
   f.now += 24 * 3600_000;
   const firing = f.scheduleTimer(); await nextTurn();
   const request = snapshotRequest(f); assert(request?.requestId);
-  f.invoke("client-state", { requestId: request.requestId, clientState: { "omb-drafts": "latest synthetic draft" } });
+  f.invoke("client-state", { requestId: request.requestId, clientState: { "psv-drafts": "latest synthetic draft" } });
   const { input, signal } = await started.promise;
-  assert.equal(input.clientState["omb-drafts"], "latest synthetic draft");
+  assert.equal(input.clientState["psv-drafts"], "latest synthetic draft");
   await f.invoke("configure-schedule", { enabled: false }); assert.equal(signal.aborted, true);
   completion.resolve({ id: STAGE }); await firing;
   assert.equal(f.savedSchedule, null); assert.equal(f.context.companyBackupState.schedule.enabled, false);
@@ -249,7 +250,7 @@ for (const [name, mutate] of [
     const f = fixture(), controller = new AbortController();
     const collecting = f.context.collectCompanyBackupClientState(controller.signal, f.context.companyBackupScope(), f.context.serverProc);
     const request = snapshotRequest(f); mutate(f);
-    f.invoke("client-state", { requestId: request.requestId, clientState: { "omb-drafts": "fixture" } });
+    f.invoke("client-state", { requestId: request.requestId, clientState: { "psv-drafts": "fixture" } });
     await assert.rejects(collecting, { code: "workspace_busy" });
     assert.equal(f.context.companyBackupClientStateRequest, null);
   });
@@ -262,13 +263,13 @@ test("client-state receipts are one-shot and unsolicited or other-frame replies 
   f.invoke("client-state", { requestId: "not-the-request", clientState: {} });
   f.invoke("client-state", { requestId: request.requestId, clientState: {} }, { sender: f.event.sender, senderFrame: { url: `${ORIGIN}/` } });
   assert(f.context.companyBackupClientStateRequest);
-  f.invoke("client-state", { requestId: request.requestId, clientState: { "omb-skin": "fresh fixture skin" } });
-  assert.equal((await collecting)["omb-skin"], "fresh fixture skin");
+  f.invoke("client-state", { requestId: request.requestId, clientState: { "psv-skin": "fresh fixture skin" } });
+  assert.equal((await collecting)["psv-skin"], "fresh fixture skin");
   assert.equal(f.context.companyBackupClientStateRequest, null);
-  f.invoke("client-state", { requestId: request.requestId, clientState: { "omb-skin": "ignored duplicate" } });
+  f.invoke("client-state", { requestId: request.requestId, clientState: { "psv-skin": "ignored duplicate" } });
 });
 
-for (const value of [{ unavailable: true }, { clientState: [] }, { clientState: { "omb-drafts": 42 } }, { clientState: { "omb-drafts": "x".repeat(2 * 1024 * 1024) } }]) {
+for (const value of [{ unavailable: true }, { clientState: [] }, { clientState: { "psv-drafts": 42 } }, { clientState: { "psv-drafts": "x".repeat(2 * 1024 * 1024) } }]) {
   test(`malformed or unavailable client-state reply is deferred (${Object.keys(value)[0]}, ${typeof value.clientState})`, async () => {
     const f = fixture(), controller = new AbortController();
     const collecting = f.context.collectCompanyBackupClientState(controller.signal, f.context.companyBackupScope(), f.context.serverProc);
@@ -319,11 +320,11 @@ for (const state of [{ status: "signed-out" }, { status: "reauth-required" }, { 
   });
 }
 
-test("every change to the organization's state reaches the tailnet share, which follows its policy", () => {
+test("every change to the organization's state reaches the Tailscale and Wi-Fi shares, which follow its policy", () => {
   const f = fixture();
   f.onState({ status: "connected", cloudBackups: true });
   f.onState({ status: "connected", cloudBackups: true });
-  assert.equal(f.tailnetRechecks, 2);
+  assert.deepEqual([f.tailnetRechecks, f.lanRechecks], [2, 2]);
 });
 
 test("backup IPC requires the local main window's exact main frame", async () => {

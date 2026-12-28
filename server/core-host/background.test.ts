@@ -55,6 +55,17 @@ describe("a background text call under the governor", () => {
     expect(seen).toEqual({ recorded: [], cancelled: 1 });
   });
 
+  it("counts what went in when the call ran out of time, and pauses background work when it met the provider's limit", async () => {
+    const slow = gateOf(() => GO);
+    await expect(governedText({ generateText: async (_prompt: string) => { throw new Error("the helper timed out after 60s"); } }, slow.gate)!.generateText!("read this")).rejects.toThrow("timed out");
+    expect(slow.seen.cancelled).toBe(0);
+    expect(slow.seen.recorded).toHaveLength(1);
+    const limited = gateOf(() => GO);
+    let met = 0;
+    await expect(governedText({ generateText: async (_prompt: string) => { throw new Error("You have hit your usage limit"); } }, { ...limited.gate, limitMet: () => { met += 1; } })!.generateText!("read this")).rejects.toThrow("usage limit");
+    expect([met, limited.seen.cancelled]).toEqual([1, 1]);
+  });
+
   it("leaves alone what is no engine, and an engine that has no text call", () => {
     const { gate } = gateOf(() => GO);
     expect(governedText(null, gate)).toBeNull();

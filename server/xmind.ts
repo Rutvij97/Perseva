@@ -50,13 +50,13 @@ function topicFromJson(raw: unknown, budget: { topics: number }, floating = fals
 }
 
 /** `content.json`, the format XMind has written since XMind Zen (2018): an array of sheets, each with a `rootTopic`. */
-export function outlineFromJson(source: string): string {
+export function outlineFromJson(source: string, maxChars = FILE_MAX_BYTES): string {
   const budget = { topics: MAX_TOPICS };
   const sheets = list(JSON.parse(source)).map((raw): Sheet => {
     const sheet = record(raw);
     return { title: text(sheet.title), root: sheet.rootTopic ? topicFromJson(sheet.rootTopic, budget) : null };
   });
-  return renderSheets(sheets);
+  return renderSheets(sheets, maxChars);
 }
 
 interface XmlNode {
@@ -158,7 +158,7 @@ export function outlineFromXml(source: string): string {
 
 const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
 
-function renderTopic(topic: Topic, depth: number, lines: string[]): void {
+function renderTopic(topic: Topic, depth: number, add: (line: string) => void): void {
   const indent = "  ".repeat(depth);
   const details = [
     topic.floating ? "floating" : "",
@@ -166,18 +166,27 @@ function renderTopic(topic: Topic, depth: number, lines: string[]): void {
     topic.markers.length ? `markers: ${topic.markers.map(oneLine).join(", ")}` : "",
     topic.href ? `link: ${oneLine(topic.href)}` : "",
   ].filter(Boolean).join("; ");
-  lines.push(`${indent}- ${oneLine(topic.title) || "(untitled)"}${details ? ` (${details})` : ""}`);
+  add(`${indent}- ${oneLine(topic.title) || "(untitled)"}${details ? ` (${details})` : ""}`);
   for (const line of topic.note.split(/\r?\n/)) {
-    if (line.trim()) lines.push(`${indent}  > ${line.trim()}`);
+    if (line.trim()) add(`${indent}  > ${line.trim()}`);
   }
-  for (const next of topic.children) renderTopic(next, depth + 1, lines);
+  for (const next of topic.children) renderTopic(next, depth + 1, add);
 }
 
-function renderSheets(sheets: Sheet[]): string {
+/** Every line is indented by its depth, so a small map of deep topics with long notes can come out hundreds of times its
+ * size: it is refused as soon as the outline passes what an attachment may hold, before the whole text exists. */
+function renderSheets(sheets: Sheet[], maxChars = FILE_MAX_BYTES): string {
   if (!sheets.length) throw new Error("no sheets");
+  let room = maxChars;
   return sheets.map((sheet, index) => {
-    const lines = [`# ${oneLine(sheet.title) || `Sheet ${index + 1}`}`, ""];
-    if (sheet.root) renderTopic(sheet.root, 0, lines);
+    const lines: string[] = [];
+    const add = (line: string) => {
+      if ((room -= line.length + 1) < 0) throw new Error("outline too large");
+      lines.push(line);
+    };
+    add(`# ${oneLine(sheet.title) || `Sheet ${index + 1}`}`);
+    add("");
+    if (sheet.root) renderTopic(sheet.root, 0, add);
     return lines.join("\n");
   }).join("\n\n") + "\n";
 }
@@ -201,7 +210,7 @@ export async function saveXmindUpload(
 ): Promise<SavedFile> {
   const name = `${originalName}.md`;
   sanitizeSharedFileName(name, "text/markdown");
-  const scratch = await mkdtemp(join(tmpdir(), "omb-xmind-"));
+  const scratch = await mkdtemp(join(tmpdir(), "psv-xmind-"));
   try {
     const archive = join(scratch, "map.xmind");
     let bytes = 0;

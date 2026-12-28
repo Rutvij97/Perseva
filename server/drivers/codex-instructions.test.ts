@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { DATA_DIR } from "../config.ts";
-import { codexDeveloperInstructions, syncCodexInstructions } from "./codex-instructions.ts";
+import { codexDeveloperInstructions, forgetCodexVolatile, syncCodexInstructions } from "./codex-instructions.ts";
+import { CHANGED_SECTIONS_NOTE_PREFIX, volatileContextNote } from "./prompt-split.ts";
 
 const receiptPath = (key: string, nativeThreadId: string) =>
   join(DATA_DIR, "codex-instructions", `${createHash("sha256").update(JSON.stringify([key, nativeThreadId])).digest("hex")}.sha256`);
@@ -74,16 +75,16 @@ describe("Codex instruction receipts", () => {
     const request = vi.fn().mockResolvedValue({});
     const first = await syncCodexInstructions(key, "native", "rules", "memory v1", false, request);
     first.commitVolatile?.();
-    expect(first).toMatchObject({ deliverVolatile: true, hadVolatile: false });
+    expect(first.volatileNote).toBe(volatileContextNote("memory v1", false));
     const unchanged = await syncCodexInstructions(key, "native", "rules", "memory v1", true, request);
-    expect(unchanged).toMatchObject({ deliverVolatile: false, hadVolatile: true });
+    expect(unchanged.volatileNote).toBe("");
     const changed = await syncCodexInstructions(key, "native", "rules", "memory v2", true, request);
     changed.commitVolatile?.();
-    expect(changed).toMatchObject({ deliverVolatile: true, hadVolatile: true });
+    expect(changed.volatileNote).toBe(volatileContextNote("memory v2", true));
     expect(request).not.toHaveBeenCalled();
     const cleared = await syncCodexInstructions(key, "native", "rules", "", true, request);
     cleared.commitVolatile?.();
-    expect(cleared).toMatchObject({ deliverVolatile: true, hadVolatile: true });
+    expect(cleared.volatileNote).toBe(volatileContextNote("", true));
   });
 
   it("treats a legacy bare-fingerprint receipt as unknown volatile context", async () => {
@@ -94,7 +95,7 @@ describe("Codex instruction receipts", () => {
     const fingerprint = JSON.parse(readFileSync(path, "utf8")).instructions;
     writeFileSync(path, fingerprint, { mode: 0o600 });
     const legacy = await syncCodexInstructions(key, "native", "rules", "memory v1", true, request);
-    expect(legacy).toMatchObject({ deliverVolatile: true, hadVolatile: false });
+    expect(legacy.volatileNote).toBe(volatileContextNote("memory v1", false));
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -104,9 +105,9 @@ describe("Codex instruction receipts", () => {
     const first = await syncCodexInstructions(key, "native", "rules", "Tagged: @Testy", false, request);
     first.commitVolatile?.();
     const untagged = await syncCodexInstructions(key, "native", "rules", "Tagged: @Testy", true, request);
-    expect(untagged.deliverVolatile).toBe(false);
+    expect(untagged.volatileNote).toBe("");
     const tagged = await syncCodexInstructions(key, "native", "rules", "Tagged: @Testy", true, request, true);
-    expect(tagged.deliverVolatile).toBe(true);
+    expect(tagged.volatileNote).toBe(volatileContextNote("Tagged: @Testy", true));
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -114,18 +115,42 @@ describe("Codex instruction receipts", () => {
     const key = randomUUID();
     const request = vi.fn().mockResolvedValue({});
     const first = await syncCodexInstructions(key, "native", "rules", "memory v1", true, request);
-    expect(first.deliverVolatile).toBe(true);
+    expect(first.volatileNote).toBe(volatileContextNote("memory v1", false));
     const path = receiptPath(key, "native");
     const pending = JSON.parse(readFileSync(path, "utf8"));
     expect(pending).toEqual({ instructions: expect.any(String) });
     const retry = await syncCodexInstructions(key, "native", "rules", "memory v1", true, request);
-    expect(retry.deliverVolatile).toBe(true);
+    expect(retry.volatileNote).toBe(first.volatileNote);
     expect(first.commitVolatile).toBeTypeOf("function");
     first.commitVolatile?.();
     const committed = JSON.parse(readFileSync(path, "utf8"));
-    expect(committed).toEqual({ instructions: pending.instructions, volatile: expect.any(String) });
+    expect(committed).toEqual({ instructions: pending.instructions, volatile: expect.any(String), sections: expect.any(Object) });
     const after = await syncCodexInstructions(key, "native", "rules", "memory v1", true, request);
-    expect(after.deliverVolatile).toBe(false);
+    expect(after.volatileNote).toBe("");
     expect(after.commitVolatile).toBeNull();
+  });
+
+  it("tells a resumed thread only the part of its context that changed, and all of it again after a compaction", async () => {
+    const key = randomUUID();
+    const request = vi.fn().mockResolvedValue({});
+    const context = (goal: string) => `# Working memory\nlikes tea\n\n# Goal\n${goal}`;
+    const send = async (goal: string, resumed = true) => {
+      const result = await syncCodexInstructions(key, "native", "rules", context(goal), resumed, request);
+      result.commitVolatile?.();
+      return result.volatileNote;
+    };
+    expect(await send("step 1", false)).toBe(volatileContextNote(context("step 1"), false));
+    expect(await send("step 2")).toBe(`${CHANGED_SECTIONS_NOTE_PREFIX}\n\n# Goal\nstep 2`);
+    expect(await send("step 2")).toBe("");
+    forgetCodexVolatile(key, "native");
+    expect(await send("step 2")).toBe(volatileContextNote(context("step 2"), false));
+    // A receipt written before parts were tracked: an unchanged context is not sent again, a changed one is sent whole once.
+    const path = receiptPath(key, "native");
+    const { sections: _parts, ...old } = JSON.parse(readFileSync(path, "utf8"));
+    writeFileSync(path, JSON.stringify(old), { mode: 0o600 });
+    expect(await send("step 2")).toBe("");
+    expect(await send("step 3")).toBe(volatileContextNote(context("step 3"), true));
+    expect(await send("step 4")).toBe(`${CHANGED_SECTIONS_NOTE_PREFIX}\n\n# Goal\nstep 4`);
+    expect(request).not.toHaveBeenCalled();
   });
 });

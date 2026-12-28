@@ -118,7 +118,7 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
         <div className="space-y-1.5">
           <p className="text-[12px] font-medium text-ink">{t("accounts.claude.step1")}</p>
           <a href={link} target="_blank" rel="noopener noreferrer" onClick={(event) => {
-            if (window.ogb?.openExternal) { event.preventDefault(); void openExternalLink(link); }
+            if (window.psv?.openExternal) { event.preventDefault(); void openExternalLink(link); }
           }} className="ui-button ui-button-md w-fit">
             {t("accounts.claude.openAgain")} <ExternalLink size={12} />
           </a>

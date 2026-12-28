@@ -15,9 +15,8 @@ vi.mock("@/state/store", async (importOriginal) => ({
   api: vi.fn(),
   useStore: () => ({ state: { appSettingsSection: fixture.section, config: fixture.config, appSettingsPhonePairing: fixture.phonePairing }, dispatch: vi.fn() }),
 }));
-vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: () => null }));
 vi.mock("./CustomDomainSettings", () => ({ CustomDomainSettings: () => null }));
-vi.mock("./PhoneDevicesSection", () => ({ PhoneDevicesSection: ({ focusRequest }: { focusRequest?: number }) => `COMPANION_SECTION focus=${focusRequest ?? 0}` }));
+vi.mock("./PhoneReachSection", () => ({ PhoneReachSection: ({ focusRequest }: { focusRequest?: number }) => `PHONE_REACH_SECTION focus=${focusRequest ?? 0}` }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: ({ cloudHome, focusRequest }: { cloudHome?: boolean; focusRequest?: number }) => `SERVER_PAIRING_CARD_MARKER${cloudHome ? " cloud" : ""} focus=${focusRequest ?? 0}` }));
 
 beforeEach(() => {
@@ -34,51 +33,49 @@ afterEach(() => {
 
 const render = () => renderToStaticMarkup(createElement(SettingsModal));
 
+// The page tells this computer's own app by its reach bridge, read off the global the preload sets.
+const thisComputer = () => { vi.stubGlobal("window", { psv: { reach: {} } }); vi.stubGlobal("psv", { reach: {} }); };
+
 describe("Settings → Remote access: server pairing card visibility", () => {
-  it("is offered on a hosted server reached from a browser (no window.ogb)", () => {
+  it("is offered on a hosted server reached from a browser (no window.psv)", () => {
     vi.stubGlobal("window", {});
     expect(render()).toContain("SERVER_PAIRING_CARD_MARKER");
   });
 
   it("is offered inside the desktop app when it owns the server being paired against", () => {
-    vi.stubGlobal("window", { ogb: {} });
+    vi.stubGlobal("window", { psv: {} });
     expect(render()).toContain("SERVER_PAIRING_CARD_MARKER");
   });
 
-  it("is offered when this desktop is a remote client of a hosted workspace, whose phones pair only here", () => {
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    expect(render()).toContain("SERVER_PAIRING_CARD_MARKER");
-  });});
+});
 
 describe("Settings → Phone & devices opened by Connect your phone", () => {
   it("on this computer, reveals the phone flow, not the server's pairing code", () => {
     fixture.phonePairing = 3;
-    vi.stubGlobal("window", { ogb: { companion: {} } });
+    thisComputer();
     const html = render();
-    expect(html).toContain("COMPANION_SECTION focus=3");
+    expect(html).toContain("PHONE_REACH_SECTION focus=3");
     expect(html).not.toContain("SERVER_PAIRING_CARD_MARKER");
   });
-  it("on another server, in a browser or as a remote client, reveals that server's pairing code", () => {
+  it("on another server, in a browser, reveals that server's pairing code", () => {
     fixture.phonePairing = 1;
     vi.stubGlobal("window", {});
-    expect(render()).toContain("SERVER_PAIRING_CARD_MARKER focus=1");
-    vi.stubGlobal("window", { ogb: { companion: {}, remoteClient: { active: true } } });
     const html = render();
     expect(html).toContain("SERVER_PAIRING_CARD_MARKER focus=1");
-    expect(html).not.toContain("COMPANION_SECTION");
+    expect(html).not.toContain("PHONE_REACH_SECTION");
   });
 
   it("a plain visit reveals nothing", () => {
-    vi.stubGlobal("window", { ogb: { companion: {} } });
+    thisComputer();
     const html = render();
-    expect(html).toContain("COMPANION_SECTION focus=0");
+    expect(html).toContain("PHONE_REACH_SECTION focus=0");
     expect(html).not.toContain("SERVER_PAIRING_CARD_MARKER");
   });
 
   it("this computer's page is Phone & devices; a server's own page is This server", () => {
-    vi.stubGlobal("window", { ogb: { companion: {} } });
+    thisComputer();
     expect(render()).toContain(">Phone &amp; devices<");
-    vi.stubGlobal("window", {});
+    vi.stubGlobal("window", {}); vi.stubGlobal("psv", undefined);
     expect(render()).toContain(">This server<");
   });
 });

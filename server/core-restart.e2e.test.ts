@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb, verificationServerEnvironment } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv, verificationServerEnvironment } from "../scripts/control-psv.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 const agents = (name: string, input: Record<string, unknown>) => ({ name, server: "agents", input });
@@ -32,7 +32,7 @@ async function world(extra: NodeJS.ProcessEnv) {
   return {
     fixture, dataDir, api,
     client: (method: string, path: string, session: string, body?: unknown) => call(outside, method, `/hooks/portal${path}`, body, session ? { "x-portal-session": session } : {}),
-    control: (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>,
+    control: (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>,
     goals: (): any[] => { try { return JSON.parse(readFileSync(join(dataDir, "core", "goals.json"), "utf8")).goals; } catch { return []; } },
     restart: async () => {
       await waitForExit(restarted ?? fixture.child, { signal: "SIGTERM" });
@@ -55,7 +55,7 @@ it("a restart in the middle of a goal, with a question open and a client signed 
   const dir = scriptTurns([
     [agents("goal_open", { objective: "Close the March books", done_when: "all three filed", items: ["reconcile", "review", "file"] })],
     [agents("note", { kind: "decision", text: "Use the audited figures" }), agents("goal_items", { update: [{ id: "1", status: "done", note: "matched to the bank" }] })],
-    [{ name: "ask_user", server: "ogb", input: { question: "Which account should I file under?", choices: ["Work", "Home"] } }],
+    [{ name: "ask_user", server: "psv", input: { question: "Which account should I file under?", choices: ["Work", "Home"] } }],
     [agents("goal_items", { update: [{ id: "2", status: "done" }] })],
     [agents("goal_items", { update: [{ id: "3", status: "done" }] })],
     [agents("goal_finish", { outcome: "completed", delivered: true, checked: "whole", evidence: "Three filed; receipts 1 to 3" })],

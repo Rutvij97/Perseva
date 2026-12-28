@@ -79,7 +79,7 @@ async function tab(s: ReturnType<typeof server>, address: string, jar: Jar = { v
   const window = new Window({ url: address, settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true } });
   open.push(window);
   (window as unknown as { fetch: unknown }).fetch = s.fetchFor(jar);
-  window.document.write(portalPage("en", "n"));
+  window.document.write(portalPage("n"));
   const text = () => window.document.getElementById("app")!.textContent ?? "";
   const until = (needle: string) => expect.poll(text, { timeout: 5_000, interval: 20 }).toContain(needle);
   const button = (label: string) => [...window.document.querySelectorAll("button")].find((one) => one.textContent?.includes(label));

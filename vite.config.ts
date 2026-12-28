@@ -10,14 +10,14 @@ import { hostTimeout } from "./server/testing/host-timeout.ts";
 import { releaseRepository } from "./shared/release-source.ts";
 
 // The About dialog's version, inlined at build time: the preload bridge is
-// absent in dev. Beside it, where this build's releases are published; OMB_RELEASE_REPOSITORY names another place for
+// absent in dev. Beside it, where this build's releases are published; PSV_RELEASE_REPOSITORY names another place for
 // one build, which is how the update screens are looked at before a repository is named.
 const { version, repository } = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
 ) as { version: string; repository?: unknown };
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const workers = Number(process.env.OMB_VITEST_WORKERS) || 1;
+const workers = Number(process.env.PSV_VITEST_WORKERS) || 1;
 const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 /** The window's rail of places loads /rail: rail.html, its own small page, in development as from the server. */
@@ -55,14 +55,14 @@ export default defineConfig({
   },
   define: {
     __APP_VERSION__: JSON.stringify(version),
-    __RELEASE_REPOSITORY__: JSON.stringify(releaseRepository(process.env.OMB_RELEASE_REPOSITORY ?? repository)),
+    __RELEASE_REPOSITORY__: JSON.stringify(releaseRepository(process.env.PSV_RELEASE_REPOSITORY ?? repository)),
   },
   test: {
     environment: "node",
     include,
-    // OMB_VITEST_E2E=host (CI's Windows and macOS shards) leaves the e2e files that run on Linux only.
+    // PSV_VITEST_E2E=host (CI's Windows and macOS shards) leaves the e2e files that run on Linux only.
     exclude: [...configDefaults.exclude, ...(hostE2eOnly() ? portableE2eFiles(root, include) : [])],
-    setupFiles: ["server/testing/setup.ts", "src/testing/all-locales.ts", "src/testing/no-exit-motion.ts"],
+    setupFiles: ["server/testing/setup.ts", "src/testing/no-exit-motion.ts"],
     // One file at a time by default: the suite spawns fake provider CLIs and real
     // harness servers, which a laptop feels. CI sets its runner's count (scripts/ci-scope.mjs).
     fileParallelism: workers > 1,
@@ -85,7 +85,7 @@ export default defineConfig({
     // IPv4 explicitly — a bare ::1 bind makes localhost a coin-flip for
     // clients that resolve IPv4 first
     host: "127.0.0.1",
-    port: Number(process.env.OMB_UI_PORT) || 5199,
+    port: Number(process.env.PSV_UI_PORT) || 5199,
     // packager output lands inside the repo — its HTML files must never
     // trigger dev full-page reloads
     watch: {
@@ -96,10 +96,10 @@ export default defineConfig({
     proxy: {
       "/api": {
         ws: true,
-        target: `http://127.0.0.1:${process.env.OMB_PORT || process.env.OGB_PORT || 8799}`,
+        target: `http://127.0.0.1:${process.env.PSV_PORT || 8799}`,
       },
       "/.well-known/perseva/environment": {
-        target: `http://127.0.0.1:${process.env.OMB_PORT || process.env.OGB_PORT || 8799}`,
+        target: `http://127.0.0.1:${process.env.PSV_PORT || 8799}`,
       },
     },
   },

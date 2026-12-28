@@ -14,7 +14,7 @@ const MODULE_URL = pathToFileURL(join(process.cwd(), "server", "data-dir-lease.t
 const dirs: string[] = [];
 
 function tempDataDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "omb-data-dir-lease-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-data-dir-lease-"));
   dirs.push(dir);
   return dir;
 }

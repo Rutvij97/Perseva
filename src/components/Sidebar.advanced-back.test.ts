@@ -14,7 +14,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => true }));
 
 // What the one-time cleanup left: the record that this browser was on Advanced, no mode key, no threads choice.
-const stored = new Map<string, string>([["omb-new-look", "seen"], ["omb-skin", "midnight"]]);
+const stored = new Map<string, string>([["psv-new-look", "seen"], ["psv-skin", "midnight"]]);
 vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, String(value)),
   removeItem: (key: string) => void stored.delete(key) });
 const { settleInterfaceMode } = await import("@/lib/new-look");
@@ -22,7 +22,7 @@ settleInterfaceMode();
 const { readAdvancedMode, setAdvancedMode } = await import("@/lib/interface-mode");
 const { Sidebar } = await import("./Sidebar");
 const { BotEditorStore, initialState } = await import("@/state/store");
-const { setLocale, t } = await import("@/lib/i18n");
+const { t } = await import("@/lib/i18n");
 
 const thread = (threadId: string, title: string, projectId?: string): Task =>
   ({ threadId, title, createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask", projectId });
@@ -48,7 +48,6 @@ const folder = () => document.querySelector('[data-sidebar-folder-row="taxes"]')
 
 beforeAll(() => {
   vi.stubGlobal("fetch", () => new Promise(() => {}));
-  setLocale("en");
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -61,7 +60,7 @@ afterAll(() => {
 describe("thread folders after Advanced mode comes back", () => {
   it("shows a browser put back on Advanced its thread folders, threads being on by default", async () => {
     expect(readAdvancedMode()).toBe(true);
-    expect(stored.has("omb-show-threads")).toBe(false);
+    expect(stored.has("psv-show-threads")).toBe(false);
     await draw();
     expect(folder(), "folded until opened").toBeNull();
     flushSync(() => expand()!.click());

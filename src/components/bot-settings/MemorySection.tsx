@@ -1,5 +1,5 @@
 import { FileText, FolderOpen, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import {
@@ -112,6 +112,8 @@ export function MemorySection({ bot, active = true, onToggle }: { bot: Bot; acti
   const [overview, setOverview] = useState<MemoryOverview | null>(null);
   const [journal, setJournal] = useState<MemoryJournalRow[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const editingNow = useRef(editing);
+  editingNow.current = editing;
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [savedDraft, setSavedDraft] = useState<string | null>(null);
   const [showText, setShowText] = useState(false);
@@ -161,11 +163,17 @@ export function MemorySection({ bot, active = true, onToggle }: { bot: Bot; acti
   }, [active, bot.id]);
 
   const open = async (path: string) => {
+    // Opening another file replaces the editor: typed text that was not saved is never dropped without a question.
+    const dropped = editing?.dirty && editing.path !== path ? editing : null;
+    if (dropped && !await askToConfirm(t("memory.discardUnsaved", { name: dropped.path }), { danger: true })) return;
     setShowText(true);
     setError(null);
     setConflict(null);
     try {
       const doc = await fetchMemoryDoc(bot.id, path);
+      // Typed while the file was on its way: asked about like text typed before, unless it is the text just agreed to drop.
+      const typed = editingNow.current;
+      if (typed?.dirty && typed.path !== path && !(dropped && typed.path === dropped.path && typed.text === dropped.text) && !await askToConfirm(t("memory.discardUnsaved", { name: typed.path }), { danger: true })) return;
       setEditing({ path: doc.path, text: doc.text, hash: doc.hash, dirty: false, readOnly: path.startsWith("memory/log/") });
     } catch (e) {
       setError(errorText(e));

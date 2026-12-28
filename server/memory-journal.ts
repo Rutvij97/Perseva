@@ -109,7 +109,8 @@ export interface UnifiedDiff {
 
 export function unifiedDiff(before: string, after: string, path: string, cap = DIFF_CAP): UnifiedDiff {
   if (before === after) return { text: "", added: 0, removed: 0, truncated: false };
-  const ops = editScript(splitLines(before), splitLines(after));
+  // Each side is masked whole first: a hunk from the middle of a key block has neither of its marker lines to be known by.
+  const ops = editScript(splitLines(redactSecretsInText(before)), splitLines(redactSecretsInText(after)));
   let added = 0;
   let removed = 0;
   for (const op of ops) {
@@ -149,7 +150,8 @@ export function unifiedDiff(before: string, after: string, path: string, cap = D
       if (ops[cursor].tag !== "-") newLine++;
     }
   }
-  let text = lines.join("\n");
+  // Masked before the cap: a key block cut short has no last line and would stay as written.
+  let text = redactSecretsInText(lines.join("\n"));
   let truncated = false;
   if (text.length > cap) {
     text = `${text.slice(0, cap)}\n… (diff cut here)`;
@@ -354,14 +356,21 @@ export type RevertResult =
   | { ok: false; status: number; error: string };
 
 export function revertMemoryChange(botId: string, entryId: string, opts: { threadId?: string } = {}): RevertResult {
-  const entry = readMemoryJournal(botId, MAX_ROWS).find((row) => row.id === entryId);
+  const rows = readMemoryJournal(botId, MAX_ROWS);
+  const entry = rows.find((row) => row.id === entryId);
   if (!entry) return { ok: false, status: 404, error: "no such memory change" };
   if (!entry.canRevert) return { ok: false, status: 400, error: entry.revertUnavailableReason ?? "this change cannot be reverted" };
   try {
     // Undoing an old change puts back what was there before it, so anything written since would go with it.
     const now = readMemoryDoc(botId, entry.path);
-    // The index is rewritten by Perseva itself as notes come and go, so it is not held to this.
-    if (entry.path !== MEMORY_INDEX && (now.exists ? now.hash : null) !== entry.afterHash && !(entry.afterHash === hashMemoryText("") && !now.exists)) {
+    // The index is rewritten by Perseva itself as notes come and go, so it is held to the changes recorded here
+    // (newest first) and not to its text: only its newest change can be undone.
+    // A file that reads exactly as this change left it has nothing newer to lose, whatever was done and undone since.
+    const asLeft = (now.exists ? now.hash : null) === entry.afterHash;
+    const changedSince = entry.path === MEMORY_INDEX
+      ? !asLeft && rows.slice(0, rows.indexOf(entry)).some((row) => row.path === MEMORY_INDEX)
+      : (now.exists ? now.hash : null) !== entry.afterHash && !(entry.afterHash === hashMemoryText("") && !now.exists);
+    if (changedSince) {
       return { ok: false, status: 409, error: "This note has changed since that edit, so undoing it would also undo the newer changes. Undo the newer ones first." };
     }
     if (entry.kind === "created") {

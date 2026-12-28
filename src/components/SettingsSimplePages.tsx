@@ -1,4 +1,4 @@
-import { pageIsThisComputer } from "@/lib/companion-bridge";
+import { pageIsThisComputer } from "@/lib/reach";
 import type { ReactNode } from "react";
 import type { AppSettingsSection } from "@/state/store";
 import { t } from "@/lib/i18n";
@@ -32,7 +32,7 @@ import { ProfileSummaryRow } from "./ProfileSettings";
 import { ImportSettings } from "./ImportSettings";
 import { NotificationRows } from "./NotificationSettingsRows";
 import { ServerUpdateRow } from "./ServerUpdateRow";
-import { AdvancedModeRow, AffiliateLinksRow, BrowserProfilesRow, ColorUserBubblesRow, FollowUpRow, LanguageRow, ReplayTourRow, SendKeyRow, ToolCallsRow, UpdatesRow } from "./AppSettingsRows";
+import { AdvancedModeRow, AffiliateLinksRow, BrowserProfilesRow, ColorUserBubblesRow, FollowUpRow, ReplayTourRow, SendKeyRow, ToolCallsRow, UpdatesRow } from "./AppSettingsRows";
 import { RoomTurnTimeoutSettings } from "./RoomTurnTimeoutSettings";
 import { McpCallTimeoutSettings } from "./McpCallTimeoutSettings";
 import { ThreadConcurrencySettings } from "./ThreadConcurrencySettings";
@@ -85,7 +85,6 @@ export function SimpleGeneralPage({ has, peopleOpen, onLooks, onMore }: { has: H
       {has("appearance") && (
         <SettingsGroup label={t("settings.simple.group.typing")}>
           <SettingsRows>
-            <LanguageRow simple />
             <SendKeyRow simple />
             <FollowUpRow simple />
             <AffiliateLinksRow simple />
@@ -138,11 +137,11 @@ function LooksRow({ onLooks }: { onLooks: () => void }) {
   );
 }
 
-export function SimpleLooksPage({ toolCalls = true }: { toolCalls?: boolean }) {
+export function SimpleLooksPage() {
   return (
     <>
       <div data-settings-block="looks"><SkinPicker /></div>
-      {toolCalls && <SettingsRows><ToolCallsRow /></SettingsRows>}
+      <SettingsRows><ToolCallsRow /></SettingsRows>
     </>
   );
 }
@@ -200,7 +199,7 @@ export function SimpleAiPage({ has, disclose, connections }: { has: Has; disclos
   );
 }
 
-export type RemoteAccessCards = Record<"client" | "domain" | "pairing" | "companion", ReactNode>;
+export type RemoteAccessCards = Record<"domain" | "pairing" | "companion", ReactNode>;
 
 export function SimpleComputerPage({ has, remoteAccess, servers, disclose }: { has: Has; remoteAccess: RemoteAccessCards; servers: ReactNode; disclose: Disclose }) {
   return (
@@ -223,7 +222,6 @@ export function SimpleComputerPage({ has, remoteAccess, servers, disclose }: { h
       {(has("companion") || has("desktopWorkspaces")) && (
         <SettingsDisclosureRow title={t("settings.simple.computer.elsewhere")} block="elsewhere" {...disclose("computer-elsewhere")}>
           {has("desktopWorkspaces") && <div data-settings-block="desktopWorkspaces" className="flex scroll-mt-4 flex-col gap-4">{servers}</div>}
-          {has("companion") && <div data-settings-block="remote" className="flex scroll-mt-4 flex-col gap-4 empty:hidden">{remoteAccess.client}</div>}
         </SettingsDisclosureRow>
       )}
     </>
@@ -247,13 +245,13 @@ export function SimpleBillingPage({ has, disclose }: { has: Has; disclose: Discl
 
 const versionTitle = () => `${productName()} ${appVersion()}`;
 
-export function SimpleUpdatesPage({ remoteActive }: { remoteActive: boolean }) {
+export function SimpleUpdatesPage() {
   return (
     <SettingsGroup block="updates">
       <SettingsRows>
         {!edition.updates ? <SettingRow title={versionTitle()}>{null}</SettingRow>
-          : window.ogb?.updater ? <UpdatesRow title={versionTitle()} /> : <ServerUpdateRow title={versionTitle()} />}
-        {!remoteActive && <ReplayTourRow />}
+          : window.psv?.updater ? <UpdatesRow title={versionTitle()} /> : <ServerUpdateRow title={versionTitle()} />}
+        <ReplayTourRow />
         <DiagnosticsRow simple />
       </SettingsRows>
     </SettingsGroup>

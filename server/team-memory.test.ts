@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { TeamMemory, TeamMemoryConflict, TEAM_MEMORY_PROMPT_MAX_BYTES } from "./team-memory.ts";
+import { forgetSharedNotes, TeamMemory, TeamMemoryConflict, TEAM_MEMORY_PROMPT_MAX_BYTES } from "./team-memory.ts";
+import { passageMatcher } from "./memory-entries.ts";
 import { ensureSections, changeEmptySection, sectionMemoryKey, SECTION_CONTEXTS_FILE } from "./section-context.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
@@ -12,7 +13,7 @@ let memory: TeamMemory;
 const source = { botId: "b1", botName: "Scout", threadId: "t1", at: 1_757_000_000_000 };
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "omb-team-memory-"));
+  dir = mkdtempSync(join(tmpdir(), "psv-team-memory-"));
   memory = new TeamMemory(join(dir, "team-memory.json"));
 });
 
@@ -22,10 +23,10 @@ afterEach(async () => {
 
 describe("propose", () => {
   it("refuses an over-long field and says how to send it again, naming the limit", () => {
-    expect(() => memory.propose("", { kind: "term", name: "OMB", detail: "x".repeat(601) }, source))
+    expect(() => memory.propose("", { kind: "term", name: "PSV", detail: "x".repeat(601) }, source))
       .toThrow("detail is over its 600-character limit, so nothing was done. Keep the fact, its context and why it matters, then send it again.");
     expect(() => memory.propose("", { kind: "term", name: "x".repeat(121), detail: "ok" }, source)).toThrow("name is over its 120-character limit");
-    expect(() => memory.propose("", { kind: "term", name: "OMB", detail: "ok", aliases: ["x".repeat(121)] }, source)).toThrow("one of the aliases is over its 120-character limit");
+    expect(() => memory.propose("", { kind: "term", name: "PSV", detail: "ok", aliases: ["x".repeat(121)] }, source)).toThrow("one of the aliases is over its 120-character limit");
     expect(() => memory.propose("", { kind: "term", name: "  ", detail: "ok" }, source)).toThrow("name is required");
     expect(memory.list("")).toEqual([]);
   });
@@ -42,7 +43,7 @@ describe("propose", () => {
 
   it.each(["constructor", "__proto__"])("keeps prototype-like section names through updates, rollback and restart: %s", (section) => {
     expect(memory.list(section)).toEqual([]);
-    const first = memory.propose(section, { kind: "term", name: "OMB", detail: "original" }, source);
+    const first = memory.propose(section, { kind: "term", name: "PSV", detail: "original" }, source);
     const file = join(dir, "team-memory.json");
     memory = new TeamMemory(file);
     expect(memory.list(section)[0].detail).toBe("original");
@@ -77,12 +78,12 @@ describe("propose", () => {
   });
 
   it("rejects aliases that would make persisted entries unreadable", () => {
-    expect(() => memory.propose("", { kind: "term", name: "OMB", detail: "app", aliases: ["x".repeat(121)] }, source)).toThrow(/aliases/);
+    expect(() => memory.propose("", { kind: "term", name: "PSV", detail: "app", aliases: ["x".repeat(121)] }, source)).toThrow(/aliases/);
     expect(memory.list("")).toEqual([]);
   });
 
   it("rolls memory back when a mutation cannot be saved", () => {
-    const first = memory.propose("", { kind: "term", name: "OMB", detail: "original" }, source);
+    const first = memory.propose("", { kind: "term", name: "PSV", detail: "original" }, source);
     const file = join(dir, "team-memory.json");
     renameSync(file, file + ".saved");
     mkdirSync(file);
@@ -154,7 +155,7 @@ describe("undoAccept", () => {
   });
 
   it("changes nothing once the entry was edited since", () => {
-    const added = memory.propose("", { kind: "term", name: "OMB", detail: "first" }, source).entry;
+    const added = memory.propose("", { kind: "term", name: "PSV", detail: "first" }, source).entry;
     memory.resolve("", added.id, "accept");
     const revision = memory.list("")[0]!.revision!;
     memory.update("", added.id, { detail: "a person's edit" });
@@ -183,7 +184,7 @@ describe("resolve, update, remove", () => {
   });
 
   it("lets the person edit and delete, and keeps the file private", () => {
-    const { entry } = memory.propose("", { kind: "term", name: "OMB", detail: "Perseva" }, source);
+    const { entry } = memory.propose("", { kind: "term", name: "PSV", detail: "Perseva" }, source);
     const edited = memory.update("", entry.id, { detail: "Perseva, the app", aliases: ["Perseva"] });
     expect(edited?.detail).toBe("Perseva, the app");
     expect(edited?.aliases).toEqual(["Perseva"]);
@@ -193,7 +194,7 @@ describe("resolve, update, remove", () => {
   });
 
   it("survives a restart", () => {
-    memory.propose("", { kind: "term", name: "OMB", detail: "Perseva" }, source);
+    memory.propose("", { kind: "term", name: "PSV", detail: "Perseva" }, source);
     const reopened = new TeamMemory(join(dir, "team-memory.json"));
     expect(reopened.list("")).toHaveLength(1);
     expect(JSON.parse(readFileSync(join(dir, "team-memory.json"), "utf8")).version).toBe(2);
@@ -365,4 +366,17 @@ it("keeps legacy label ownership stable when a write follows a read", () => {
   expect(new TeamMemory(join(dir, "team-memory.json")).list("Renamed legacy")[0].detail).toBe("Amber");
   ensureSections(["Legacy team"]);
   expect(memory.list("Legacy team")).toEqual([]);
+});
+
+describe("forgetSharedNotes", () => {
+  it("removes each shared note that mentions it, by name, other name or detail, and leaves the rest", () => {
+    for (const input of [
+      { kind: "term" as const, name: "Marigold", detail: "Marigold is the biggest client." },
+      { kind: "term" as const, name: "Key account", detail: "Reviewed monthly.", aliases: ["Marigold account"] },
+      { kind: "term" as const, name: "Invoices", detail: "Sent on the 1st." },
+    ]) memory.resolve("", memory.propose("", input, source).entry.id, "accept");
+    expect(forgetSharedNotes(memory, "", passageMatcher("marigold")!)).toEqual(["Marigold is the biggest client.", "Reviewed monthly."]);
+    expect(memory.list("").map((entry) => entry.name)).toEqual(["Invoices"]);
+    expect(memory.systemPrompt("")).not.toContain("Marigold");
+  });
 });

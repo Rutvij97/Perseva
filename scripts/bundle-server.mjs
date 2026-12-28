@@ -2,7 +2,7 @@
 // packaged app ships no node_modules. Entry points keep their exact relative
 // paths under dist-server, where the server locates each proxy by path.
 import { build } from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
@@ -25,7 +25,7 @@ const yamlEsmPlugin = {
 // only through a require of its own (esbuild otherwise throws "Dynamic require
 // of "events" is not supported" when it loads).
 const NODE_REQUIRE = {
-  js: 'import { createRequire as __ombCreateRequire } from "node:module";\nconst require = __ombCreateRequire(import.meta.url);',
+  js: 'import { createRequire as __psvCreateRequire } from "node:module";\nconst require = __psvCreateRequire(import.meta.url);',
 };
 
 // Every file run as its own process.
@@ -36,17 +36,16 @@ const ENTRY_POINTS = [
   "perseva.ts",
   "pair-cli.ts",
   "workspace-backup.worker.ts",
-  // the OMB Cloud Pro home image's entry point
+  // the PSV Cloud Pro home image's entry point
   "cloud-home-start.ts",
   // the container image's entry point
   "server-launcher.ts",
-  // Imported directly by the packaged smoke probes. An explicit root sibling,
-  // because tsc may emit its own copy under dist-server/server/.
+  // Imported directly by the packaged smoke probes.
   "proxy-paths.ts",
   "local-computer.ts",
   "local-computer-proxy.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
-  "hooks/omb-hook.ts",
+  "hooks/psv-hook.ts",
   "container-mcp.ts",
   "vps-container-mcp.ts",
   "permission-proxy.ts",
@@ -80,8 +79,6 @@ await build({
   minifyWhitespace: true,
   minifySyntax: true,
   lineLimit: 500,
-  // Written after tsc, replacing its output for these entry points.
-  allowOverwrite: true,
   logLevel: "info",
   plugins: [yamlEsmPlugin, serverLocalePlugin],
   banner: NODE_REQUIRE,
@@ -99,32 +96,6 @@ await build({
   allowOverwrite: true,
   logLevel: "info",
   plugins: [serverLocalePlugin],
-});
-
-// `perseva serve --tunnel` spawns the connector guardian as its own
-// process, so it must exist as a file beside the server.
-await build({
-  entryPoints: [join(root, "electron", "managed-companion-guardian-main.mjs")],
-  bundle: true,
-  platform: "node",
-  target: "node20",
-  format: "esm",
-  outfile: join(root, "dist-server", "tunnel-guardian.js"),
-  allowOverwrite: true,
-  logLevel: "info",
-});
-
-// Runs itself when executed directly, so it must never be inlined into another
-// entry.
-await build({
-  entryPoints: [join(root, "scripts", "prepare-cloudflared.mjs")],
-  bundle: true,
-  platform: "node",
-  target: "node20",
-  format: "esm",
-  outfile: join(root, "dist-server", "prepare-cloudflared.js"),
-  allowOverwrite: true,
-  logLevel: "info",
 });
 
 // The enterprise layer (enterprise/LICENSE; delete the folder for pure OSS).
@@ -166,6 +137,3 @@ const { version, repository } = JSON.parse(readFileSync(join(root, "package.json
 // `repository` travels with the bundle: it is where the server looks for a newer version of itself (server/update-check.ts).
 writeFileSync(join(root, "dist-server", "package.json"), `${JSON.stringify({ type: "module", version, ...(repository ? { repository } : {}) })}\n`);
 
-// tsc copies the language packs server/server-lines.ts imports (13 MB) beside its own output. The bundles above carry
-// the server's keys, so nothing reads the copies.
-rmSync(join(root, "dist-server", "src", "locales"), { recursive: true, force: true });

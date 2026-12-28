@@ -280,13 +280,15 @@ flowchart LR
   on one set of tasks, they learn the tasks. So the loop is regularized, following the published work on recursive
   self-improvement of agent harnesses: some tasks are **held back** and never tuned on, a gain inside the measured
   **run-to-run noise** does not count, a **critic** throws out a rule written for one task, and every trial, kept
-  or dropped, is written down.
+  or dropped, is written down. This loop is how the maintainers change the shared rules between releases: an install
+  gets its result with an update and does not rewrite those rules by itself.
 - **What that bought.** On the same server, the same engine and the same day (Claude Sonnet 5, 29 November 2026), this
   harness finished **56 of the 59 tasks**; the harness it replaced finished **48**.
 - **Failures report themselves.** When one of the app's own tools fails a bot, the kind of failure is recorded and
   sent without anyone asking, and a bot that cannot do what you asked because the app let it down files a bug report
   by itself and tells you it did. You can also type `@devs` and a few words in any chat. A report that was fixed is
-  told to the chat that sent it once the server runs the fix. All of it follows one switch in Settings.
+  told to the chat that sent it once the server runs the fix. One switch in Settings stops everything sent without you
+  asking; a report you type yourself with `@devs` is still sent.
 
 It improves itself, and it does not run away with itself. A bot's own learning is one change at a time with an Undo,
 and a change to the shared rules is kept only on measured evidence that a person has read. That restraint is the
@@ -370,15 +372,15 @@ server was re-reading about 387,000 tokens on every step.
 - **Said plainly:** a fold happens between turns, so one very long turn can still grow well past the limit while it
   runs. Starting a new conversation for a new piece of work is still the fastest thing you can do.
 
-## Engineering you can check
+## How it is checked
 
-Nothing here asks to be taken on trust. The numbers and where to find them:
+What was done to check the work, and the numbers that came out. The task set, its results and the review notes are kept outside this repository.
 
 | | |
 |---|---|
 | **33,000 tests** | About 2,450 test files in the main suite, a second suite of about 1,700 for the desktop shell, and window tests that drive the real pages in a real browser. A server change is not pushed until the whole suite passes. |
 | **59 real tasks, both harnesses** | Same server, same engine, same day: this harness finished 56, the one it replaced 48. Every tuning trial was recorded, kept or dropped. |
-| **Independent review before release** | Before a release the code is read by several independent AI reviewers from two model families, each working alone and from a different angle. What they found and what was done about it is in the same notes, including what is still open. |
+| **Independent review before release** | Before a release the code is read by several independent AI reviewers from two model families, each working alone and from a different angle. What they found and what was done about it is written down, including what is still open. |
 | **Checked on a real small server** | The server setup, a bot's desktop, the sandbox, updates with rollback and the project scenarios were run on a 1 CPU, 4 GB Ubuntu server, not only on a laptop. |
 | **The phone app on a real Android** | The installed app is driven on an Android emulator through its own web view: taps, the keyboard, the Back button, a bot's desktop. |
 | **A conversation is a log** | Every turn is written as events, so the app can be closed and reopened and a bot can pick a conversation up after a restart. |
@@ -424,7 +426,6 @@ Docker, Podman compose) are in **[docs/self-hosting.md](docs/self-hosting.md)** 
 | **Bugs that report themselves** | When the app lets a bot down, the bot files the report itself and tells you. When the fix ships, the chat that reported it is told. One switch in Settings. |
 | **Open to your tools** | A Bot API, an MCP server to drive Perseva from other agents, and a command line for scripts. [Bot API](docs/bot-api.md) · [MCP](docs/mcp-server.md) · [CLI](docs/headless-cli.md) |
 | **One app on every screen** | Desktop, web and phone are the same workspace. A phone paired by code has the same access as any device of yours, unless you pair it for chat and approvals only. |
-| **Sixteen languages** | English and Brazilian Portuguese are complete; the others are partly translated and fall back to English. |
 
 <p align="center">
   <img src="docs/images/bot-panel-light.png" alt="A bot's panel: model, conversations, usage, activity and routines" width="100%" />
@@ -561,7 +562,6 @@ server/        the server: HTTP API, event stream, conversation logs, approvals,
 shared/        types the server and the app both use (the wire format)
 src/           the app (React): one store fed by the server's event stream
 electron/      the desktop shell for macOS, Windows and Ubuntu
-companion/     the sidecar a paired phone or second computer talks to
 mobile/        the phone app: a shell that pairs with your server and opens it
 deploy/        the server setup script, Docker and Podman files
 skills/        skills bundled with the app
@@ -590,13 +590,16 @@ Files in `core/` are kept under 400 lines each, and a test stops any large file 
   services a built copy does contact are the next two points.
 - **Connected apps, said plainly.** A packaged app or a built server registers once with the connected-apps service
   its build names, so you can connect an app without a key: the request is empty and the answer is a random id and a
-  token. A Composio key of your own replaces it, `OMB_COMPOSIO_BROKER=off` switches it off, and a copy run from source
+  token. A Composio key of your own replaces it, `PSV_COMPOSIO_BROKER=off` switches it off, and a copy run from source
   contacts no such service.
 - **Error reports, said plainly.** A packaged app or a built server reports what failed: the kind of error and where
-  in the code, and which of the app's own tools failed a bot, never conversations, files, names or keys. A bug report
-  (you typing `@devs`, or a bot reporting that the app failed it) also carries the words written for it and the app's
-  diagnostics, with secrets masked. The first launch says so and lets you switch reports off; the switch stays in
-  Settings. A copy run from source sends nothing.
+  in the code, and which of the app's own tools failed a bot (its name and an error code), never conversations, files
+  or keys. An error's own message has web addresses, file names, paths, numbers and anything in quotes taken out
+  before it is sent; a plain word in it can remain. A bug report (you typing `@devs`, or a bot reporting that the app
+  failed it) also carries the words written for it and the app's diagnostics, with secrets masked, and, when you type
+  it yourself while signed in with an email address, that address so you can be answered. The first launch says so
+  and lets you switch reports off, and nothing is sent before you have chosen or a day has passed on a server nobody
+  opened; the switch stays in Settings. A copy run from source sends nothing.
 - **Your data is files.** Conversations, memory and settings live in a folder on the machine that runs the server. You
   can open, back up or delete any of it.
 
@@ -604,17 +607,17 @@ Files in `core/` are kept under 400 lines each, and a test stops any large file 
 
 - **Tests.** About 2,450 test files and 33,000 tests in the main suite, a second suite of about 1,700 for the desktop
   shell, and window tests that drive the real pages in a real browser. More in
-  [Engineering you can check](#engineering-you-can-check).
+  [How it is checked](#how-it-is-checked).
 - **A conversation is a log.** Every turn is written as events, so the app can be closed and reopened, and a bot can
   pick a conversation up after a restart.
 - **Failures are typed.** When a tool or an app fails, the bot is told which kind it was (an outage, a limit, a missing
   sign-in) and what to do next, instead of a bare error.
 - **Guards on what can go out.** Tests check that the app names no address it should not contact, and that nothing
   private reaches a client's room.
-- **The harness on real work.** 59 real tasks run with a real engine, this harness beside the one it replaced; the
-  results are in the notes below.
+- **The harness on real work.** 59 real tasks run with a real engine, this harness beside the one it replaced: 56
+  finished against 48. The tasks and their results are not published in this repository.
 - **Independent reviewers.** Before a release, several models from two families each read the code alone for defects;
-  what they found and what was done about it is in the same notes.
+  what they found and what was done about it is written down.
 
 ## FAQ
 
@@ -686,7 +689,6 @@ browser at a phone's width, with nothing added around them.
 ```sh
 pnpm typecheck
 pnpm lint
-pnpm i18n:check
 pnpm exec vitest run     # the main suite
 pnpm test:electron       # the desktop shell's own suite
 ```

@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { RunLog } from "./RunLog";
 import { timelineEvents, type TimelineEvent } from "@/lib/taskTimeline";
 
@@ -16,11 +15,11 @@ describe("Run log", () => {
 
   it("renders commands, failure and pending states without fabricating output", () => {
     const html = render(timelineEvents([
-      { id: "a", at: 1, role: "bot", kind: "activity", tool: { name: "Bash", summary: "pnpm control:omb doctor", ok: true } },
-      { id: "b", at: 2, role: "bot", kind: "activity", tool: { name: "Bash", summary: "pnpm control:omb ui click --name Missing", ok: false } },
+      { id: "a", at: 1, role: "bot", kind: "activity", tool: { name: "Bash", summary: "pnpm control:psv doctor", ok: true } },
+      { id: "b", at: 2, role: "bot", kind: "activity", tool: { name: "Bash", summary: "pnpm control:psv ui click --name Missing", ok: false } },
       { id: "c", at: 3, role: "bot", kind: "activity", tool: { name: "Read" } },
     ]));
-    expect(html).toContain("pnpm control:omb doctor");
+    expect(html).toContain("pnpm control:psv doctor");
     expect(html).toContain("Completed");
     expect(html).toContain("Failed");
     expect(html).toContain("No result");
@@ -34,15 +33,6 @@ describe("Run log", () => {
     const html = render(timelineEvents([{ id: "live", at: 100, role: "bot", kind: "activity", tool: { name: "Bash" } }], { busy: true, turnStartedAt: 90 }));
     expect(html).toContain("In progress");
     expect(html).toContain("animate-spin");
-  });
-  it("translates unverified status in active locale", () => {
-    try {
-      setLocale("es");
-      const html = render(timelineEvents([{ id: "c", at: 3, role: "bot", kind: "activity", tool: { name: "Read" } }]));
-      expect(html).toContain("Sin resultado");
-    } finally {
-      setLocale("en");
-    }
   });
 
   it("keeps long histories bounded and wraps command text", () => {

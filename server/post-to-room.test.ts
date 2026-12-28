@@ -8,8 +8,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { freePortBlock } from "./testing/ports.ts";
-import "./server-line-packs.ts";
-import { serverLine } from "./server-lines.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE_CLI = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
@@ -177,7 +175,7 @@ beforeAll(async () => {
   PORT = base;
   WEBHOOK_PORT = base + 1;
   BASE = `http://127.0.0.1:${PORT}`;
-  home = mkdtempSync(join(tmpdir(), "omb-post-to-room-"));
+  home = mkdtempSync(join(tmpdir(), "psv-post-to-room-"));
   fakeClaudeDump = join(home, "fake-claude-dump.json");
   mentionerDump = join(home, "mentioner-dump.json");
   mkdirSync(join(home, ".perseva"), { recursive: true });
@@ -205,10 +203,12 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
-      OMB_WEBHOOK_PORT: String(WEBHOOK_PORT),
+      PSV_PORT: String(PORT),
+      PSV_WEBHOOK_PORT: String(WEBHOOK_PORT),
       FAKE_CLAUDE_DUMP: fakeClaudeDump,
-      OMB_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+      PSV_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+      // An Origin header counts as a person's browser only on a development server that says so: anything local can send one.
+      PSV_DEV_TRUST_LOCAL_BROWSER: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -458,22 +458,6 @@ describe("post_to_room", () => {
     expect(receipt?.comm).toMatchObject({ groupId: room.id, withName: "Standup" });
   }, 40_000);
 
-  it("writes the poster's receipt in the language set for this place", async () => {
-    const poster = await makeBot("Herold", "Posting");
-    const listener = await makeBot("Hoerer", "Posting");
-    const room = await makeRoom("Morgenrunde", [poster.id, listener.id], "Posting", { kind: "member", botId: listener.id });
-    expect((await api("PATCH", "/api/config", { language: "de" })).status).toBe(200);
-    try {
-      const posted = await post(poster.id, poster.threadId, room.id, "Deploy ist grün");
-      expect(posted.status, JSON.stringify(posted.body)).toBe(201);
-      const receipt = (await messagesOf(poster.threadId)).find((message) => message.comm?.groupId === room.id);
-      expect(receipt?.tool?.name).toBe(serverLine("de", "server.rooms.postedIn", { room: "Morgenrunde" }));
-      expect(receipt?.tool?.name).not.toBe("Posted in Morgenrunde");
-    } finally {
-      await api("PATCH", "/api/config", { language: "en" });
-    }
-  }, 40_000);
-
   it("refuses a source conversation the sender has no claim on", async () => {
     const sender = await makeBot("Thread Borrower", "Borrowing");
     const bystander = await makeBot("Thread Lender", "Borrowing");
@@ -661,6 +645,7 @@ describe("post_to_room", () => {
 
     const hook = await api("POST", "/api/webhooks", {
       name: "Nightly",
+      confined: false,
       prompt: "Handle the incoming event",
       botId: automated.id,
       runOn: "perseva",

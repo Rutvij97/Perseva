@@ -22,7 +22,7 @@ describe("this edition of the desktop app", () => {
   function pageBridge(origin, argv) {
     let bridge = {};
     vm.runInNewContext(readFileSync(new URL("./preload.cjs", import.meta.url), "utf8"), {
-      process: { platform: "darwin", argv: [`--omb-local-origin=${LOCAL}`, "--omb-company-desktop=1", ...argv] },
+      process: { platform: "darwin", argv: [`--psv-local-origin=${LOCAL}`, "--psv-company-desktop=1", ...argv] },
       location: { origin }, navigator: { userActivation: { isActive: true } }, TextEncoder, localStorage: { getItem: () => null },
       require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
         ipcRenderer: { on() {}, removeListener() {}, send() {}, sendSync: () => undefined, invoke: async () => undefined } }),

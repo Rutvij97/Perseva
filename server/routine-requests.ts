@@ -11,8 +11,7 @@ import { redactSecretsInText } from "./redact.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import {
   ENGINE_ID, intervalWindowMinutes, jsonObjectSchema, MAX_DATE_MS, ROUTINE_ID, routineProposalSchema, routineRequestCardDataSchema, storedScheduleSchema,
-  storedSnapshotSchema, storedUndoSchema, TIME, type ParsedRoutineProposal, type RoutineToolChangesInput, type RoutineToolDefinitionInput,
-  type RoutineToolScheduleInput,
+  storedSnapshotSchema, storedUndoSchema, TIME, type ParsedRoutineProposal, type RoutineToolChangesInput, type RoutineToolDefinitionInput, type RoutineToolScheduleInput,
 } from "./routine-request-schemas.ts";
 import { runsOnce } from "../shared/limit-reset.ts";
 import { limitResetOccurrence } from "./routine-schedules.ts";
@@ -1023,7 +1022,7 @@ export class RoutineRequestService {
       throw new RoutineRequestError("The requesting turn ended before this proposal could be saved", 401);
     }
     const before = automatic && (operation.action === "update" || operation.action === "delete")
-      ? this.snapshotOf(operation.routineId, owner)
+      ? this.snapshotOf(operation.routineId, owner, operation.action === "delete")
       : undefined;
     if (automatic) {
       messageInput.card.options = [];
@@ -1061,9 +1060,10 @@ export class RoutineRequestService {
     throw new RoutineRequestError(result.state === "invalid" ? result.error : "The routine change could not be applied", result.state === "invalid" ? result.status : 409);
   }
 
-  private snapshotOf(routineId: string, owner: string): RoutineRequestSnapshot | undefined {
+  /** `whole` (a delete's copy, which must bring the routine back alone): none for a routine with an access limit, checks, model or delivery. The copy holds none of them, and restored without them it would run with the bot's full access. */
+  private snapshotOf(routineId: string, owner: string, whole = false): RoutineRequestSnapshot | undefined {
     const routine = ownedRoutine(this.routines, routineId, owner);
-    return routine ? routineSnapshot(routine) : undefined;
+    return !routine || (whole && (routine.access || routine.checks?.length || routine.modelSelection || routine.deliver)) ? undefined : routineSnapshot(routine);
   }
 
   private recordAutoApplied(

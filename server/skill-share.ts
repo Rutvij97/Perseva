@@ -14,6 +14,7 @@ import {
   installLibrarySkill,
   libraryArchiveDirectory,
   librarySkillFilePath,
+  librarySkillOptOuts,
   listLibrarySkills,
   readLibrarySkillFile,
   readSkillLibraryIndex,
@@ -341,9 +342,11 @@ export function updateSharedLearnedSkill(args: {
   if (!entry.source.startsWith(LEARN_SOURCE_PREFIX)) return { error: `skill "${args.name}" was imported — it cannot be rewritten` };
   if (entry.reviewState !== "approved") return { error: `the library's "${args.name}" is switched off` };
   const audience = args.audience === undefined ? args.bot.visibility : args.audience;
-  const wider = args.bots.filter((other) => other.id !== args.bot.id && other.assignedSkills?.includes(args.name) && !audienceWithin(other.visibility, audience));
+  // On for every bot, it reaches the ones it is not assigned to as well, unless they left it.
+  const has = (other: ShareBot) => other.assignedSkills?.includes(args.name) || (entry.everyBot === true && !librarySkillOptOuts(other.id).has(args.name));
+  const wider = args.bots.filter((other) => other.id !== args.bot.id && has(other) && !audienceWithin(other.visibility, audience));
   if (wider.length) {
-    return { error: `skill "${args.name}" is also assigned to ${wider.map((other) => other.name).join(", ")}, which more people can see than can see this conversation — it is not updated from here` };
+    return { error: `skill "${args.name}" also reaches ${wider.map((other) => other.name).join(", ")}, which more people can see than can see this conversation — it is not updated from here` };
   }
   const prepared = prepareLearnedSkillMd(args.skillMd);
   if ("error" in prepared) return prepared;

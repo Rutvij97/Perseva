@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb, verificationServerEnvironment } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv, verificationServerEnvironment } from "../scripts/control-psv.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 async function world() {
@@ -40,7 +40,7 @@ async function world() {
       const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, body: await response.json() as any };
     };
-    const control = (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
+    const control = (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>;
     let model = "";
     await expect.poll(async () => {
       const codex = ((await api("GET", "/api/instances")).body.instances as any[]).find((instance) => instance.instanceId === "codex");

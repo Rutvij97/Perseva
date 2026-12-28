@@ -8,7 +8,7 @@ import { reserveConnectionPage } from "@/lib/connector-oauth";
 import { completeMcpSignIn, mcpSignInLink, runMcpSignIn, type McpSignInStatus } from "@/lib/mcp-sign-in";
 import { POSTIZ_API, postizErrorText, postizHost, postizSaveErrorText } from "@/lib/postiz";
 import { isPostizStatus, POSTIZ_CLOUD, POSTIZ_KEY_PAGE, POSTIZ_SERVER, type PostizStatus } from "../../shared/postiz";
-import { cleanKey, looksLikeKey, saveCredential } from "./keys/key-save";
+import { cleanKey, desktopStore, looksLikeKey, saveCredential } from "./keys/key-save";
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 import { ACTION_PILL as pill } from "./action-pill";
 import { askToConfirm } from "@/components/ConfirmQuestions";
@@ -34,7 +34,7 @@ export function PostizCard({ refreshKey = 0, onConnection }: {
   /** true once connected, false otherwise, null until the server has answered */
   onConnection?: (connected: boolean | null) => void;
 }) {
-  const { state, dispatch } = useStore();
+  const { dispatch } = useStore();
   const [status, setStatus] = useState<PostizStatus | null>(null);
   const [hidden, setHidden] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -148,10 +148,10 @@ export function PostizCard({ refreshKey = 0, onConnection }: {
     setError(null);
     try {
       await api(`${POSTIZ_API}/key-check`, { method: "POST", body: JSON.stringify({ key: value, ...(target ? { address: target } : {}) }) });
-      const saved = state.config?.postiz?.url ?? "";
       const wanted = target && postizHost(target) !== postizHost(POSTIZ_CLOUD) ? target : "";
-      if (wanted !== saved) applied(await api("/api/config", { method: "PUT", body: JSON.stringify({ postiz: { url: wanted } }) }));
-      applied(await saveCredential("postiz", value, state.config?.postiz?.configured !== true));
+      // One save for both: the key is checked at, and kept for, this address and no other.
+      const store = desktopStore("postizApiKey");
+      applied(await (store ? store(value, { address: wanted }) : api("/api/config", { method: "PUT", body: JSON.stringify({ postiz: { url: wanted, key: value } }) })));
       if (!mounted.current) return;
       setKey("");
       setKeyMode(false);

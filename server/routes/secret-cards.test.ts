@@ -43,7 +43,7 @@ describe("POST /api/bots/<bot>/secret-cards/<card>/save", () => {
     const saveCustomSecret = vi.fn(() => ({ status: 200, body: { provided: true, resumed: true } }));
     const cards = { secretMessage: vi.fn(() => ({ id: "card-1" })), saveCustomSecret } as unknown as SecretCards;
     const handler = createSecretCardRoutes({
-      cards, phoneSecretSubmissions: { has: () => false },
+      cards,
       threadVisible: () => over.visible ?? true,
       answerContext: () => over.context ?? team("p:ada", "p:ada"),
     });
@@ -92,7 +92,7 @@ describe("Use a saved one: GET .../saved and POST .../use", () => {
     const useSavedSecret = vi.fn(async () => ({ status: 200, body: { provided: true, resumed: true } }));
     const cards = { secretMessage: vi.fn(() => ({ id: "card-1" })), savedChoices, useSavedSecret } as unknown as SecretCards;
     const handler = createSecretCardRoutes({
-      cards, phoneSecretSubmissions: { has: () => false }, threadVisible: () => over.visible ?? true, answerContext: () => over.context ?? team(null, "p:boss"),
+      cards, threadVisible: () => over.visible ?? true, answerContext: () => over.context ?? team(null, "p:boss"),
     });
     return { handler, savedChoices, useSavedSecret };
   }
@@ -120,6 +120,44 @@ describe("Use a saved one: GET .../saved and POST .../use", () => {
       await handler(use);
       expect(useSavedSecret).not.toHaveBeenCalled();
       expect(vi.mocked(use.json).mock.calls[0]?.[1]).toBe(status);
+    }
+  });
+});
+
+describe("settling a request: POST .../provided, .../resume and .../dismiss", () => {
+  const BASE = "/api/bots/atlas/secret-cards/card-1";
+  function route(over: Partial<{ visible: boolean; context: SecretAnswerContext }> = {}) {
+    const resumeSecretCard = vi.fn(() => true);
+    const cards = {
+      secretMessage: vi.fn(() => ({ id: "card-1", secret: { label: "Stripe key", provided: false } })), resumeSecretCard,
+      secretSaved: vi.fn(() => true), currentSecretState: vi.fn(() => ({ provided: false, resumed: true })),
+    } as unknown as SecretCards;
+    const handler = createSecretCardRoutes({
+      cards, threadVisible: () => over.visible ?? true, answerContext: () => over.context ?? team("p:ada", "p:ada"),
+    });
+    return { handler, resumeSecretCard };
+  }
+  const context = (end: string, auth: RequestAuth = MEMBER): RouteContext => ({
+    req: { headers: {} } as unknown as IncomingMessage, res: {} as ServerResponse,
+    path: `${BASE}/${end}`, method: "POST", url: new URL(`${BASE}/${end}`, "http://fixture.invalid"), auth,
+    readBody: vi.fn(async () => ({ threadId: "thread-1" })), json: vi.fn(),
+  });
+
+  it("lets the person the request is for dismiss it", async () => {
+    const { handler, resumeSecretCard } = route();
+    const ctx = context("dismiss");
+    await handler(ctx);
+    expect(resumeSecretCard).toHaveBeenCalledExactlyOnceWith("atlas", "thread-1", "card-1", "dismissed");
+    expect(ctx.json).toHaveBeenCalledExactlyOnceWith(ctx.res, 200, { dismissed: true, resumed: true });
+  });
+
+  it.each(["provided", "resume", "dismiss"])("leaves someone else's request alone on %s, and a hidden conversation's looks missing", async (end) => {
+    for (const [over, status] of [[{ context: team("p:ada", "p:bob") }, 403], [{ visible: false }, 404]] as const) {
+      const { handler, resumeSecretCard } = route(over);
+      const ctx = context(end);
+      await handler(ctx);
+      expect(resumeSecretCard).not.toHaveBeenCalled();
+      expect(vi.mocked(ctx.json).mock.calls[0]?.[1]).toBe(status);
     }
   });
 });

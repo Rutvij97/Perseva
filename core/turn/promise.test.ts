@@ -108,7 +108,7 @@ describe("a tool that arranges later work by itself", () => {
   it.each(["wait_until", "mcp__agents__wait_until", "trigger", "mcp__agents__trigger", "mcp__agents__coordinate_bots", "burst", "start_thread", "post_to_room", "goal_open", "mcp__agents__goal_items", "CronCreate", "ScheduleWakeup"])("%s arranges it", (name) => {
     expect(arrangesLaterWork(name)).toBe(true);
   });
-  it.each(["Read", "Write", "Bash", "Grep", "WebSearch", "note", "soul_revise", "thing_keep", "mcp__ogb__post", "tool", "", "cancel_wait", "list_waits", "delete_trigger", "trigger_info", "assignment_status", "mcp__agents__list_bots", "goal_finish"])("%s does not", (name) => {
+  it.each(["Read", "Write", "Bash", "Grep", "WebSearch", "note", "soul_revise", "thing_keep", "mcp__psv__post", "tool", "", "cancel_wait", "list_waits", "delete_trigger", "trigger_info", "assignment_status", "mcp__agents__list_bots", "goal_finish"])("%s does not", (name) => {
     expect(arrangesLaterWork(name)).toBe(false);
   });
 });

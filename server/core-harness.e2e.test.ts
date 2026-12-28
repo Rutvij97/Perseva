@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { ledgerDay } from "./testing/ledger-day.ts";
 
 type Fixture = Awaited<ReturnType<typeof launchVerificationServer>>;
@@ -24,7 +24,7 @@ async function world(env: NodeJS.ProcessEnv) {
     const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json() as any };
   };
-  const control = (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
+  const control = (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>;
   const goals = (): any[] => {
     try { return JSON.parse(readFileSync(join(dataDir, "core", "goals.json"), "utf8")).goals; } catch { return []; }
   };
@@ -67,6 +67,10 @@ it("a counted goal on the core harness runs to done with one message from the pe
     expect(cards[0].goalRun.list.items[0]).toEqual({ id: "1", text: "application 1", status: "done", note: "receipt 101" });
     expect(cards[0].text).toBe("Goal completed: Send three applications · 3/3 · Three receipts: 101, 102, 103");
     expect((await w.api("GET", `/api/goals/${goal.id}`)).body.goal).toEqual(cards[0].goalRun);
+
+    // Five turns, one job: the person hears "done" once, at the step after which the goal rests.
+    await expect.poll(async () => ((await w.api("GET", "/api/notifications")).body.notifications as any[]).filter((one) => one.threadId === bot.threadId).map((one) => one.kind),
+      { timeout: 30_000, interval: 250 }).toEqual(["done"]);
 
     const dump = JSON.parse(readFileSync(w.fixture.fixtureDumpPath, "utf8"));
     expect(dump.systemPrompt).toContain("# How you work\nThese rules come last and win");
@@ -151,7 +155,7 @@ it("a question asked inside the turn shows on the goal's card, waits for the per
   const dir = scriptTurns([
     [agents("goal_open", { objective: "File the report", done_when: "filed", items: ["pick the account", "file it"] })],
     [
-      { name: "ask_user", server: "ogb", input: { question: "Which account should I file under?", choices: ["Work", "Home"] } },
+      { name: "ask_user", server: "psv", input: { question: "Which account should I file under?", choices: ["Work", "Home"] } },
       agents("goal_items", { update: [{ id: "1", status: "done", note: "asked the person" }] }),
     ],
     [agents("goal_items", { update: [{ id: "2", status: "done" }] })],
@@ -190,7 +194,7 @@ it("a question nobody answers stops holding the work after the set time, and the
   const dir = scriptTurns([
     [agents("goal_open", { objective: "File the report", done_when: "filed", items: ["pick the account", "file it"] })],
     [
-      { name: "ask_user", server: "ogb", input: { question: "Which account should I file under?", choices: ["Work (recommended)", "Home"] } },
+      { name: "ask_user", server: "psv", input: { question: "Which account should I file under?", choices: ["Work (recommended)", "Home"] } },
       agents("goal_items", { update: [{ id: "1", status: "done", note: "no answer in time: used Work, which can be changed later" }] }),
     ],
     [agents("goal_items", { update: [{ id: "2", status: "done" }] })],
@@ -359,8 +363,9 @@ it("recalls what the bot's memory files say about the person's message, once, an
 
     await w.control(["send", "--bot", bot.id, "--text", "And who approves the Northwind invoices again?"]);
     expect((await w.control(["wait", "--bot", bot.id, "--timeout", "60"])).status).toBe("settled");
-    expect(systemPrompt()).not.toContain(NOTE);
+    // Not sent a second time, and not withdrawn either: the session still holds what it was reminded of.
     expect(messageSent("And who approves the Northwind invoices again?")).not.toContain(NOTE);
+    expect(times(systemPrompt(), NOTE)).toBe(1);
 
     // The owner switched this bot's memory off: neither recall gives it anything.
     await w.control(["send", "--bot", off.id, "--text", "Who checks the Northwind invoices?"]);

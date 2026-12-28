@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { wearSkin } from "@/lib/skins";
 import { DesktopCapabilitiesProvider } from "./DesktopCapabilities";
 import { PlacesRail } from "./PlacesRail";
@@ -8,8 +7,7 @@ import { PlacesRail } from "./PlacesRail";
  * beside whichever place's page the window shows, in the skin and language of the app. Its sheets cover the window
  * while open (main widens the view for them). */
 export function ChromeRail() {
-  usePageLanguage(effectiveLanguage(useLanguageChoice(), undefined));
   // The page beside the rail chose its skin: the rail wears the same one.
-  useEffect(() => window.ogb?.rail?.onSkin?.(wearSkin), []);
+  useEffect(() => window.psv?.rail?.onSkin?.(wearSkin), []);
   return <DesktopCapabilitiesProvider><div data-chrome-rail className="h-full"><PlacesRail chrome /></div></DesktopCapabilitiesProvider>;
 }

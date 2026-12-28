@@ -1,6 +1,6 @@
 // POSIX-gated: the fake CLI is a shebang script.
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,7 +50,7 @@ function harness(label: string, serverEnv: Record<string, string>, instanceEnv: 
   };
   beforeAll(async () => {
     chmodSync(FAKE_CLAUDE, 0o755);
-    home = mkdtempSync(join(tmpdir(), `omb-hooks-${label}-`));
+    home = mkdtempSync(join(tmpdir(), `psv-hooks-${label}-`));
     mkdirSync(join(home, ".perseva"), { recursive: true });
     writeFileSync(join(home, ".perseva", "config.json"), JSON.stringify({
       instances: {
@@ -70,7 +70,7 @@ function harness(label: string, serverEnv: Record<string, string>, instanceEnv: 
         },
       },
     }));
-    const env: NodeJS.ProcessEnv = { HOME: home, USERPROFILE: home, OMB_PORT: String(PORT), ...serverEnv };
+    const env: NodeJS.ProcessEnv = { HOME: home, USERPROFILE: home, PSV_PORT: String(PORT), ...serverEnv };
     if (process.env.PATH) env.PATH = process.env.PATH;
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, ".."), env, stdio: ["ignore", "pipe", "pipe"] });
     child.stderr!.on("data", (c) => (stderr += c));
@@ -109,31 +109,19 @@ function harness(label: string, serverEnv: Record<string, string>, instanceEnv: 
 posixOnly("engine hooks e2e (fake Claude honouring the settings hooks)", () => {
   const h = harness("on", {});
 
-  it("delivers full tool results through PostToolUse: spilled to a private file, attached to the activity row, digest evidence full", async () => {
+  it("marks a tool row whole only when the chat holds its entire result, and writes no result to disk", async () => {
     const bot = await h.runTurn();
     const tools: Msg[] = bot.messages.filter((m: Msg) => m.kind === "activity" && m.tool);
     expect(tools.map((m) => m.tool!.name)).toEqual(["Bash", "Read"]);
-    for (const row of tools) {
-      expect(row.tool!.itemId).toBeTruthy();
-      expect(row.tool!.fullResult).toBe(true);
-      expect(row.tool).not.toHaveProperty("outputPath");
-    }
+    const [bash, read] = tools.map((row) => row.tool!);
+    expect((bash!.output ?? "").length).toBeLessThan(7_000);
+    expect(bash!.fullResult).toBeUndefined();
+    expect(read!.fullResult).toBe(true);
     expect(JSON.stringify(tools)).not.toContain(h.home());
-    const root = join(h.home(), ".perseva", "tool-results");
-    const threads = readdirSync(root);
-    expect(threads).toHaveLength(1);
-    const dir = join(root, threads[0]!);
-    const files = readdirSync(dir).map((name) => join(dir, name));
-    expect(files).toHaveLength(2);
-    for (const file of files) expect(statSync(file).mode & 0o777).toBe(0o600);
-    const bash = tools[0]!.tool!;
-    const spilled = files.map((file) => readFileSync(file, "utf8")).find((text) => text.startsWith("line "))!;
-    expect(spilled.length).toBeGreaterThan(10_000);
-    expect(spilled).toContain(BIG.slice(0, 200));
-    expect((bash.output ?? "").length).toBeLessThan(7_000);
+    expect(existsSync(join(h.home(), ".perseva", "tool-results"))).toBe(false);
     const digest: Msg = bot.messages.find((m: Msg) => m.kind === "digest");
-    expect(digest.digest?.hookCoverage).toBe("full");
-    expect(digest.text).not.toContain("from tool previews");
+    expect(digest.digest?.hookCoverage).toBe("preview");
+    expect(digest.text).toContain("from tool previews");
   }, 60_000);
 
   it("refuses a hook call whose bearer is not a live hooks capability", async () => {
@@ -173,7 +161,7 @@ posixOnly("engine hooks e2e: compaction", () => {
 });
 
 posixOnly("engine hooks e2e: a shell call that hit its time limit", () => {
-  const dumpDir = mkdtempSync(join(tmpdir(), "omb-hooks-timeout-dump-"));
+  const dumpDir = mkdtempSync(join(tmpdir(), "psv-hooks-timeout-dump-"));
   const dump = join(dumpDir, "turn.json");
   afterAll(() => removeTempDir(dumpDir));
   const h = harness("timeout", {}, {
@@ -200,17 +188,13 @@ posixOnly("engine hooks e2e: a shell call that hit its time limit", () => {
   }, 60_000);
 });
 
-posixOnly("engine hooks e2e with OMB_HOOKS=0", () => {
-  const h = harness("off", { OMB_HOOKS: "0" });
+posixOnly("engine hooks e2e with PSV_HOOKS=0", () => {
+  const h = harness("off", { PSV_HOOKS: "0" });
 
-  it("registers nothing: rows keep only previews and the digest says so", async () => {
+  it("registers nothing, and the rows read the same: what is whole comes from the engine's own stream", async () => {
     const bot = await h.runTurn();
     const tools: Msg[] = bot.messages.filter((m: Msg) => m.kind === "activity" && m.tool);
-    expect(tools.length).toBe(2);
-    for (const row of tools) {
-      expect(row.tool!.fullResult).toBeUndefined();
-      expect(row.tool).not.toHaveProperty("outputPath");
-    }
+    expect(tools.map((row) => row.tool!.fullResult)).toEqual([undefined, true]);
     const digest: Msg = bot.messages.find((m: Msg) => m.kind === "digest");
     expect(digest.digest?.hookCoverage).toBe("preview");
   }, 60_000);

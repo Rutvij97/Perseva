@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
-import { setLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
 
 const fixture = { advanced: true };
@@ -98,7 +98,7 @@ const chatButton = () => {
 };
 
 beforeAll(() => {
-  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("psv", undefined);
 });
 beforeEach(() => {
   const saved = new Map<string, string>();
@@ -124,7 +124,6 @@ afterEach(() => {
   root = null;
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
-  setLocale("en");
 });
 
 describe("computer panel entry focus", () => {

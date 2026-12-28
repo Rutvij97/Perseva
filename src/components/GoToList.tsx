@@ -19,8 +19,8 @@ export function useGoTo(query: string, admin: boolean | null = null): GoTo[] {
   return goToMatches(query, {
     bots: state.bots, selectedId: state.selectedId, advanced, dispatch,
     inbox: inbox !== "no", projects: projects.loaded && !projects.refused,
-    remote: window.ogb?.remoteClient?.active === true, admin: admin !== false,
-    desktop: { workspaces: Boolean(window.ogb?.environments), organization: Boolean(window.ogb?.organization) },
+    admin: admin !== false,
+    desktop: { workspaces: Boolean(window.psv?.environments), organization: Boolean(window.psv?.organization) },
   });
 }
 

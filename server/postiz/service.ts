@@ -9,7 +9,7 @@ import { keyRejected, noteKeyAccepted, noteKeyRejected } from "../key-rejections
 import { withMcpSignIn, type McpOAuthManager } from "../mcp-oauth.ts";
 import { probeMcpServer, type McpProbeResult } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredMcpServer, type StoredRemoteMcpServer } from "../mcp-registry.ts";
-import { postizAddress, postizCloud, postizEntryMethod, postizKeyUrl, postizSignInUrl, savedPostizAddress } from "./connection.ts";
+import { postizAddress, postizCloud, postizEntryMethod, postizKey, postizKeyUrl, postizSignInUrl, savedPostizAddress } from "./connection.ts";
 
 export type PostizProblem = "address" | "unreachable" | "key_rejected" | "not_postiz" | "taken" | "busy" | "managed_policy";
 export type PostizRefusal = { status: number; error: string; errorKey?: string; errorParams?: import("../../shared/server-text.ts").ServerTextParams; code: PostizProblem };
@@ -92,7 +92,7 @@ export function createPostiz(deps: PostizDeps) {
   const status = (): PostizStatus => {
     const cfg = deps.cfg();
     const address = savedPostizAddress(cfg.postiz);
-    const key = cfg.postiz?.key?.trim() ?? "";
+    const key = postizKey(cfg.postiz) ?? "";
     const base = { address, host: hostOf(address), selfHosted: address !== postizCloud(), keySaved: key !== "" };
     const how = method();
     const refusal = deps.mcpPolicyRefusal(POSTIZ_SERVER, server(how === "key" ? postizKeyUrl(address) : postizSignInUrl(), false));
@@ -141,35 +141,44 @@ export function createPostiz(deps: PostizDeps) {
     checkKey,
 
     /** Before a config save: the address must be one Postiz can be reached at, and a new key must work there. */
-    async configCheck(patch: { postiz?: { key?: string; url?: string } }): Promise<PostizRefusal | null> {
+    async configCheck(patch: { postiz?: { key?: string; url?: string; keyAddress?: string } }): Promise<PostizRefusal | null> {
       if (!patch.postiz) return null;
       const cfg = deps.cfg();
+      // Which address a key is for is recorded here, from the check below, never taken from the request.
+      delete patch.postiz.keyAddress;
       if (patch.postiz.url !== undefined) {
         const address = postizAddress(patch.postiz.url, { loopback: deps.loopback });
         if (!address.ok) return { status: 400, code: "address", error: address.error, ...userErrorFields(address) };
         patch.postiz.url = address.address === postizCloud() ? "" : address.address;
       }
       const key = patch.postiz.key?.trim();
-      if (!key) return null;
+      if (!key) {
+        // An older save recorded no address for its key: it is the one the key sits with now, before this save moves it.
+        if (patch.postiz.url !== undefined && cfg.postiz?.key?.trim() && cfg.postiz.keyAddress === undefined) patch.postiz.keyAddress = savedPostizAddress(cfg.postiz);
+        return null;
+      }
       if (method() === "taken") return taken;
       const address = patch.postiz.url !== undefined ? patch.postiz.url : cfg.postiz?.url;
       const checked = await checkKey(address || undefined, key);
-      return checked.ok ? null : checked;
+      if (!checked.ok) return checked;
+      patch.postiz.keyAddress = savedPostizAddress({ url: address });
+      return null;
     },
 
-    /** After a config save: a saved key connects Postiz with it; a removed key, or a key's address changed alone,
-     * removes the key's entry. */
+    /** After a config save: a saved key connects Postiz with it, as does the address coming back to the one a saved
+     * key was checked at; a removed key, or a key's address changed alone, removes the key's entry. */
     configSaved(patch: { postiz?: { key?: string; url?: string } }): void {
       if (!patch.postiz) return;
       const cfg = deps.cfg();
       const how = method();
       if (how === "taken") return;
       const keyUrl = postizKeyUrl(savedPostizAddress(cfg.postiz));
-      const key = cfg.postiz?.key?.trim();
+      const key = postizKey(cfg.postiz);
       const current = entry();
-      if (patch.postiz.key !== undefined && key) {
-        noteKeyAccepted(keyUrl, key);
-        if (!current || current.url !== keyUrl || !current.enabled) write(server(keyUrl, true));
+      const keySaved = patch.postiz.key !== undefined;
+      if (key && (keySaved || how !== "sign-in")) {
+        if (keySaved) noteKeyAccepted(keyUrl, key);
+        if (!current || current.url !== keyUrl || (keySaved && !current.enabled)) write(server(keyUrl, true));
         return;
       }
       if (how === "old-key" || (how === "key" && patch.postiz.key !== undefined)) write(null);
@@ -194,7 +203,7 @@ export function createPostiz(deps: PostizDeps) {
     async recheck(signal?: AbortSignal): Promise<PostizStatus> {
       const how = method();
       const current = entry();
-      const key = deps.cfg().postiz?.key?.trim();
+      const key = postizKey(deps.cfg().postiz);
       if (!current || (how !== "sign-in" && how !== "key") || !current.enabled || now() - checkedAt < RECHECK_MS) return status();
       let target: StoredMcpServer | undefined;
       if (how === "sign-in" && deps.mcpOAuth.authState(POSTIZ_SERVER, current.url) === "signed-in") {

@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DataPage } from "../../../shared/data-surface";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({ api: vi.fn(), embed: vi.fn() }));
 vi.mock("@/state/store", () => ({ api: fixture.api }));
@@ -37,7 +36,6 @@ const render = (revision: string, spec: Record<string, unknown> = { mark: "bar" 
 const chart = (label: string) => host.querySelector<SVGElement>(`[data-chart-render="${label}"]`);
 
 beforeEach(() => {
-  setLocale("en");
   fixture.api.mockReset().mockResolvedValue(page);
   fixture.embed.mockReset();
   viewportHeight = 0;

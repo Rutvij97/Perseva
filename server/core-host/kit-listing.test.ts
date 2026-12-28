@@ -5,7 +5,7 @@ import { alwaysListed, HARNESS_TOOL_NAMES, KIT_APP_TOOLS } from "../../core/tool
 import { availableTools } from "../drivers/agents-catalog.ts";
 import type { CatalogProfile } from "../drivers/agents-catalog-profile.ts";
 
-const profile = (extra: Partial<CatalogProfile> = {}): CatalogProfile => ({ skillAuthoring: true, sharedComputers: false, voiceNotes: false, chief: false, botId: "b1", ...extra });
+const profile = (extra: Partial<CatalogProfile> = {}): CatalogProfile => ({ skillAuthoring: true, sharedComputers: false, voiceNotes: false, chief: false, leavesCommands: true, botId: "b1", ...extra });
 const deferred = (tool: unknown) => (tool as { _meta?: Record<string, unknown> })._meta?.["anthropic/alwaysLoad"] === false;
 
 describe("which of the app's tools a bot is shown in full", () => {

@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
+import { keepDamagedState } from "./damaged-state.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import { nextOccurrence } from "./routines.ts";
@@ -165,7 +166,9 @@ export class CalendarCallManager {
             return [cloneCall({ ...call.data, nextRunAt })];
           })
         : [];
+      if (!parsed.success) keepDamagedState(this.file);
     } catch {
+      keepDamagedState(this.file);
       this.calls = [];
     }
     if (migrated) {

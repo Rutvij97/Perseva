@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, un
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { earlierForms } from "../shared/earlier-names.ts";
 import { browserRestoreKey, browserSessionsDirectory, closeBrowserSession, inRunningBrowser, startBrowserSession } from "./browser-engine.ts";
 import { browserRuntimeEnv } from "./browser-runtime.ts";
 
@@ -136,7 +137,8 @@ function withoutSite(state: SavedState, site: string): SavedState {
 }
 
 function stateBases(session: string): string[] {
-  return [`${browserRestoreKey(session)}-${session}`, `${session}-${session}`];
+  const now = `${browserRestoreKey(session)}-${session}`;
+  return [now, ...earlierForms(now), `${session}-${session}`];
 }
 
 function readState(path: string, key: string): SavedState {
@@ -306,7 +308,7 @@ function keptProfile(target: BrowserSitesTarget): boolean {
 }
 
 async function runningState(target: BrowserSitesTarget, deps: BrowserSitesDeps): Promise<SavedState | null> {
-  const scratch = mkdtempSync(join(tmpdir(), "omb-browser-state-"));
+  const scratch = mkdtempSync(join(tmpdir(), "psv-browser-state-"));
   try {
     const path = join(scratch, "state.json");
     const answer = await (deps.engine ?? defaultEngine)(target, ["state", "save", path]);

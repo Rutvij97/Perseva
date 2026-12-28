@@ -22,7 +22,7 @@ directly; it serves the same tools:
 ```json
 {
   "mcpServers": {
-    "perseva": { "command": "perseva", "args": ["mcp"], "env": { "OMB_PORT": "8799" } }
+    "perseva": { "command": "perseva", "args": ["mcp"], "env": { "PSV_PORT": "8799" } }
   }
 }
 ```
@@ -69,8 +69,8 @@ client:
    ```json
    "env": {
      "ELECTRON_RUN_AS_NODE": "1",
-     "OMB_PORT": "8799",
-     "PERSEVA_TOKEN": "omb_sess_..."
+     "PSV_PORT": "8799",
+     "PERSEVA_TOKEN": "psv_sess_..."
    }
    ```
 
@@ -109,10 +109,10 @@ With no configuration, the MCP process probes Perseva's three desktop ports (`87
 and accepts only a health response that identifies itself as Perseva. This handles the desktop's normal
 fallback when another local process already owns port 8799.
 
-Set `OMB_PORT` to force one local port, or `PERSEVA_URL` to use an explicit HTTP(S) origin. Plain HTTP is
+Set `PSV_PORT` to force one local port, or `PERSEVA_URL` to use an explicit HTTP(S) origin. Plain HTTP is
 accepted only for loopback and private networks (LAN addresses, Tailscale, `*.local`); anything else needs HTTPS. An optional
 `PERSEVA_TOKEN` is sent as a bearer token for authenticated reverse proxies. When a token is set, an
-explicit `PERSEVA_URL` or `OMB_PORT` is required so the credential is never sent while probing unrelated
+explicit `PERSEVA_URL` or `PSV_PORT` is required so the credential is never sent while probing unrelated
 local ports. `PERSEVA_MCP_TIMEOUT_MS` can set an HTTP timeout between 1,000 and 120,000 milliseconds.
 In packaged builds, `PERSEVA_TOKEN` is required for mutating tools as
 described above; it is not a generic reverse-proxy secret.

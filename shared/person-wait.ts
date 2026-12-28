@@ -17,9 +17,6 @@ export interface PersonWait {
   tool?: string;
 }
 
-/** A first-hour offer to connect an app is the product suggesting something; no work waits on it. */
-export const FIRST_HOUR_OFFER_KEY = "first-hour-";
-
 type WaitRow = Pick<WireMessage, "id" | "at" | "kind" | "card" | "secret" | "signIn" | "connector" | "from" | "inbox">;
 
 /** What this row waits on the person for, or null: anything superseded, cancelled, declined, stopped, answered or expired
@@ -37,7 +34,7 @@ export function personWait(row: WaitRow): PersonWait | null {
   }
   if (row.kind === "connector") {
     if (!connector || connector.status === "connected" || connector.dismissed || connector.superseded || connector.resumed || connector.stopped) return null;
-    return connector.resumeKey.startsWith(FIRST_HOUR_OFFER_KEY) ? null : { ...own, kind: "connect", label: connector.label };
+    return { ...own, kind: "connect", label: connector.label };
   }
   if (row.kind !== "options" || row.inbox || card?.quotaSwitch || card?.teamMemoryRequest || card?.autoApplied) return null;
   const kind = liveCardKind(card);

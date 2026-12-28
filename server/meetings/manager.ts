@@ -318,18 +318,23 @@ export function createMeetings(deps: MeetingDeps) {
     }
   }
 
-  function owned(id: string, botId: string): MeetingRecord {
+  /** `threadId`: the conversation asking. A meeting is the conversation's that joined it: the same bot in another
+   * person's chat or a room does not read its transcript, speak in it or post its notes. */
+  function owned(id: string, botId: string, threadId?: string): MeetingRecord {
     const record = records.get(id);
-    if (!record || record.botId !== botId) throw new MeetingError("There is no meeting with that meeting_id for you. Use the id join_meeting gave.");
+    if (!record || record.botId !== botId || (threadId !== undefined && record.threadId !== threadId)) throw new MeetingError("There is no meeting with that meeting_id for you. Use the id join_meeting gave.");
     return record;
   }
 
   return {
+    owned,
     /** Starts joining in the background; answers at once. */
     join(input: { botId: string; botName: string; threadId: string; owner: string; link: string; note?: string; person?: string; local?: boolean }): { record: MeetingRecord; already: boolean } {
       const link = parseMeetingLink(input.link);
       if (!link.ok) throw new MeetingError(link.error);
       const running = [...records.values()].find((record) => record.botId === input.botId && record.phase !== "ended" && record.url === link.url);
+      // Another conversation's meeting is not this one's to follow or to learn the id of.
+      if (running && running.threadId !== input.threadId) throw new MeetingError("You are already in this meeting from another conversation, and it is followed there.");
       if (running) return { record: running, already: true };
       const record: MeetingRecord = {
         id: `m-${randomUUID()}`, botId: input.botId, botName: input.botName, threadId: input.threadId, owner: input.owner,

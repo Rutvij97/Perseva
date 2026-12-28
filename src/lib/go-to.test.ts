@@ -12,7 +12,7 @@ const bot = (id: string, name: string, extra: Partial<Bot> = {}) => ({ id, name,
 const dispatch = vi.fn();
 const context = (over: Partial<GoToContext> = {}): GoToContext => ({
   bots: [bot("scout", "Scout"), bot("ledger", "Ledger"), bot("nova", "Nova"), bot("atlas", "Atlas"), bot("ghost", "Ghost", { hidden: true })],
-  selectedId: "ledger", advanced: true, inbox: true, projects: true, remote: false, desktop: { workspaces: false, organization: false }, dispatch, ...over,
+  selectedId: "ledger", advanced: true, inbox: true, projects: true, desktop: { workspaces: false, organization: false }, dispatch, ...over,
 });
 const labels = (query: string, over: Partial<GoToContext> = {}) => goToMatches(query, context(over)).map((item) => item.label);
 const pick = (query: string, id: string, over: Partial<GoToContext> = {}) => goToMatches(query, context(over)).find((item) => item.id === id)!.go();
@@ -81,12 +81,6 @@ describe("search that finds features", () => {
   it("keeps Simple mode to the settings pages it shows", () => {
     expect(labels("backups", { advanced: true })).toContain("Settings › Backups");
     expect(labels("backups", { advanced: false })).not.toContain("Settings › Backups");
-  });
-
-  it("offers only the pages a window onto another computer's app has", () => {
-    const found = labels("appearance", { remote: true });
-    expect(found).toContain("Settings › Appearance");
-    expect(labels("usage", { remote: true }).filter((label) => label.startsWith("Settings ›"))).toEqual([]);
   });
 
   it("offers a bot's page for the open bot first, then two more, and never a hidden bot", () => {

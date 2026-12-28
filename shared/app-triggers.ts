@@ -38,6 +38,9 @@ export interface AppTrigger {
   botId: string;
   runOn: RoutineRunOn;
   enabled: boolean;
+  /** Its runs work confined: in Ask, with no shell, and what they would keep waits on a card. Absent on one saved
+   * before the setting existed, which runs at its bot's own level. */
+  confined?: boolean;
   /** Composio toolkit slug, e.g. `gmail`. */
   app: string;
   appName: string;
@@ -79,7 +82,7 @@ export interface AppEventAttempt {
 }
 
 export interface AppTriggerService {
-  /** "self-hosted": this server uses its own Composio key, which app events do not support. "off": OMB_COMPOSIO_BROKER=off. */
+  /** "self-hosted": this server uses its own Composio key, which app events do not support. "off": PSV_COMPOSIO_BROKER=off. */
   available: boolean;
   reason?: "self-hosted" | "unavailable" | "off";
   plan?: "desktop" | "cloud";

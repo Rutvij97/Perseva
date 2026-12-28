@@ -4,7 +4,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 
 const fx = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/state/store", async (original) => ({ ...(await original<typeof import("@/state/store")>()), api: (...args: unknown[]) => fx.api(...args) }));
@@ -20,7 +19,6 @@ const toggle = () => host.querySelector<HTMLButtonElement>('[role="switch"]')!;
 const click = async () => { await act(async () => { toggle().click(); }); await act(async () => { await Promise.resolve(); }); };
 
 beforeEach(() => {
-  setLocale("en");
   fx.api.mockReset();
   fx.api.mockResolvedValue({});
   host = document.createElement("div");

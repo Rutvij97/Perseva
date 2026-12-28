@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerStatus } from "../../electron/server-status.mjs";
-import { setLocale } from "@/lib/i18n";
 
 const { ServerList, updateCommand } = await import("./ServerList");
 
@@ -16,7 +15,7 @@ const workspaces = { probe: vi.fn(async () => ({ outcome: "problem", problem: "u
 const saved = {
   localOrigin: "http://127.0.0.1:1", remote: false, packaged: true, activeId: "local",
   environments: [
-    { id: "cloud", name: "My Cloud", origin: "https://omb-u-1.fly.dev", home: true, kind: "remote" as const },
+    { id: "cloud", name: "My Cloud", origin: "https://psv-u-1.fly.dev", home: true, kind: "remote" as const },
     { id: "vps", name: "hetzner-1", origin: "https://perseva.example.com", kind: "remote" as const },
     { id: "mini", name: "office-mini", origin: "http://192.168.1.50:8799", kind: "remote" as const },
     { id: "mac", name: "Mac at home", origin: "https://mac.tail1234.ts.net", kind: "remote" as const },
@@ -29,7 +28,6 @@ const buttonIn = (element: Element, label: string) => [...element.querySelectorA
 const click = async (element: Element | null | undefined) => { expect(element).toBeTruthy(); await act(async () => { (element as HTMLElement).click(); await Promise.resolve(); }); };
 
 beforeEach(() => {
-  setLocale("en");
   vi.clearAllMocks();
   statuses = [
     { id: "vps", state: "connected", since: 0, version: "0.1.140", behind: true, install: "docker" },
@@ -37,7 +35,7 @@ beforeEach(() => {
     { id: "mac", state: "signedOut", since: 0, version: "0.1.147", behind: false, install: "npx" },
     { id: "open", state: "insecure", since: 0, version: null, behind: false, install: null },
   ];
-  Object.assign(window, { ogb: { environments, workspaces } });
+  Object.assign(window, { psv: { environments, workspaces } });
   host = document.createElement("div"); document.body.append(host);
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); document.body.innerHTML = ""; });

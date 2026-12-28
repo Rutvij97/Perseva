@@ -34,6 +34,8 @@ export interface MeetingsHostDeps {
   };
   computerOwner(bot: BotRecord): string;
   routines(): Pick<RoutineManager, "create" | "listRoutines"> | null;
+  /** False for work that came in from outside and is confined: a routine would run later at the bot's own level. */
+  mayMakeRoutines(threadId: string): boolean;
   log(line: string): void;
 }
 
@@ -125,6 +127,7 @@ export function createMeetingsHost(deps: MeetingsHostDeps, routeDeps: () => Meet
       return deps.computerOwner(bot);
     },
     createRoutine(botId, threadId) {
+      if (!deps.mayMakeRoutines(threadId)) return "This work came in from outside, so it can't set up a routine. The person can ask for it in their own chat with you.";
       const manager = deps.routines();
       if (!manager) return "Routines are not available here right now.";
       const existing = manager.listRoutines().find((routine) => routine.botId === botId && routine.name === MEETING_ROUTINE.name);

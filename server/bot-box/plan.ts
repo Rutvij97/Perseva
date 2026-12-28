@@ -18,8 +18,8 @@
 //     the egress gate (every connection to the internet goes through it) and the harness gate (only /api/internal/
 //     routes of this server). Nothing else on the server's loopback is reachable. A box that waits for a sign-in callback
 //     also dials out to one more socket, through which the server reaches the box's own loopback, never the other way.
-import { statSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { workProjectFilesFor } from "../work-project-paths.ts";
 
@@ -61,7 +61,7 @@ export interface BoxRequest {
   /** The environment the caller built for the process; the plan keeps only the allowed names (env.ts). */
   env: Record<string, string | undefined>;
   /** Names of `env` this process keeps although the allow-list or the workspace-credential deny would drop them: the keys
-   * the person saved for this engine. Never a never-list or `OMB_` name. */
+   * the person saved for this engine. Never a never-list or `PSV_` name. */
   allowEnv?: readonly string[];
   /** More read-write paths: a permission socket, a browser profile. */
   rw?: readonly string[];
@@ -95,11 +95,13 @@ export interface BoxPlan {
   /** The paths read-write inside, for the self-report and tests. */
   writable: string[];
   botId: string | null;
+  /** What the box itself sets for the process, over what the caller gave. */
+  env: Record<string, string>;
 }
 
-export const IN_BOX_SOCKET_DIR = "/run/omb";
+export const IN_BOX_SOCKET_DIR = "/run/psv";
 export const RELAY_SOCKET_NAME = "relay";
-export const BOX_HOSTNAME = "omb-box";
+export const BOX_HOSTNAME = "psv-box";
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** `child` is `parent` or below it. */
@@ -152,6 +154,76 @@ function assertReadOnlySource(source: string): void {
   }
 }
 
+/** Under the server account's home: read by a boxed bot, never written. See planBox. */
+const HOST_RUN_FOLDERS = [".config/containers", ".config/systemd", ".local/share/containers", ".local/share/systemd", ".docker"];
+const HOST_RUN_FILES = [".profile", ".bashrc", ".bash_profile", ".bash_login", ".bash_logout", ".zshrc", ".zshenv", ".zprofile", ".zlogin"];
+
+/** Claude Code's name for a working folder's transcripts, under `projects` in its own folder. */
+const claudeProject = (folder: string) => folder.replace(/[^a-zA-Z0-9]/g, "-");
+
+/** A bot's own Claude transcripts for a folder other bots work in too, kept in the data folder like its Codex stores. */
+export const claudeOwnDir = (dataDir: string, botId: string) => join(dataDir, "claude-own", botId);
+
+/** Claude keeps every conversation's transcript in one folder, a sub-folder per working folder. The transcripts this
+ * bot may have: its own folders', and its starting folder's. A starting folder that is not the bot's own (a project's,
+ * one the person chose) holds every bot's transcripts under one name, so this bot's are kept apart in `apart` and put
+ * where Claude looks. Each folder is made here so that what Claude writes there stays. */
+function ownClaudeTranscripts(projects: string, ownFolders: readonly string[], cwd: string | null, apart: string): Mount[] | null {
+  const made = (folder: string): boolean => { try { mkdirSync(folder, { recursive: true, mode: 0o700 }); return true; } catch { return false; /* one that cannot be made is one Claude starts afresh in */ } };
+  let names: string[];
+  // Claude's home with no transcripts folder yet: made now, so the first conversation's is kept apart like every later one.
+  // No home at all: Claude has never run here, and there is nothing of anyone's to hide.
+  try { names = readdirSync(projects); } catch { if (!existsSync(dirname(projects)) || !made(projects)) return null; names = []; }
+  const own = ownFolders.map(claudeProject);
+  const mine = (name: string) => own.some((prefix) => name === prefix || name.startsWith(`${prefix}-`));
+  const start = cwd ? claudeProject(cwd) : null;
+  const mounts: Mount[] = names.filter(mine).map((name) => ({ kind: "bind", source: join(projects, name), target: join(projects, name) }));
+  if (start && !mine(start)) { if (made(join(apart, "projects", start))) mounts.push({ kind: "bind", source: join(apart, "projects", start), target: join(projects, start) }); }
+  else if (start && !names.includes(start) && made(join(projects, start))) mounts.push({ kind: "bind", source: join(projects, start), target: join(projects, start) });
+  return mounts;
+}
+
+/** A bot's own Codex stores, kept in the data folder where no box sees them unless they are put there. */
+export const codexOwnDir = (dataDir: string, botId: string) => join(dataDir, "codex-own", botId);
+/** Folders of a Codex home that hold what conversations said or made. */
+export const CODEX_OWN_FOLDERS = ["sessions", "archived_sessions", "log", "generated_images"] as const;
+/** Where some Codex versions keep their databases inside the home: the bot's own goes over it, as over the folders above. */
+const CODEX_SQLITE_FOLDER = "sqlite";
+/** Files of a Codex home that record conversations: its databases with their journals, and its history lists. */
+const CODEX_RECORD = /\.sqlite(?:-wal|-shm|-journal)?$|^(?:history|session_index)\.jsonl$/;
+
+/** Codex keeps every conversation in one home: transcripts in folders by date, and databases that list them all. A boxed
+ * bot's Codex gets folders of its own over the first, is told to keep its databases in a folder of its own (Codex's
+ * CODEX_SQLITE_HOME), and finds an empty file where the shared ones are. Null where Codex has no home here. */
+function ownCodexStores(homes: readonly string[], own: string): { mounts: Mount[]; sqlite: string } | null {
+  const real = (path: string) => { try { return realpathSync(path); } catch { return null; } };
+  const found = [...new Set(homes.map(real).filter((path): path is string => path !== null))];
+  if (!found.length) return null;
+  const empty = join(own, "empty"), sqlite = join(own, CODEX_SQLITE_FOLDER);
+  try {
+    for (const name of [...CODEX_OWN_FOLDERS, CODEX_SQLITE_FOLDER]) mkdirSync(join(own, name), { recursive: true, mode: 0o700 });
+    closeSync(openSync(empty, "a", 0o600));
+  } catch { /* what could not be made is a line bubblewrap refuses, and the turn says so: the shared stores are never shown instead */ }
+  const mounts: Mount[] = [];
+  const over = new Set<string>();
+  for (const codex of found) {
+    let names: string[];
+    try { names = readdirSync(codex); } catch { continue; }
+    // Codex makes this folder at its first turn: made here first, so that turn's transcript is the bot's own too.
+    if (!names.includes("sessions")) try { mkdirSync(join(codex, "sessions"), { mode: 0o700 }); names.push("sessions"); } catch { /* then Codex cannot make it either */ }
+    for (const name of names) {
+      const folder = (CODEX_OWN_FOLDERS as readonly string[]).includes(name) || name === CODEX_SQLITE_FOLDER;
+      if (!folder && !CODEX_RECORD.test(name)) continue;
+      // A plan's home links these to the person's own: the line goes over what the link reaches.
+      const target = real(join(codex, name));
+      if (!target || over.has(target)) continue;
+      over.add(target);
+      mounts.push(folder ? { kind: "bind", source: join(own, name), target } : { kind: "ro", source: empty, target });
+    }
+  }
+  return { mounts, sqlite };
+}
+
 export function planBox(setup: BoxSetup, request: BoxRequest): BoxPlan {
   const mutate = setup.mutate ?? new Set<BoxMutation>();
   const dataDir = resolve(setup.dataDir), home = resolve(setup.home);
@@ -200,6 +272,10 @@ export function planBox(setup: BoxSetup, request: BoxRequest): BoxPlan {
   if (!ownHome) {
     const ssh = join(home, ".ssh");
     mounts.push({ kind: "tmpfs", target: ssh }, { kind: "ro", source: ssh, target: ssh, optional: true });
+    // The same for what the server's own account runs later, outside the box: the container tools' settings (a hook
+    // or a credential helper there is a command on the host), its user services, and the shells' start-up files.
+    for (const folder of HOST_RUN_FOLDERS) mounts.push({ kind: "tmpfs", target: join(home, folder) }, { kind: "ro", source: join(home, folder), target: join(home, folder), optional: true });
+    for (const file of HOST_RUN_FILES) mounts.push({ kind: "ro", source: join(home, file), target: join(home, file), optional: true });
   }
   const dataHidden = !mutate.has("bind-data");
   /** A path is already readable and writable through an earlier line (and not hidden by the data folder's tmpfs). */
@@ -234,6 +310,24 @@ export function planBox(setup: BoxSetup, request: BoxRequest): BoxPlan {
   if (ownHome) {
     for (const file of request.shared ?? []) {
       if (under(resolve(file.target), ownHome)) mounts.push({ kind: "bind", source: resolve(file.source), target: resolve(file.target), optional: true });
+    }
+  }
+  // Another bot's conversations with Claude are not this bot's to read: the folder that holds everyone's is replaced by
+  // an empty one, and this bot's own are put back. A bot-less process (the server's own helper) is left as it was.
+  // After every read-write line, like the lines for Codex below, so none of them puts everyone's back.
+  if (!ownHome && ownFolders.length && !mutate.has("bind-otherws")) {
+    const claude = request.env.CLAUDE_CONFIG_DIR && isAbsolute(request.env.CLAUDE_CONFIG_DIR) ? resolve(request.env.CLAUDE_CONFIG_DIR) : join(home, ".claude");
+    const projects = join(claude, "projects");
+    const mine = ownClaudeTranscripts(projects, ownFolders, cwd, claudeOwnDir(dataDir, botId!));
+    if (mine) mounts.push({ kind: "tmpfs", target: projects }, ...mine);
+  }
+  const env: Record<string, string> = {};
+  if (!ownHome && botId && ID.test(botId) && !mutate.has("bind-otherws")) {
+    const codex = ownCodexStores([join(home, ".codex"), ...(request.env.CODEX_HOME && isAbsolute(request.env.CODEX_HOME) ? [request.env.CODEX_HOME] : [])], codexOwnDir(dataDir, botId));
+    if (codex) {
+      mounts.push(...codex.mounts);
+      rw(codex.sqlite);
+      env.CODEX_SQLITE_HOME = codex.sqlite;
     }
   }
   // After every read-write line, so none of them can make an engine another conversation also runs writable.
@@ -278,7 +372,7 @@ export function planBox(setup: BoxSetup, request: BoxRequest): BoxPlan {
     if (request.relay) mounts.push({ kind: "bind", source: resolve(request.relay), target: inBoxSocket(RELAY_SOCKET_NAME) });
   }
   if (cwd) options.push("--chdir", cwd);
-  return { mounts, options, net, writable, botId };
+  return { mounts, options, net, writable, botId, env };
 }
 
 /** bubblewrap's argv for the plan (the command follows `--`). */

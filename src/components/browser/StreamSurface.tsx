@@ -738,6 +738,7 @@ export function StreamSurface(props: {
         ) : null}
         {authPrompt && you ? (
           <AuthPrompt
+            key={`${authPrompt.tabId}:${authPrompt.id}`}
             origin={authPrompt.origin}
             realm={authPrompt.realm}
             onAnswer={(answer) => {

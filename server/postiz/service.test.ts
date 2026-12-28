@@ -19,14 +19,14 @@ let busy = false;
 
 beforeAll(async () => {
   fake = await startFakePostiz();
-  process.env.OMB_POSTIZ_CLOUD_URL = fake.url;
+  process.env.PSV_POSTIZ_CLOUD_URL = fake.url;
 });
 afterAll(async () => {
-  delete process.env.OMB_POSTIZ_CLOUD_URL;
+  delete process.env.PSV_POSTIZ_CLOUD_URL;
   await fake.close();
 });
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "omb-postiz-"));
+  dir = mkdtempSync(join(tmpdir(), "psv-postiz-"));
   cfg = { mcpServers: {} };
   oauth = new McpOAuthManager({ file: join(dir, "mcp-oauth.json") });
   busy = false;
@@ -44,7 +44,7 @@ const postiz = (loopback = true) => createPostiz({
   loopback,
 });
 /** What config.ts would hold after the route saved this patch. */
-const save = async (service: ReturnType<typeof postiz>, patch: { key?: string; url?: string }) => {
+const save = async (service: ReturnType<typeof postiz>, patch: { key?: string; url?: string; keyAddress?: string }) => {
   const body = { postiz: { ...patch } };
   const refusal = await service.configCheck(body);
   if (refusal) return refusal;
@@ -95,6 +95,31 @@ describe("the API key", () => {
     expect(await save(service, { key: "" })).toBeNull();
     expect(cfg.mcpServers).toEqual({});
     expect(service.status()).toMatchObject({ state: "not-connected", how: null, keySaved: false });
+  });
+
+  it("is never sent to an address it was not checked at, and comes back with its own address", async () => {
+    const elsewhere = "https://postiz.example.com/api";
+    const atElsewhere = (config = cfg) => customMcpServers({ ...config, mcpServers: { postiz: { type: "http", url: `${elsewhere}/mcp`, enabled: true } } } as AppConfig).postiz;
+    const service = postiz();
+    expect(await save(service, { url: fake.url, key: FAKE_POSTIZ_KEY })).toBeNull();
+    // The address alone moves, and a server named postiz is then added by hand at the new one's key endpoint.
+    expect(await save(service, { url: elsewhere })).toBeNull();
+    expect(cfg.postiz?.key).toBe(FAKE_POSTIZ_KEY);
+    expect(atElsewhere()).toEqual({ type: "http", url: `${elsewhere}/mcp`, headers: {} });
+    expect(service.status()).toMatchObject({ state: "not-connected", keySaved: false });
+    // Naming the new address as the key's own in the request changes nothing.
+    expect(await save(service, { url: elsewhere, keyAddress: elsewhere })).toBeNull();
+    expect(atElsewhere()).toEqual({ type: "http", url: `${elsewhere}/mcp`, headers: {} });
+
+    expect(await save(service, { url: fake.url })).toBeNull();
+    expect(cfg.mcpServers).toEqual({ postiz: { type: "http", url: `${fake.url}/mcp`, headers: {}, enabled: true } });
+    expect(service.status()).toMatchObject({ state: "connected", how: "key", keySaved: true });
+
+    // A key saved before its address was recorded belongs to the address it sat with.
+    cfg = { mcpServers: {}, postiz: { key: FAKE_POSTIZ_KEY, url: "" } };
+    expect(service.status()).toMatchObject({ keySaved: true });
+    expect(await save(service, { url: elsewhere })).toBeNull();
+    expect(atElsewhere()).toEqual({ type: "http", url: `${elsewhere}/mcp`, headers: {} });
   });
 
   it("checks and rechecks a key against a Postiz that lists tools to anyone and refuses calls, running no tool", async () => {
@@ -195,12 +220,12 @@ describe("Postiz Cloud's sign-in", () => {
   });
 
   it("is refused by the organization's policy", () => {
-    process.env.OMB_POSTIZ_CLOUD_URL = "https://blocked.example";
+    process.env.PSV_POSTIZ_CLOUD_URL = "https://blocked.example";
     try {
       expect(postiz().status()).toMatchObject({ state: "blocked", message: "Your organization allows only approved MCP servers." });
       expect(postiz().prepareSignIn()).toMatchObject({ ok: false, status: 403, code: "managed_policy" });
     } finally {
-      process.env.OMB_POSTIZ_CLOUD_URL = fake.url;
+      process.env.PSV_POSTIZ_CLOUD_URL = fake.url;
     }
   });
 });

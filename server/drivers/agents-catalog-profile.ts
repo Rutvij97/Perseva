@@ -1,4 +1,4 @@
-// The OMB_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
+// The PSV_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
 
 /** Which tools a conversation is shown, the same on every one of its turns. Presentation only: the server still
  * authenticates and scopes every call. */
@@ -27,23 +27,26 @@ export interface CatalogProfile {
   imageGeneration?: boolean;
   /** A cloud computer can be had here (Boat): the meeting tools are mounted. */
   meetings?: boolean;
+  /** The bot's engine and computer let a command outlive the step that started it: run_command and job are mounted. */
+  leavesCommands?: boolean;
 }
 
 /** Everything is off unless the harness says "1". */
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
   return {
-    skillAuthoring: env.OMB_SKILL_AUTHORING_ENABLED === "1",
-    sharedComputers: env.OMB_SHARED_COMPUTERS_ENABLED === "1",
-    voiceNotes: env.OMB_VOICE_NOTES === "1",
-    xResearch: env.OMB_X_RESEARCH === "1",
-    research: env.OMB_RESEARCH === "1",
-    memoryEnabled: env.OMB_MEMORY_ENABLED !== "0",
-    chief: env.OMB_CHIEF_OF_STAFF === "1",
-    botId: env.OMB_BOT_ID ?? "",
-    perseva: env.OMB_PERSEVA === "1",
-    computerSelection: env.OMB_COMPUTER_SELECTION === "1",
-    room: env.OMB_ROOM === "1",
-    imageGeneration: env.OMB_IMAGE_GENERATION === "1",
-    meetings: env.OMB_MEETINGS === "1",
+    skillAuthoring: env.PSV_SKILL_AUTHORING_ENABLED === "1",
+    sharedComputers: env.PSV_SHARED_COMPUTERS_ENABLED === "1",
+    voiceNotes: env.PSV_VOICE_NOTES === "1",
+    xResearch: env.PSV_X_RESEARCH === "1",
+    research: env.PSV_RESEARCH === "1",
+    memoryEnabled: env.PSV_MEMORY_ENABLED !== "0",
+    chief: env.PSV_CHIEF_OF_STAFF === "1",
+    botId: env.PSV_BOT_ID ?? "",
+    perseva: env.PSV_PERSEVA === "1",
+    computerSelection: env.PSV_COMPUTER_SELECTION === "1",
+    room: env.PSV_ROOM === "1",
+    imageGeneration: env.PSV_IMAGE_GENERATION === "1",
+    meetings: env.PSV_MEETINGS === "1",
+    leavesCommands: env.PSV_LEAVES_COMMANDS === "1",
   };
 }

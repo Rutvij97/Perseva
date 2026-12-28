@@ -9,6 +9,8 @@ import {
   volatileContextNote,
   withContextNote,
   volatileNoteBlocks,
+  volatileUpdate,
+  volatileUpdateNote,
   writePromptSplitReceipt,
   CHANGED_SECTIONS_NOTE_PREFIX,
   GONE_SECTIONS_LEAD,
@@ -175,20 +177,20 @@ describe("volatileNoteBlocks", () => {
   const launch = "<system-reminder>\nThis part of your instructions changes from turn to turn, so it arrives here instead of in the system prompt. It replaces any earlier copy:\n\nmemory";
 
   it("gives the changing instructions as a note of the engine's own kind, and the message as a block of its own", () => {
-    expect(volatileNoteBlocks("hello", "memory", true)).toEqual([`${launch}\n</system-reminder>`, "hello"]);
-    expect(volatileNoteBlocks("hello", "memory")).toEqual(["<system-reminder>\nThis part of your instructions changed since this session started. It replaces the earlier copy:\n\nmemory\n</system-reminder>", "hello"]);
-    expect(volatileNoteBlocks("hello", " ")).toEqual(["<system-reminder>\nThe notes that were in your instructions when this session started have been cleared.\n</system-reminder>", "hello"]);
-    expect(volatileNoteBlocks("", "memory", true)).toEqual([`${launch}\n</system-reminder>`]);
+    expect(volatileNoteBlocks("hello", { whole: true, text: "memory" }, true)).toEqual([`${launch}\n</system-reminder>`, "hello"]);
+    expect(volatileNoteBlocks("hello", { whole: true, text: "memory" })).toEqual(["<system-reminder>\nThis part of your instructions changed since this session started. It replaces the earlier copy:\n\nmemory\n</system-reminder>", "hello"]);
+    expect(volatileNoteBlocks("hello", { whole: true, text: "" })).toEqual(["<system-reminder>\nThe notes that were in your instructions when this session started have been cleared.\n</system-reminder>", "hello"]);
+    expect(volatileNoteBlocks("", { whole: true, text: "memory" }, true)).toEqual([`${launch}\n</system-reminder>`]);
   });
 
   it("takes the line saying when the message was sent into the note, so the message stands alone", () => {
-    expect(volatileNoteBlocks(`${CLOCK}\n\nRemember: I prefer short answers.`, "memory", true)).toEqual([`${launch}\n\n${CLOCK}\n</system-reminder>`, "Remember: I prefer short answers."]);
+    expect(volatileNoteBlocks(`${CLOCK}\n\nRemember: I prefer short answers.`, { whole: true, text: "memory" }, true)).toEqual([`${launch}\n\n${CLOCK}\n</system-reminder>`, "Remember: I prefer short answers."]);
     // With a second line riding on the clock, both go in; a message of several paragraphs stays whole.
-    const more = volatileNoteBlocks(`${CLOCK}\nYou are close to your limit.\n\nFirst.\n\nSecond.`, "memory");
+    const more = volatileNoteBlocks(`${CLOCK}\nYou are close to your limit.\n\nFirst.\n\nSecond.`, { whole: true, text: "memory" });
     expect(more[0]!.endsWith(`${CLOCK}\nYou are close to your limit.\n</system-reminder>`)).toBe(true);
     expect(more[1]).toBe("First.\n\nSecond.");
     // A message that only mentions the time is the person's own.
-    expect(volatileNoteBlocks("What is the current time?", "memory", true)[1]).toBe("What is the current time?");
+    expect(volatileNoteBlocks("What is the current time?", { whole: true, text: "memory" }, true)[1]).toBe("What is the current time?");
   });
 });
 
@@ -252,3 +254,52 @@ describe("a prompt made of sections", () => {
   });
 });
 
+describe("volatileUpdate", () => {
+  const half = (goal: string, memory = "likes tea") => `# Working memory\n${memory}\n\n# Goal\n${goal}\n\n# Files\nreport.md`;
+
+  it("tells a session that holds the half only the part that changed, however often one line moves", () => {
+    let sent = volatileUpdate(half("step 1 of 25"), null);
+    expect(sent.say).toEqual({ whole: true, text: half("step 1 of 25") });
+    let added = 0;
+    for (let step = 2; step <= 25; step++) {
+      const next = volatileUpdate(half(`step ${step} of 25`), sent.sections);
+      expect(next.say).toEqual({ whole: false, text: `# Goal\nstep ${step} of 25` });
+      added += next.say!.text.length;
+      sent = next;
+    }
+    // 24 steps add 24 copies of one line, never 24 copies of the half.
+    expect(added).toBeLessThan(half("step 25 of 25").length * 12);
+    expect(volatileUpdate(half("step 25 of 25"), sent.sections).say).toBeNull();
+  });
+
+  it("says all of it when nothing was sent, when every part changed, and when asked to", () => {
+    const first = volatileUpdate(half("a"), null);
+    expect(volatileUpdate("", null).say).toBeNull();
+    expect(volatileUpdate(half("a"), first.sections, true).say).toEqual({ whole: true, text: half("a") });
+    expect(volatileUpdate("# Other\nnew", first.sections).say).toEqual({ whole: true, text: "# Other\nnew" });
+    // Emptied: the session is told its notes are gone, once.
+    const emptied = volatileUpdate("", first.sections);
+    expect(emptied.say).toEqual({ whole: true, text: "" });
+    expect(volatileUpdate("", emptied.sections).say).toBeNull();
+  });
+
+  it("names a part that went, and does not withdraw what was only ever added", () => {
+    const first = volatileUpdate(`${half("a")}\n\n# Recalled from memory\nan old note`, null);
+    const next = volatileUpdate("# Working memory\nlikes tea\n\n# Goal\na", first.sections);
+    expect(next.say).toEqual({ whole: false, text: `${GONE_SECTIONS_LEAD} # Files.` });
+    // Recall on one turn and none on the next: nothing is said, so what was recalled still stands.
+    const recalled = volatileUpdate("# Goal\na\n\n# Recalled from memory\nAcme is worth 40k", null);
+    expect(volatileUpdate("# Goal\na", recalled.sections).say).toBeNull();
+    // Every other part changed with it: the change is said as parts, never as a whole that would replace the recall.
+    expect(volatileUpdate("# Goal\nb", recalled.sections).say).toEqual({ whole: false, text: "# Goal\nb" });
+    expect(volatileUpdate("", recalled.sections).say).toEqual({ whole: false, text: `${GONE_SECTIONS_LEAD} # Goal.` });
+  });
+
+  it("is worded for a driver's message the way each kind of update was always worded", () => {
+    expect(volatileUpdateNote(null, true)).toBe("");
+    expect(volatileUpdateNote({ whole: true, text: "memory" }, false)).toBe(volatileContextNote("memory", false));
+    expect(volatileUpdateNote({ whole: true, text: "" }, true)).toContain("have been cleared");
+    expect(volatileUpdateNote({ whole: false, text: "# Goal\nb" }, true)).toBe(`${CHANGED_SECTIONS_NOTE_PREFIX}\n\n# Goal\nb`);
+    expect(volatileNoteBlocks("hello", { whole: false, text: "# Goal\nb" })[0]).toBe(`<system-reminder>\n${CHANGED_SECTIONS_NOTE_PREFIX}\n\n# Goal\nb\n</system-reminder>`);
+  });
+});

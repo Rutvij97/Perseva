@@ -25,9 +25,9 @@ start it makes sure it has its own installation on the connected-apps service it
 - While the server has no token (the service is down or refuses new registrations), it keeps starting and serving, Connected apps says the service is temporarily unavailable, and it tries again after 30 seconds, then 1, 2, 5, 10 and every 30 minutes, with some jitter.
 - The file never goes into a backup or a move to another computer, and a restore keeps the server's own (`server/workspace-backup-policy.ts`): its connected accounts belong to that installation.
 - A Composio project key the owner saves under **Self-host connected apps** still wins, and while it is saved the server sends the service nothing, not even its start-up check. Clearing it returns to the service, within about a minute.
-- A server given its access in its environment (`OMB_COMPOSIO_BROKER_TOKEN`) keeps that and registers nothing.
+- A server given its access in its environment (`PSV_COMPOSIO_BROKER_TOKEN`) keeps that and registers nothing.
 
-`OMB_COMPOSIO_BROKER_URL` names another service, and `OMB_COMPOSIO_BROKER=off` switches it off. A server run from source registers only with an explicitly named service, so development and tests never create installations on a real one. Inside the desktop app the app registers and hands its access to the server.
+`PSV_COMPOSIO_BROKER_URL` names another service, and `PSV_COMPOSIO_BROKER=off` switches it off. A server run from source registers only with an explicitly named service, so development and tests never create installations on a real one. Inside the desktop app the app registers and hands its access to the server.
 
 ## App events
 
@@ -52,7 +52,7 @@ the desktop, a headless server and a Cloud alike:
 | --- | --- | --- |
 | Events kept per day (UTC) | 500 | 2,000 |
 
-A Cloud counts as paid once its server presents the Admin's signed grant (`OMB_CLOUD_CONNECTED_APPS_GRANT`).
+A Cloud counts as paid once its server presents the Admin's signed grant (`PSV_CLOUD_CONNECTED_APPS_GRANT`).
 Events over the limit are not run; the automation shows how many were skipped today and why.
 
 Gmail and other polled apps are checked every 15 minutes, the minimum for Composio-managed sign-ins. A server
@@ -63,9 +63,9 @@ schedule that checks the app, or a webhook, does the job instead.
 
 **With your own project key saved**, the desktop app and a Cloud home do not register or check in with Perseva's managed service, and connected apps go to Composio directly. An app-event automation made before the key was saved can still be paused, deleted or restored, but only here: its copy on the service is left alone and removed if you later go back to the service.
 
-**`OMB_COMPOSIO_BROKER=off`** in the environment of the desktop app, a server or a Cloud home turns the service off whether or not a key is saved: no registration, check-in, tool calls or app events. Connected apps then need your own key, and show the setup message until there is one. A saved installation is kept for if the switch is removed. `OMB_COMPOSIO_BROKER_URL` is not a switch: left blank it means the default service.
+**`PSV_COMPOSIO_BROKER=off`** in the environment of the desktop app, a server or a Cloud home turns the service off whether or not a key is saved: no registration, check-in, tool calls or app events. Connected apps then need your own key, and show the setup message until there is one. A saved installation is kept for if the switch is removed. `PSV_COMPOSIO_BROKER_URL` is not a switch: left blank it means the default service.
 
-A Team Cloud's per-person apps (**each person connects their own**) follow the same rule. With the team's key saved, each member is their own Composio user in the team's project (`omb_member_…`, made from the team's id and a hash of the person, never their address), and their connect links, connections, tool calls and disconnects go to Composio with the team's key. A member who leaves has that user's connections removed from the project; if Composio can't be reached then, it is tried again at the next start. App events are not available for them, as for the team's own apps with a key.
+A Team Cloud's per-person apps (**each person connects their own**) follow the same rule. With the team's key saved, each member is their own Composio user in the team's project (`psv_member_…`, made from the team's id and a hash of the person, never their address), and their connect links, connections, tool calls and disconnects go to Composio with the team's key. A member who leaves has that user's connections removed from the project; if Composio can't be reached then, it is tried again at the next start. App events are not available for them, as for the team's own apps with a key.
 
 Connections do not carry between the service and a project, or between two projects. After the team saves, removes or changes its key, a member's app shows as not connected, their page and their bot say to connect it again, and nothing is an error. An installation a member made on the service before the key was saved is left there, unused and not erased, and is theirs again if the key is removed; the Admin's signed read counts them (`appsLeftOnService`). Connections made in a project stay in that project when its key is removed or replaced.
 
@@ -150,7 +150,7 @@ after ten minutes, retry requests a fresh link, as required by
 
 A label is required only when the app already has an `ACTIVE` account (or one
 whose status Composio did not report). While no account works, an alias-less
-retry gets a unique `omb-retry-…` alias and leaves the other accounts alone.
+retry gets a unique `psv-retry-…` alias and leaves the other accounts alone.
 Asking again for a label held only by an account that is not active (for
 example an `INITIATED` sign-in that was abandoned, or a `FAILED` or `EXPIRED`
 one) revokes and deletes that account, then links a new one under the same

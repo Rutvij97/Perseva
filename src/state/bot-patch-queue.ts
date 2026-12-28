@@ -47,7 +47,6 @@ export type BotUpdatePatch = Partial<
   computer?: Bot["computer"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
-  phoneApps?: Bot["phoneApps"] | null;
   /** The server's proof the local-auto warning was shown: wire-only, never folded into bot state. */
   acknowledgeLocalAuto?: boolean;
   applyToAllThreads?: boolean;
@@ -60,13 +59,12 @@ export type BotUpdatePatch = Partial<
 
 export type BotStatePatch = Omit<
   BotUpdatePatch,
-  "computer" | "connectorTools" | "connectorScopes" | "phoneApps" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
+  "computer" | "connectorTools" | "connectorScopes" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
 > & {
   mainThreadId?: string;
   computer?: Bot["computer"];
   connectorTools?: Bot["connectorTools"];
   connectorScopes?: Bot["connectorScopes"];
-  phoneApps?: Bot["phoneApps"];
 };
 
 interface BotPatchQueueEntry {
@@ -79,7 +77,13 @@ interface BotPatchQueueEntry {
   controller: AbortController | null;
   cancelled: boolean;
   idleWaiters: Array<(bot: BotAnnouncement | null) => void>;
+  /** The last save of this bot's app access failed, and none has succeeded since. */
+  accessError: Error | null;
 }
+
+/** What decides what a turn may reach or do without asking: a save of one that failed must not be followed by a turn. */
+const ACCESS_FIELDS = ["connectorTools", "connectorScopes", "composio", "mcpServers", "approvalMode", "autoApprove", "outbound", "browser", "computer"] as const;
+const changesAccess = (patch: BotUpdatePatch) => ACCESS_FIELDS.some((field) => hasOwn(patch, field));
 
 export interface BotPatchQueueOptions {
   delayMs?: number;
@@ -97,7 +101,8 @@ export interface BotPatchQueueOptions {
 
 export interface BotPatchQueue {
   enqueue: (botId: string, patch: BotUpdatePatch, fallback: BotAnnouncement) => void;
-  flush: (botId: string) => Promise<BotAnnouncement | null>;
+  /** `accessSaved`: rejects when an edit to the bot's app access did not save, so work is not started with a tool the person just took away. */
+  flush: (botId: string, accessSaved?: boolean) => Promise<BotAnnouncement | null>;
   /** Sends every edit still waiting out its pause now: the page is going away. */
   flushAll: () => void;
   overlayFor: (botId: string) => BotStatePatch;
@@ -124,7 +129,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     computer,
     connectorTools,
     connectorScopes,
-    phoneApps,
     ...fields
   } = patch;
   const normalized: BotStatePatch = { ...fields };
@@ -134,8 +138,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   else if (connectorTools !== undefined) normalized.connectorTools = connectorTools;
   if (connectorScopes === null) normalized.connectorScopes = undefined;
   else if (connectorScopes !== undefined) normalized.connectorScopes = connectorScopes;
-  if (phoneApps === null) normalized.phoneApps = undefined;
-  else if (phoneApps !== undefined) normalized.phoneApps = phoneApps;
   // A pending choice shows as the bot's main thread, so a broadcast during the save does not revert it.
   if (typeof mainThreadChoice === "string") normalized.mainThreadId = mainThreadChoice;
   return normalized;
@@ -165,6 +167,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
       const bot = await options.send(entry.botId, patch, controller.signal, entry.fallback, leaving);
       if (disposed || entry.cancelled) return;
       entry.fallback = bot;
+      if (changesAccess(patch)) entry.accessError = null;
       options.onAuthoritative(bot, stateOverlay(entry.pending));
     } catch (caught) {
       if (!disposed && !entry.cancelled) {
@@ -172,6 +175,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
           hasOwn(entry.pending, "approvalMode") &&
           isAbortError(caught);
         if (supersededApproval) return;
+        if (changesAccess(patch)) entry.accessError = caught instanceof Error ? caught : new Error(String(caught));
         // A lost HTTP response may still have committed and broadcast: re-read before rolling back.
         entry.inFlight = {};
         let bot: BotAnnouncement | null = entry.fallback;
@@ -217,6 +221,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         controller: null,
         cancelled: false,
         idleWaiters: [],
+        accessError: null,
       };
       entries.set(botId, entry);
       entry.pending = { ...entry.pending, ...patch };
@@ -244,14 +249,14 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
       }
     },
 
-    flush(botId) {
+    flush(botId, accessSaved = false) {
       const entry = entries.get(botId);
       if (!entry) return Promise.resolve(null);
       if (entry.timer !== null) {
         clearTimeout(entry.timer);
         entry.timer = null;
       }
-      const idle = new Promise<BotAnnouncement | null>((resolve) => entry.idleWaiters.push(resolve));
+      const idle = new Promise<BotAnnouncement | null>((resolve, reject) => entry.idleWaiters.push((bot) => (accessSaved && entry.accessError ? reject(entry.accessError) : resolve(bot))));
       void drain(entry);
       settleIfIdle(entry);
       return idle;
@@ -259,10 +264,18 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
 
     flushAll() {
       for (const entry of entries.values()) {
-        if (entry.timer === null) continue;
-        clearTimeout(entry.timer);
+        if (entry.timer !== null) clearTimeout(entry.timer);
         entry.timer = null;
-        void drain(entry, true);
+        if (disposed || !hasFields(entry.pending)) continue;
+        if (!entry.running) {
+          void drain(entry, true);
+          continue;
+        }
+        // A save is on its way: what waits behind it would be sent when that save answers, by a page that is gone by
+        // then. It goes now, in a request of its own that outlives the page.
+        const patch = entry.pending;
+        entry.pending = {};
+        void options.send(entry.botId, patch, new AbortController().signal, entry.fallback, true).catch(() => undefined);
       }
     },
 

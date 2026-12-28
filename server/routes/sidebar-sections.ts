@@ -20,6 +20,8 @@ export interface SidebarSectionRouteDeps {
   maxBots: number;
   assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void;
   wireBot(bot: BotRecord): WireBot;
+  /** What is kept for a team by its name (a mailbox) follows the team's new name, or forgets a team that is gone. */
+  teamChanged?(name: string, nextName: string | null): void;
 }
 
 export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): RouteHandler {
@@ -46,6 +48,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
       }
       const error = nextName === null ? store.deleteSection(section) : store.renameSection(section, nextName, teamComputers);
       if (error) return json(res, error === "No such department" ? 404 : 409, storeRefusal(error));
+      deps.teamChanged?.(section, nextName);
       return json(res, 200, { sections: store.sections });
     }
     if (method === "PUT" && path === "/api/sidebar-sections") {

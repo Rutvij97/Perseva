@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import nativeText from "./native-text.cjs";
 import { createStartupScreen, startupScreenHtml } from "./startup-screen.mjs";
 import { createSystemTray } from "./system-tray.mjs";
 
@@ -138,8 +137,7 @@ test("closing during startup keeps the eventual workspace hidden until tray rest
   assert.deepEqual(calls, ["finished"]);
 });
 
-test("the tray's menu and the startup screen speak the app's language, and the tray says it again when it changes", () => {
-  const text = nativeText.createNativeText({ saved: "en" });
+test("the tray's menu and the startup screen are labelled", () => {
   let trayInstance;
   class Tray extends EventEmitter {
     constructor() { super(); trayInstance = this; }
@@ -147,17 +145,12 @@ test("the tray's menu and the startup screen speak the app's language, and the t
     setContextMenu(value) { this.menu = value; }
     isDestroyed() { return false; }
   }
-  const tray = createSystemTray({ Tray, Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: () => ({ resize: () => ({}) }) },
-    iconPath, getWindow: () => null, onQuit: () => {}, t: text.t });
+  createSystemTray({ Tray, Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: () => ({ resize: () => ({}) }) },
+    iconPath, getWindow: () => null, onQuit: () => {} });
   assert.deepEqual(trayInstance.menu.map(item => item.label), ["Open Perseva Bot", undefined, "Quit Perseva Bot"]);
-  text.set("pt-br");
-  tray.relabel();
-  assert.deepEqual(trayInstance.menu.map(item => item.label), ["Abrir o Perseva Bot", undefined, "Sair do Perseva Bot"]);
   assert.equal(trayInstance.tooltip, "Perseva Bot");
-  const html = startupScreenHtml(iconPath, { t: text.t, lang: text.intlTag() });
-  assert.match(html, /<html lang="pt-BR">/);
-  assert.match(html, /<button aria-label="Fechar"/);
   assert.match(startupScreenHtml(iconPath), /<html lang="en">.*<button aria-label="Close"/s);
+  assert.match(startupScreenHtml(iconPath, { lang: "en-GB" }), /<html lang="en-GB">/);
 });
 
 test("tray restores minimized windows, supports explicit quit, and disposes once", async () => {

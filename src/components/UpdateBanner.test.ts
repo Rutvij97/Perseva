@@ -7,12 +7,12 @@ import type { UpdaterState } from "@/lib/updater";
 
 const fixture = vi.hoisted(() => ({ state: { status: "idle" } as UpdaterState }));
 // As the real hook: no state without the desktop app's updater bridge.
-vi.mock("@/lib/updater", async (original) => ({ ...(await original<typeof import("@/lib/updater")>()), useUpdaterState: () => (window.ogb?.updater ? fixture.state : null) }));
+vi.mock("@/lib/updater", async (original) => ({ ...(await original<typeof import("@/lib/updater")>()), useUpdaterState: () => (window.psv?.updater ? fixture.state : null) }));
 vi.mock("../lib/brand", () => ({ brand: () => ({ name: "Perseva" }), productName: () => "Perseva" }));
 import { UpdateBanner } from "./UpdateBanner";
 
 afterEach(() => vi.unstubAllGlobals());
-function render(state: UpdaterState, window: object = { ogb: { updater: {} } }, sidebarIndicator = false) {
+function render(state: UpdaterState, window: object = { psv: { updater: {} } }, sidebarIndicator = false) {
   fixture.state = state;
   vi.stubGlobal("window", window);
   return renderToStaticMarkup(createElement(UpdateBanner, { sidebarIndicator }));
@@ -24,7 +24,7 @@ const OTHER = "https://bots.example.test";
 function serverPageBridge(origin: string, answered: boolean) {
   let bridge: unknown;
   vm.runInNewContext(readFileSync(new URL("../../electron/preload.cjs", import.meta.url), "utf8"), {
-    process: { platform: "darwin", argv: [`--omb-local-origin=${LOCAL}`] },
+    process: { platform: "darwin", argv: [`--psv-local-origin=${LOCAL}`] },
     location: { origin }, navigator: { userActivation: { isActive: false } },
     TextEncoder, localStorage: { getItem: () => null },
     require: () => ({
@@ -41,16 +41,16 @@ function serverPageBridge(origin: string, answered: boolean) {
 
 describe("UpdateBanner", () => {
   it("shows the ready update and its restart on My Cloud's page", () => {
-    const html = render({ status: "downloaded", version: "0.2.0" }, { location: { origin: CLOUD }, ogb: serverPageBridge(CLOUD, true) });
+    const html = render({ status: "downloaded", version: "0.2.0" }, { location: { origin: CLOUD }, psv: serverPageBridge(CLOUD, true) });
     expect(html).toContain("Perseva 0.2.0 is ready");
     expect(html).toContain("Restart to update");
     expect(html).toContain("Later");
   });
 
   it("is absent from another server's page, which never gets the updater", () => {
-    const ogb = serverPageBridge(OTHER, false) as { updater?: unknown };
-    expect(ogb.updater).toBeUndefined();
-    expect(render({ status: "downloaded", version: "0.2.0" }, { location: { origin: OTHER }, ogb })).toBe("");
+    const psv = serverPageBridge(OTHER, false) as { updater?: unknown };
+    expect(psv.updater).toBeUndefined();
+    expect(render({ status: "downloaded", version: "0.2.0" }, { location: { origin: OTHER }, psv })).toBe("");
   });
 
   it.each([

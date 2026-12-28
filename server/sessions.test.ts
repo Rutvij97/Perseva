@@ -32,7 +32,7 @@ let registry: SessionRegistry;
 const file = () => join(dir, "sessions.json");
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "omb-sessions-"));
+  dir = mkdtempSync(join(tmpdir(), "psv-sessions-"));
   clock = 1_700_000_000_000;
   registry = new SessionRegistry({ file: file(), now: () => clock });
 });
@@ -42,9 +42,9 @@ describe("the native-app encoding of a pairing window", () => {
   it("redeems the same window as the typed code, and consumes it", () => {
     const { code, credential } = registry.openPairing({ label: "Pixel" });
     // The Android companion's parser demands the 9-character prefix plus exactly 43 base64url characters (Connection.kt).
-    expect(credential.startsWith("omb_pair_")).toBe(true);
+    expect(credential.startsWith("psv_pair_")).toBe(true);
     expect(credential.length).toBe(52);
-    expect(credential.slice("omb_pair_".length)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(credential.slice("psv_pair_".length)).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     const paired = registry.exchange({ code: credential, label: "Pixel", source: "10.0.0.9" });
     expect(paired.ok).toBe(true);
@@ -54,7 +54,7 @@ describe("the native-app encoding of a pairing window", () => {
 
   it("never normalizes a credential", () => {
     // A credential containing every symbol normalizePairingCode folds (0, 1, _ and -): it must be hashed exactly as presented.
-    const trap = "omb_pair_0123456789-_abcdefghijklmnopqrstuvwxyzABCDE";
+    const trap = "psv_pair_0123456789-_abcdefghijklmnopqrstuvwxyzABCDE";
     expect(trap.length).toBe(52);
     expect(normalizePairingCode(trap)).not.toBe(trap);
     expect(isPairingCredential(trap)).toBe(true);
@@ -93,7 +93,7 @@ describe("the native-app encoding of a pairing window", () => {
   });
 });
 
-describe("a browser sign-in window (an OMB Cloud page's \"Use in your browser\")", () => {
+describe("a browser sign-in window (an PSV Cloud page's \"Use in your browser\")", () => {
   it("is redeemed only by a browser sign-in, only by its credential, and only once", () => {
     const { code, credential } = registry.openPairing({ scopes: ["admin", "client"], label: "Web browser", browser: true });
     expect(registry.exchange({ code: credential, label: "", source: "10.0.0.5" }).ok).toBe(false);
@@ -141,6 +141,12 @@ describe("a browser sign-in window (an OMB Cloud page's \"Use in your browser\")
     expect(app.session).not.toHaveProperty("owner");
     const reloaded = new SessionRegistry({ file: file(), now: () => clock });
     expect(reloaded.authenticate(signedIn.token)).toMatchObject({ cookieOnly: true, owner: "ada@example.test" });
+  });
+
+  it("keeps an emailed-code sign-in to its cookie: its token is no bearer token", () => {
+    const signedIn = registry.issue({ label: "browser", scopes: ["client"], cookieOnly: true });
+    expect(registry.authenticate(signedIn.token)).toMatchObject({ cookieOnly: true });
+    expect(registry.authenticate(registry.issue({ label: "cli", scopes: ["client"] }).token)).not.toHaveProperty("cookieOnly");
   });
 
   it("is looked at without counting toward the lockout", () => {
@@ -195,11 +201,14 @@ describe("pairing codes", () => {
   });
 
   it("takes a code's term and a token's from the request, and refuses either out of bounds", () => {
-    expect(pairingRequest({ label: "CI", scopes: ["client", "root"], ttlMs: 86_400_000 })).toEqual({ label: "CI", scopes: ["client"], ttlMs: 86_400_000 });
+    expect(pairingRequest({ label: "CI", scopes: ["client"], ttlMs: 86_400_000 })).toEqual({ label: "CI", scopes: ["client"], ttlMs: 86_400_000 });
+    // A list that names anything else, or nothing, would otherwise open a code for every scope.
+    for (const scopes of [["client", "root"], ["clients"], [], "client", 1]) expect(pairingRequest({ scopes }), JSON.stringify(scopes)).toMatchObject({ error: expect.stringContaining("scopes") });
+    expect(pairingRequest({ scopes: null })).toEqual({});
     expect(pairingRequest({ tokenTtlMs: SESSION_MAX_AGE_MS })).toEqual({ tokenTtlMs: SESSION_MAX_AGE_MS });
     expect(pairingRequest(null)).toEqual({});
     for (const ttlMs of [86_400_001, 59_999, 1.5e6 + 0.5, "24h"]) expect(pairingRequest({ ttlMs }), String(ttlMs)).toMatchObject({ error: expect.stringContaining("24 hours") });
-    expect(pairingRequest({ tokenTtlMs: SESSION_MAX_AGE_MS + 1 })).toMatchObject({ error: expect.stringContaining("OMB_SESSION_MAX_DAYS") });
+    expect(pairingRequest({ tokenTtlMs: SESSION_MAX_AGE_MS + 1 })).toMatchObject({ error: expect.stringContaining("PSV_SESSION_MAX_DAYS") });
   });
 
   it("locks a source out after repeated failures, and forgets on success", () => {
@@ -255,7 +264,7 @@ describe("pairing codes", () => {
   });
 
   it("explains a code of the wrong kind and does not count it as a guess", () => {
-    for (const [input, key] of [["1234 5678", "serverError.pair.emailCode"], ["123456", "serverError.pair.oldCode"], [`omb_sess_${"a".repeat(43)}`, "serverError.pair.scriptKey"]] as const) {
+    for (const [input, key] of [["1234 5678", "serverError.pair.emailCode"], ["123456", "serverError.pair.oldCode"], [`psv_sess_${"a".repeat(43)}`, "serverError.pair.scriptKey"]] as const) {
       for (let i = 0; i < PAIRING_LOCKOUT.failures + 1; i++) {
         const refused = registry.exchange({ code: input, label: "", source: "mixed-up" });
         expect(refused).toMatchObject({ ok: false, status: 400, errorKey: key });
@@ -568,7 +577,7 @@ describe("sessions", () => {
     if (process.platform !== "win32") expect(statSync(file()).mode & 0o777).toBe(0o600); // Windows has no POSIX modes
     const reloaded = new SessionRegistry({ file: file(), now: () => clock });
     expect(reloaded.authenticate(token)?.id).toBe(session.id);
-    expect(reloaded.authenticate("omb_sess_nope")).toBeNull();
+    expect(reloaded.authenticate("psv_sess_nope")).toBeNull();
   });
 
   it("expires after 30 days and can be revoked", () => {
@@ -689,6 +698,28 @@ describe("sessions", () => {
   });
 });
 
+describe("a device revoked while the registry could not be saved", () => {
+  it("stays revoked after a start that reads the old file", () => {
+    const { session, token } = pair();
+    const saved = readFileSync(file(), "utf8");
+    // The registry file cannot be replaced: a folder with something in it sits where it goes.
+    rmSync(file());
+    mkdirSync(join(file(), "in-the-way"), { recursive: true });
+    expect(registry.revoke(session.id)).toBe(true);
+    expect(registry.authenticate(token)).toBeNull();
+    // The server dies without a clean close, and the file that still names the device is what the next start reads.
+    rmSync(file(), { recursive: true });
+    writeFileSync(file(), saved);
+    const restarted = new SessionRegistry({ file: file(), now: () => clock });
+    expect(restarted.authenticate(token)).toBeNull();
+    // Once a save goes through, the note is gone with it.
+    expect(existsSync(`${file()}.revoked`)).toBe(true);
+    expect(restarted.exchange({ code: restarted.openPairing().code, label: "Pixel", source: "10.0.0.9" }).ok).toBe(true);
+    expect(existsSync(`${file()}.revoked`)).toBe(false);
+    expect(readFileSync(file(), "utf8")).not.toContain(session.id);
+  });
+});
+
 describe("stream tickets", () => {
   it("are single use, short-lived, and die with their session", () => {
     const { session } = pair();
@@ -704,7 +735,7 @@ describe("stream tickets", () => {
   });
 });
 
-describe("admin scope only (an OMB Cloud home is personal: server/cloud-owner.ts)", () => {
+describe("admin scope only (an PSV Cloud home is personal: server/cloud-owner.ts)", () => {
   const PERSONAL = "My Cloud is personal: only your own devices can connect.";
   it("opens, redeems, issues and accepts nothing without admin scope; the owner's devices are unaffected", () => {
     // Made before the rule applies (as a stored session is at boot).

@@ -17,6 +17,7 @@ import {
   pendingFrame,
   spawnCli,
   WINDOWS_SAFE_COMMAND_LINE_CHARS,
+  lineReader,
 } from "./procs.ts";
 
 describe("what an engine sends without ending a line", () => {
@@ -72,7 +73,7 @@ describe("spawn ENOENT", () => {
   const enoent = () => Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" });
 
   it("names a missing working folder instead of blaming the install (MOCA-309)", () => {
-    const missing = join(mkdtempSync(join(tmpdir(), "omb-procs-")), "deleted-project");
+    const missing = join(mkdtempSync(join(tmpdir(), "psv-procs-")), "deleted-project");
     expect(describeSpawnFailure(enoent(), "/home/u/.perseva/tools/npm/bin/codex", missing)).toEqual({
       message: `This chat's working folder no longer exists: ${missing}. Choose another folder in the bot's settings, or create it again.`,
       setup: false,
@@ -86,7 +87,7 @@ describe("spawn ENOENT", () => {
   });
 
   it("really is what node reports for a missing cwd", async () => {
-    const missing = join(mkdtempSync(join(tmpdir(), "omb-procs-")), "gone");
+    const missing = join(mkdtempSync(join(tmpdir(), "psv-procs-")), "gone");
     const error = await new Promise<NodeJS.ErrnoException>((resolve) => {
       spawn(process.execPath, ["--version"], { cwd: missing }).once("error", resolve);
     });
@@ -149,4 +150,27 @@ describe("CLI version probes", () => {
     expect(read(null, "2.1.302")).toEqual({ version: "2.1.302" });
     expect(read(late.err, late.stdout)).toEqual({ version: "2.1.302" });
   }, hostTimeout(20_000));
+});
+
+describe("lineReader", () => {
+  const read = (chunks: string[], max = 10) => {
+    const lines: string[] = []; let over = 0;
+    const feed = lineReader((line) => lines.push(line), () => { over += 1; }, max);
+    for (const chunk of chunks) feed(chunk);
+    return { lines, over };
+  };
+
+  it("gives each whole line once, however the chunks fall, and keeps the last unended one back", () => {
+    expect(read(["ab\ncd\n"])).toEqual({ lines: ["ab", "cd"], over: 0 });
+    expect(read(["a", "b\nc", "", "d\n", "ef"])).toEqual({ lines: ["ab", "cd"], over: 0 });
+    expect(read(["\n\nx\n"])).toEqual({ lines: ["", "", "x"], over: 0 });
+    expect(read(["é", "é\n"])).toEqual({ lines: ["éé"], over: 0 });
+  });
+
+  it("drops a line that passes the bound, says so once, and reads on with the next line", () => {
+    expect(read(["0123456789", "0", "1234", "\nok\n"])).toEqual({ lines: ["ok"], over: 1 });
+    expect(read(["01234567890123\nok\n"])).toEqual({ lines: ["ok"], over: 1 });
+    expect(read(["0123456789\n"])).toEqual({ lines: ["0123456789"], over: 0 });
+    expect(read(["012345", "6789ab", "cd", "ef"])).toEqual({ lines: [], over: 1 });
+  });
 });

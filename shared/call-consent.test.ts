@@ -10,6 +10,17 @@ describe("spokenConsent", () => {
     expect(spokenConsent("cancel it")).toBe("deny");
   });
 
+  it("takes a no after a soft yes as a no, and a yes that is taken back or questioned as no answer", () => {
+    for (const said of ["Okay stop", "ok, no", "sure, don't", "Yes. No, cancel", "fine, never mind, stop"]) expect(spokenConsent(said), said).toBe("deny");
+    for (const said of ["Okay, wait, what does it delete?", "yes but not the second file", "sure, only the first one", "ok why?"]) expect(spokenConsent(said), said).toBeNull();
+    for (const said of ["Okay", "Yes please", "Sure, go ahead", "ok do it", "yes, approve it", "Yes, that's fine.", "sure, you can", "Okay, sounds good!"]) expect(spokenConsent(said), said).toBe("allow");
+    // Politeness alone is not an answer.
+    for (const said of ["thanks", "Thank you.", "please", "Please, thanks"]) expect(spokenConsent(said), said).toBeNull();
+    expect(spokenConsent("Yes, thanks")).toBe("allow");
+    // A condition, a pause for thought or anything else after the yes is not permission for the action as shown.
+    for (const said of ["Yes, if it deletes the temp folder alone", "Sure, let me think", "yes for the first file", "ok and then email it to Dana", "yes delete everything"]) expect(spokenConsent(said), said).toBeNull();
+  });
+
   it("drops leading filler words", () => {
     expect(spokenConsent("uh, yes")).toBe("allow");
     expect(spokenConsent("Hmm... no")).toBe("deny");

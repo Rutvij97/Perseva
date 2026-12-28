@@ -1,7 +1,7 @@
 import { useAdvancedMode } from "./interface-mode";
 import { localSwitch } from "./local-choice";
 
-export const SHOW_THREADS_KEY = "omb-show-threads";
+export const SHOW_THREADS_KEY = "psv-show-threads";
 
 const choice = localSwitch(SHOW_THREADS_KEY, true);
 

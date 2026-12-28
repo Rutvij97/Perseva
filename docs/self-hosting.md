@@ -16,8 +16,8 @@ Perseva under **＋ → Connect to a server**.
 
 > **Security first:** the server listens on `127.0.0.1:8799`, and a program on
 > that machine counts as its owner. Never forward that port yourself. Let one
-> of the ways in below reach it: `--public-url`, `--domain`, `--tunnel`,
-> `--tailscale` or `--lan`. Every device that comes in through one of them has
+> of the ways in below reach it: `--public-url`, `--domain`, `--tailscale`
+> or `--lan`. Every device that comes in through one of them has
 > to pair. If several people share one server, read
 > [Loopback trust](#loopback-trust-owner-or-service).
 
@@ -32,8 +32,6 @@ For server feature switches, defaults and configuration-file instructions, see
 | A domain name, and ports 80 and 443 open | `perseva serve --domain perseva.example.com` | `https://perseva.example.com/pair#code=…` |
 | Tailscale on the server and your devices | `perseva serve --tailscale` | `https://<machine>.<tailnet>.ts.net/pair#code=…` |
 | Only this network (home or office) | `perseva serve --lan` | `http://192.168.1.20:8799/pair#code=…` |
-| Nothing at all, and an account service of your own (`OMB_CONTROL_PLANE_URL`; this edition runs none) | `perseva login`, then `perseva serve --tunnel` | the address that service reserves, `/pair#code=…` |
-| Only the phone app, from anywhere (a machine with no tunnel address, for now) | `perseva login --relay`, then `perseva serve --relay` | a QR for the Perseva app ([Perseva Relay](phone-relay-server.md)) |
 
 `--lan` can be added to any of the others. Plain `http://` is only for a
 private network: the desktop app accepts it on LAN addresses, Tailscale
@@ -48,7 +46,7 @@ On any machine with Node 24 or newer, after `npm install -g ./perseva-<version>.
 
 ```sh
 perseva setup                                        # once: AI access and a default model
-perseva serve --public-url https://perseva.example.com  # or --domain, --tailscale, --lan, --tunnel
+perseva serve --public-url https://perseva.example.com  # or --domain, --tailscale, --lan
 ```
 
 In a terminal, `serve` checks the address and prints one pairing block:
@@ -74,7 +72,6 @@ Each way in has its own Reach line:
 
 - `--lan`: `http://192.168.1.20:8799   this network only, not encrypted`
 - `--tailscale`: `… · your tailnet`
-- `--tunnel`: `… · Perseva web address`
 
 Paste the link into Perseva: **＋ → Connect to a server**. The sheet names the
 server it found ("✓ hetzner-1 · Perseva 0.1.147 · HTTPS"), and **Connect to
@@ -83,7 +80,7 @@ hetzner-1** finishes. You can also type the address (`perseva.example.com`,
 
 `serve` with no way in mints no code. It lists the ways in instead. Every
 command the CLI prints starts the way you started it (`perseva`,
-`perseva`, `pnpm omb`, or `docker compose exec omb perseva`), so you
+`perseva`, `pnpm psv`, or `docker compose exec psv perseva`), so you
 can paste it as is.
 
 ### Already have cloudflared, Caddy or nginx in front
@@ -97,7 +94,7 @@ Then:
 perseva serve --public-url https://perseva.example.com
 ```
 
-Setting `OMB_PUBLIC_URL=https://perseva.example.com` in the environment works the
+Setting `PSV_PUBLIC_URL=https://perseva.example.com` in the environment works the
 same way. If the Reach line says
 `✗ https://perseva.example.com doesn't reach this server`, the tunnel points
 somewhere else. Fix that, then run `perseva status` to check again.
@@ -108,15 +105,15 @@ From a checkout of the repository:
 
 ```sh
 docker compose up -d --build                  # http://localhost:8080 on this machine
-docker compose exec omb perseva pair      # a code, and a sign-in link for this machine's browser
+docker compose exec psv perseva pair      # a code, and a sign-in link for this machine's browser
 ```
 
 To pair from other devices on the same network, publish the port there and
 name the address they use:
 
 ```sh
-OMB_BIND_ADDRESS=0.0.0.0 OMB_PUBLIC_URL=http://192.168.1.20:8080 docker compose up -d
-docker compose exec omb perseva pair      # Link http://192.168.1.20:8080/pair#code=…
+PSV_BIND_ADDRESS=0.0.0.0 PSV_PUBLIC_URL=http://192.168.1.20:8080 docker compose up -d
+docker compose exec psv perseva pair      # Link http://192.168.1.20:8080/pair#code=…
 ```
 
 Do this only on a machine behind your router. A machine with a public address
@@ -131,7 +128,7 @@ On any system with Docker, with the source copied to the server:
 cd perseva/deploy
 cp .env.example .env                          # set DOMAIN (and ENGINES)
 docker compose up -d --build                  # builds the server from this source
-docker compose exec omb perseva pair          # Link https://<DOMAIN>/pair#code=…
+docker compose exec psv perseva pair          # Link https://<DOMAIN>/pair#code=…
 ```
 
 Caddy gets the certificate. See [Docker (with HTTPS on your own domain)](#docker-with-https-on-your-own-domain) and, for every step from a blank server, [Deploy on a VPS](deploy-vps.md).
@@ -170,7 +167,7 @@ perseva pair
 | `tailscale: HTTPS certificates are off for this tailnet, so this server listens on http://…` | Tailscale can't serve HTTPS yet, so the server listens on its own tailnet address. It works, and only your tailnet reaches it. | For an `https://` address, turn on HTTPS certificates at https://login.tailscale.com/admin/dns, then run `serve --tailscale` again. |
 | `No Perseva server is running here. Start it: … serve` | `pair` found no server on this port. | Start it, or pass the server's `--port` and `--data-dir`. |
 | `Get a pairing code: perseva pair` and no code | The server runs as a service or under `docker compose logs`, where codes stay out of logs. | Run that command in a terminal. |
-| "This shared server takes no pairing commands from this machine." | The server runs with `OMB_LOOPBACK_TRUST=service`. | Let people sign in with their email (`perseva access add you@example.com`), or pair from a signed-in admin's Settings. |
+| "This shared server takes no pairing commands from this machine." | The server runs with `PSV_LOOPBACK_TRUST=service`. | Let people sign in with their email (`perseva access add you@example.com`), or pair from a signed-in admin's Settings. |
 
 ## Reference
 
@@ -246,24 +243,6 @@ too.
   networks and VPN tunnels are skipped. A machine with no private address
   says so and stays on loopback. Plain http travels in clear, so use it only
   on a network you trust.
-- **`--tunnel`**: needs an account service of your own, named in
-  `OMB_CONTROL_PLANE_URL`; this edition runs none, and without one `login`
-  says so. With one, `perseva login` reserves an address for this machine (an
-  emailed code signs it in). `serve --tunnel` connects it through a Cloudflare tunnel, the same one
-  the desktop app uses for its companion. The first run downloads
-  `cloudflared` (pinned version and digest) into the data dir. Only traffic
-  through the tunnel reaches the server, and it still has to pair: the tunnel
-  lands on a separate listener that the server treats as "through a proxy",
-  never as the owner. That listener gzips JSON replies of 1 KB or more when
-  the client accepts gzip; the loopback port never compresses.
-  `perseva logout` releases the address. The account credentials
-  live in `~/.perseva/tunnel-account.json` (mode 0600). Started from a
-  fleet or a container, where nobody can type an emailed code? Set
-  `OMB_INSTALLATION_CREDENTIAL` to the installation credential the fleet
-  issued and skip `login`. The address and connector token are fetched at
-  every start, and nothing is written to disk. A rejected credential stops
-  the start with a clear message rather than serving locally.
-
 Later: `perseva pair --label "Kitchen iPad"` for another device
 (`--chat-only` for one that may chat but not change settings), and
 `perseva devices` to see or sign them out. `perseva serve` is a
@@ -274,14 +253,14 @@ service never downloads a new release on its own.
 ## Connect ChatGPT from the browser
 
 A browser paired with Full access can connect an installed Codex CLI without opening a
-terminal: **Settings → Engines → Codex → Connect ChatGPT**. OMB starts
+terminal: **Settings → Engines → Codex → Connect ChatGPT**. PSV starts
 `codex login --device-auth` on the server and shows a one-time code. Choose
 **Open ChatGPT sign-in**, enter the code on OpenAI's page, and complete sign-in
-with your own account. OMB checks for completion and refreshes the model list.
+with your own account. PSV checks for completion and refreshes the model list.
 You can cancel or request a fresh code after it expires.
 
 The server still needs Codex installed and runs it as the same operating-system
-user as OMB. Your password never goes through OMB; Codex stores its credentials
+user as PSV. Your password never goes through PSV; Codex stores its credentials
 on the server. Treat server access and backups as sensitive. Device-code login
 may need enabling in ChatGPT security settings or by your workspace admin; see
 [OpenAI's headless authentication guide](https://learn.chatgpt.com/docs/auth#login-on-headless-devices).
@@ -290,7 +269,7 @@ other providers retain their existing sign-in methods.
 
 Once connected, Settings shows the account email when Codex can report it.
 To switch accounts, open **Manage account and sign-in** under that line
-and choose **Sign out of ChatGPT**: OMB runs `codex logout` on the server as
+and choose **Sign out of ChatGPT**: PSV runs `codex logout` on the server as
 the same user and confirms with `codex login status`. New ChatGPT tasks need
 a connected account. Stop running Codex tasks before switching: sign-out does
 not cancel work already in progress. API-key logins are not removed by this
@@ -310,7 +289,7 @@ relative name (or `@` at the zone root). Server/proxy instructions are under
 The IP comes from this server's network interfaces, never the browser, tunnel
 hostname or an IP-echo service. Only a single unambiguous public IPv4 is shown.
 For containers/NAT or hosts with multiple public addresses, an administrator can
-set `OMB_PUBLIC_IPV4` to the public IPv4 of the HTTPS proxy and restart OMB.
+set `PSV_PUBLIC_IPV4` to the public IPv4 of the HTTPS proxy and restart PSV.
 This is a display hint, not proof of reachability; verification still checks
 HTTPS and the workspace identity. If the IP is missing or invalid, the UI asks
 for administrator help instead of inventing a DNS value.
@@ -321,12 +300,12 @@ To configure the connection:
    Add **AAAA** only when IPv6 routes to the same server.
 2. Configure HTTPS with a reverse proxy such as Caddy. The Settings example uses
    your actual app and webhook ports; the [supplied Caddyfile](../deploy/Caddyfile)
-   is the reference. Keep OMB listening on loopback, forward the original Host
+   is the reference. Keep PSV listening on loopback, forward the original Host
    and proxy headers, and keep event streams unbuffered. Caddy needs incoming
    ports 80/443 for its usual certificate setup. For containers, follow the
    Docker recipe below so Caddy can reach the loopback listener.
 3. Enter `bots.yourcompany.com` (or its bare `https://` origin) and choose
-   **Connect domain**. OMB checks HTTPS and the workspace identity at that
+   **Connect domain**. PSV checks HTTPS and the workspace identity at that
    domain before saving it. An incorrect domain leaves the existing address
    unchanged.
 
@@ -335,9 +314,8 @@ address for **new server pairing links**. Removing it restores that fallback
 address, if any; neither action changes DNS, the proxy, bots, conversations, or
 existing sessions. A different browser origin needs its own pairing, so keep
 your original tab open until the new one works. The setting does not change
-`OMB_WEBHOOK_PUBLIC_URL`, existing webhook URLs, or the desktop companion's
-managed connection. This feature is for self-hosted servers, not the desktop
-app's managed phone endpoint.
+`PSV_WEBHOOK_PUBLIC_URL` or existing webhook URLs. This feature is for
+self-hosted servers, not the desktop app.
 
 ## Docker (with HTTPS on your own domain)
 
@@ -361,7 +339,7 @@ docker compose up -d --build
 
 That builds the server from this source; no image is downloaded for it. The
 build needs about 6 GB of memory: on a smaller server, add swap first, or build
-the image on another machine and name it with `OMB_IMAGE`.
+the image on another machine and name it with `PSV_IMAGE`.
 the published image.
 
 Then sign the engine CLIs in **inside the container** (their logins live on
@@ -369,15 +347,15 @@ the `data` volume, so they survive restarts and image upgrades) and mint a
 pairing code for your first device:
 
 ```sh
-docker compose exec omb claude                       # each CLI you listed in ENGINES
-docker compose exec omb perseva pair             # prints a code, a link and a QR
+docker compose exec psv claude                       # each CLI you listed in ENGINES
+docker compose exec psv perseva pair             # prints a code, a link and a QR
 ```
 
 Paste the link (`https://<DOMAIN>/pair#code=…`) into Perseva under **＋ →
 Connect to a server**, or open it in a browser, and it is paired; see "Using it from your computer" for what a session is. Webhook
 URLs (`https://<DOMAIN>/hooks/wh_…`) work without a session, and that is the
 base the app prints on new hooks because the stack sets
-`OMB_WEBHOOK_PUBLIC_URL`.
+`PSV_WEBHOOK_PUBLIC_URL`.
 
 What the stack does, so you can adapt it:
 
@@ -387,11 +365,11 @@ What the stack does, so you can adapt it:
   into the image.
 - [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) runs Caddy
   in its own container. It reaches the server over two Unix sockets in a
-  shared in-memory volume (`OMB_TUNNEL_SOCKET`, `OMB_WEBHOOK_SOCKET`), so the
+  shared in-memory volume (`PSV_TUNNEL_SOCKET`, `PSV_WEBHOOK_SOCKET`), so the
   server never binds anything but loopback, and a request that comes through
   Caddy is a remote one, as one through any proxy is. Caddy used to share the
   server's network instead; then a server container restarted on its own (a
-  crash, `docker compose restart`, `stop omb`) came back in a new network and
+  crash, `docker compose restart`, `stop psv`) came back in a new network and
   left Caddy refusing HTTPS in the old one while both showed healthy.
 - [`deploy/Caddyfile`](../deploy/Caddyfile) terminates TLS and forwards
   the real `Host` plus `X-Forwarded-For`/`X-Forwarded-Proto`; the server's
@@ -408,7 +386,7 @@ installed first, because those layers sit beneath the app and stay cached
 across code changes. To pick up the current ones, rebuild with a new tag:
 
 ```sh
-docker compose build --build-arg CHROME_CACHE_TAG=$(date +%F) omb && docker compose up -d
+docker compose build --build-arg CHROME_CACHE_TAG=$(date +%F) psv && docker compose up -d
 ```
 
 ## From source
@@ -421,14 +399,14 @@ cd perseva                      # the source, copied to the server
 pnpm install
 
 # choose where data lives and start the server
-OMB_DATA_DIR="$HOME/.perseva" OMB_PORT=8799 \
+PSV_DATA_DIR="$HOME/.perseva" PSV_PORT=8799 \
   node --experimental-strip-types server/index.ts
 ```
 
 For something durable, let the CLI write the service for you:
 
 ```sh
-perseva service install --domain perseva.example.com   # or --public-url, --tunnel, --tailscale, --lan
+perseva service install --domain perseva.example.com   # or --public-url, --tailscale, --lan
 ```
 
 It renders a systemd unit (Linux) or a launchd agent (macOS) that runs the
@@ -450,10 +428,10 @@ rely on routines running unattended.
 
 Engines whose installer is an npm package (Claude Code, Codex, OpenCode,
 MiniMax, pi) can be installed and updated from **Settings → Engines** when
-npm is on the server's PATH. OMB runs `npm install -g` as its own user into
+npm is on the server's PATH. PSV runs `npm install -g` as its own user into
 `<data dir>/tools/npm`, so nothing needs sudo and nothing touches a global
 prefix; that folder goes ahead of everything else on the engines' PATH, so
-the copy OMB installed is the one bots run. The package name comes from the
+the copy PSV installed is the one bots run. The package name comes from the
 engine's own install descriptor, never from the browser. Engines installed
 by a `curl | bash` script still need the command on the server.
 
@@ -469,7 +447,7 @@ that makes one read-only request to the provider from the server.
   to sign in, and Settings → Engines shows "workspace API key" instead of a
   person. Remove the key to go back to personal logins. The server's own
   `ANTHROPIC_API_KEY` environment variable is deliberately ignored; use the
-  page, `config.json`, or `OMB_ANTHROPIC_API_KEY`.
+  page, `config.json`, or `PSV_ANTHROPIC_API_KEY`.
 - **OpenAI-compatible API key and base URL**: OpenRouter by default, or Groq,
   Together, a gateway, or `https://api.openai.com/v1` for OpenAI itself. This
   powers the OpenAI-compatible engine. Codex has no key path by design and
@@ -509,7 +487,7 @@ perseva fleet init --domain example.com
 ```
 
 That writes the template unit, the fence and its unit, the workspace folders,
-and adds `import /etc/caddy/omb.d/*.caddy` to `/etc/caddy/Caddyfile`. Then per
+and adds `import /etc/caddy/psv.d/*.caddy` to `/etc/caddy/Caddyfile`. Then per
 client:
 
 ```sh
@@ -519,7 +497,7 @@ perseva fleet create acme --admin owner@acme.test --member @acme.test \
 perseva fleet users acme add bob@acme.test --chat-only
 perseva fleet list
 perseva fleet suspend acme      # 503 page, service stopped; resume undoes it
-OMB_FLEET_PACKAGE=/root/perseva-0.2.0.tgz perseva fleet upgrade   # that release, then every running workspace restarted in turn
+PSV_FLEET_PACKAGE=/root/perseva-0.2.0.tgz perseva fleet upgrade   # that release, then every running workspace restarted in turn
 perseva fleet delete acme --yes # add --keep-data to keep the home folder
 ```
 
@@ -532,7 +510,7 @@ all, and see each one's spend this month. Every action goes through the
 agent's audit log at `/var/log/perseva/fleet.jsonl`.
 
 `https://acme.example.com` is up when `create` returns; the first admin signs
-in with an emailed code. `OMB_LICENSE_KEY` in the environment (or
+in with an emailed code. `PSV_LICENSE_KEY` in the environment (or
 `--license-key`) is carried into every workspace so a partner's white-label
 key covers them all. Not root? Every command prints the exact steps to run as
 root instead, and `--dry-run` always prints.
@@ -563,14 +541,14 @@ reach it. On the server:
 
 ```sh
 perseva pair                         # npm install
-pnpm omb pair                                # from a checkout
-docker compose exec omb perseva pair     # Docker
+pnpm psv pair                                # from a checkout
+docker compose exec psv perseva pair     # Docker
 ```
 
 It prints a 12-character pairing code (it works once, for 10 minutes, or up
 to a day with `--ttl 24h`) and the link with the code in it, built from the
-address the server is reached at (`--public-url`, `--domain`, `--tunnel`,
-`--tailscale`, `--lan`, or `OMB_PUBLIC_URL`). Open the link, or open `/pair`
+address the server is reached at (`--public-url`, `--domain`,
+`--tailscale`, `--lan`, or `PSV_PUBLIC_URL`). Open the link, or open `/pair`
 on that address and type the code. The browser gets a session cookie (30
 days, renewed on use up to 180 days from pairing, revocable) and the app
 loads. `perseva devices` lists the paired devices and
@@ -705,7 +683,7 @@ the `Sec-Fetch-Site` or `Sec-Fetch-Dest` header (every browser sends them to a
 loopback address, and a page cannot remove them), or a WebSocket handshake
 with an `Origin`, needs a session: a web page is not the person who owns the
 server, even when it runs on the same machine. Programs are unaffected: the
-CLI, scripts, `curl` and the companion send neither header.
+CLI, scripts and `curl` send neither header.
 
 So the first time you open the web UI in a browser on the server's own
 machine, it shows the sign-in page. With no way in, `perseva pair` prints
@@ -722,11 +700,11 @@ its window adds the app's own per-launch owner header to every request and
 WebSocket it sends to its server, and no other Electron session may reach the
 server at all.
 
-For development, `pnpm dev:server` sets `OMB_DEV_TRUST_LOCAL_BROWSER=1`, so a
+For development, `pnpm dev:server` sets `PSV_DEV_TRUST_LOCAL_BROWSER=1`, so a
 browser on Vite's dev page (`pnpm dev`) is the owner as before. The server
 honours it only when it runs from source with owner trust, logs a warning, and
 ignores it in a build, the desktop app, a hosted workspace and Perseva Cloud.
-Run `OMB_DEV_TRUST_LOCAL_BROWSER=0 pnpm dev:server` to try the sign-in.
+Run `PSV_DEV_TRUST_LOCAL_BROWSER=0 pnpm dev:server` to try the sign-in.
 
 ### Loopback trust: owner or service
 
@@ -745,19 +723,27 @@ local requests: service trust (hosted workspace); without a session, loopback ma
 | Trust | Default for | A session-less loopback request may |
 |---|---|---|
 | `owner` | a self-hosted server, the desktop app | do everything, as today |
-| `service` | a hosted workspace: any of `OMB_ADMIN_URL`, `OMB_ADMIN_WORKSPACE` or `OMB_ADMIN_MEMBERSHIP` set (shared-workspace Full access only works there, so it is covered too) | read health, who-am-I, the bot list, a thread's messages and a bot's picture; open a thread; send through the guarded route; watch and stop its exact request; withdraw a queued line; **decline** a card; use the bots' own capability routes (`/api/internal/*`, which check their own per-turn token) |
+| `service` | a hosted workspace: any of `PSV_ADMIN_URL`, `PSV_ADMIN_WORKSPACE` or `PSV_ADMIN_MEMBERSHIP` set (shared-workspace Full access only works there, so it is covered too) | read health and who-am-I, and use the bots' own capability routes (`/api/internal/*`, which check their own per-turn token) |
 
 Under `service`, everything else from loopback needs a real session and
 answers 403: settings and keys (`/api/config`), instances, MCP servers,
 webhooks, sessions and pairing, people and sign-in lists, usage, budgets,
 the decision log, fleet, workspace backups, creating or loosening bots, and
-approving or answering any card. The Slack worker (the only session-less
-local caller a hosted workspace has) needs nothing more and keeps working
-unchanged. Sessions — a portal sign-in, an email sign-in or a pairing — work
-exactly as before, with their own scopes.
+approving or answering any card. Sessions — a portal sign-in, an email
+sign-in or a pairing — work exactly as before, with their own scopes.
 
-Set `OMB_LOOPBACK_TRUST=service` on a self-hosted server people share (with
-an email sign-in list, say), or `OMB_LOOPBACK_TRUST=owner` to opt a hosted
+A chat relay that runs beside the server with no session (a worker that
+passes messages in from another chat app) reads the bot list, a thread's
+messages and a bot's picture, opens a thread, sends through the guarded
+route, watches and stops its own request, withdraws a queued line and
+declines a card. A bot's shell is a local caller too, so those routes answer
+only a caller that sends the relay token: set `PSV_SERVICE_RELAY_TOKEN` (32
+or more letters, digits, `-` or `_`) on the server, and have the relay send
+it in the `x-perseva-relay` header. With no token set, they answer no
+session-less caller at all. Bots never inherit the token.
+
+Set `PSV_LOOPBACK_TRUST=service` on a self-hosted server people share (with
+an email sign-in list, say), or `PSV_LOOPBACK_TRUST=owner` to opt a hosted
 workspace back into the old behaviour (the log then warns). Any other value
 means `service`. The desktop app ignores the setting: its local changes
 already need the app's own per-launch capability. Perseva Cloud ignores
@@ -801,8 +787,8 @@ people use every day, let them sign in with an emailed code instead: set an
 allow-list, and `/pair` on your server offers "Sign in with your email" first.
 
 ```sh
-OMB_SIGNIN_EMAILS="her@yourcompany.com, @yourcompany.com"   # full access
-OMB_SIGNIN_MEMBER_EMAILS="freelancer@example.com"          # chat and approvals only
+PSV_SIGNIN_EMAILS="her@yourcompany.com, @yourcompany.com"   # full access
+PSV_SIGNIN_MEMBER_EMAILS="freelancer@example.com"          # chat and approvals only
 ```
 
 Signed in as an admin? Settings → Remote access → **Who can sign in with an
@@ -826,23 +812,20 @@ is bootstrapped; while it does, Settings refuses to change that list and says
 which variable to change instead. One that is empty, as `.env.example` and the
 Compose files leave them, leaves the list to Settings.
 
-The code is sent by your own mail server (`OMB_SIGNIN_SMTP_URL`, below), or
-by an account service you run and name in `OMB_CONTROL_PLANE_URL`. This edition
-has no account service of its own, so with neither set, email sign-in says it
-is not set up and pairing codes are the way in. Your server checks the code and
+The code is sent by your own mail server (`PSV_SIGNIN_SMTP_URL`, below).
+Without one, email sign-in says it is not set up and pairing codes are the
+way in. Your server checks the code and
 issues its own session cookie: the browser only ever talks to your server, and
 who is welcome is decided only by your allow-list. Wrong codes count against a
 lockout of
 their own: ten in a minute from one address pause sign-in there for a minute. Sessions from a sign-in show the email in
 `perseva devices` and can be revoked the same way.
 
-To send the codes through your own mail server instead, so nobody signs in
-through the account service and no Perseva account is made, give the server
-an SMTP address:
+Give the server an SMTP address:
 
 ```sh
-OMB_SIGNIN_SMTP_URL="smtps://signin%40yourcompany.com:PASSWORD@smtp.yourcompany.com:465"
-OMB_SIGNIN_SMTP_FROM="Perseva <signin@yourcompany.com>"   # else the user name, if it is an address
+PSV_SIGNIN_SMTP_URL="smtps://signin%40yourcompany.com:PASSWORD@smtp.yourcompany.com:465"
+PSV_SIGNIN_SMTP_FROM="Perseva <signin@yourcompany.com>"   # else the user name, if it is an address
 ```
 
 `smtps://` uses TLS from the start (port 465); `smtp://` upgrades with
@@ -864,7 +847,7 @@ with the address filled in, and the one-time code still goes to that address.
 Roles change with one click; removing someone stops new sign-ins.
 
 On a hosted workspace whose members your organization's Admin manages
-(`OMB_ADMIN_MEMBERSHIP=portal`), this list decides nothing, so Settings →
+(`PSV_ADMIN_MEMBERSHIP=portal`), this list decides nothing, so Settings →
 People shows, read-only, who has signed in and what they spent, with a
 **Manage people in Admin** link to that workspace in Admin → People. Remote
 access there lists signed-in devices and offers no pairing codes, since a
@@ -973,8 +956,8 @@ Files people attach, and pictures a bot shows inline, live in the
 `attachments` folder of the data directory. Nothing there is deleted, since
 old messages still point at it, so the server stops taking new files once the
 folder holds 512 MB. A team fills that sooner: set
-`OMB_ATTACHMENTS_MAX_BYTES` in the server's environment and restart, for
-example `OMB_ATTACHMENTS_MAX_BYTES=4294967296` for 4 GB.
+`PSV_ATTACHMENTS_MAX_BYTES` in the server's environment and restart, for
+example `PSV_ATTACHMENTS_MAX_BYTES=4294967296` for 4 GB.
 
 One file can be up to 100 MB, whether a person sends it or a bot attaches it;
 that setting does not change it. It matches Cloudflare's upload ceiling, so a
@@ -998,8 +981,8 @@ Any reverse proxy works, given three things:
    `proxy_buffering off` in nginx); the UI streams events over SSE.
 
 Then start with `serve --public-url https://your.domain` (or set
-`OMB_PUBLIC_URL=https://your.domain`) so pairing links, and
-`OMB_WEBHOOK_PUBLIC_URL=https://your.domain` so hook URLs, are printed with
+`PSV_PUBLIC_URL=https://your.domain`) so pairing links, and
+`PSV_WEBHOOK_PUBLIC_URL=https://your.domain` so hook URLs, are printed with
 the public address. `serve` checks the address answers as this server and
 says so on its Reach line. [`deploy/Caddyfile`](../deploy/Caddyfile)
 is the reference implementation.
@@ -1040,7 +1023,7 @@ by a small helper container that shares the VM's network, so the VM never
 holds the privilege to remove them. The helper image is built once from
 Alpine and needs the host kernel's nftables. If it cannot be built or run, the
 VM still starts and the server logs `could not keep ... off private
-addresses`. Set `OMB_LOCAL_VM_PRIVATE_NETWORK=allow` to turn this off (a bot
+addresses`. Set `PSV_LOCAL_VM_PRIVATE_NETWORK=allow` to turn this off (a bot
 must reach a service on your LAN) or `=block` to turn it on in the desktop
 app, where it is off by default.
 
@@ -1079,22 +1062,10 @@ than present the old session to it.
 
 Both native apps pair this way. `perseva pair --phone android` prints the
 app-scheme QR that Android's scanner needs, and the iOS app accepts either
-that QR or the web link, for example `docker compose exec omb perseva
+that QR or the web link, for example `docker compose exec psv perseva
 pair --phone android --public-url https://your-domain`. `pair` never asks
 questions, so it works the same from a script. Nothing extra to install, and
 the phone becomes a session like any other.
-
-Older way, still supported, and only useful on a LAN or a tailnet: run the
-companion sidecar next to the harness and pair by its own QR. It advertises
-on your private networks (Tailscale-aware) and issues its own per-device
-credentials, which are **not** `perseva devices` and are revoked from
-its own page at the `127.0.0.1:8811/#token=…` link it prints. It also serves phones over cleartext HTTP
-on port 8810, so do not expose it from a public server. It ships only in a
-git checkout: neither the npm package nor the Docker image contains it.
-
-```sh
-node --experimental-strip-types companion/src/index.ts
-```
 
 ## Usage and costs
 
@@ -1156,7 +1127,7 @@ it in plain words. It is a usage limit when its words say so, or when it is a
 a shorter wait is a rate limit to try again after. A reply that only quotes
 such an error among other words stays a reply.
 
-This is on by default. Start the server with `OMB_QUOTA_SWITCH=0` to switch it
+This is on by default. Start the server with `PSV_QUOTA_SWITCH=0` to switch it
 off: then only the backups Automatic recovery names take over, and the
 notification says the bot waits. Any other value, or none, leaves it on. It
 has no setting in `config.json` yet.
@@ -1208,7 +1179,7 @@ or picks a model for it or one of its conversations: it moves only after a
 test result, only to an engine that answered, and only away from one whose
 latest test missed or that is signed out or turned off, or up to a better
 one. A status read that timed out moves nothing. No other bot ever moves. To stop the
-background test messages, start the server with `OMB_AI_CHECKS=0`.
+background test messages, start the server with `PSV_AI_CHECKS=0`.
 
 ### The decision log
 
@@ -1218,7 +1189,7 @@ device label, `loopback` for the owner, `worker` for a session-less local
 service) — is appended to `<data dir>/decisions/YYYY-MM.ndjson` (0600,
 credentials redacted). Month files are kept for at least 180 days; set
 `decisions.retentionDays` in `config.json` (or through `PUT /api/config`),
-or `OMB_DECISION_RETENTION_DAYS`, to keep them longer or shorter (1–3650
+or `PSV_DECISION_RETENTION_DAYS`, to keep them longer or shorter (1–3650
 days; the environment wins). A month is deleted only once all of it is older
 than the window. An older server's `decisions.ndjson` and `.1` are still read
 and age out the same way. Admins can read it back:
@@ -1245,7 +1216,7 @@ a filesystem in an image file or on a loop device is not on it.
 
 It is off unless you switch it on: set `safetyFloor.enabled` to `true` in
 `config.json` (or through `PUT /api/config`), or start the server with
-`OMB_SAFETY_FLOOR=1`, which turns it on whatever the file says.
+`PSV_SAFETY_FLOOR=1`, which turns it on whatever the file says.
 `GET /api/config` reports whether it is in force as `safetyFloor.enabled`.
 
 **It is not applied on a Windows server yet.** There the setting is accepted
@@ -1255,6 +1226,13 @@ behaves as it does with the setting off. The server says so once at startup
 `GET /api/config` reports `safetyFloor.enabled: false`. Telling cmd,
 PowerShell and Git Bash apart needs to know which shell a request is for,
 which the server does not know yet.
+
+**It covers Full access too.** An engine at Full access is normally told
+never to ask, and the floor can only read what an engine asks about. With the
+floor on, a Full access bot's engine is started in its asking mode instead and
+the server answers every request at once, so the bot still works without
+cards and each command passes the floor first. That costs one question and
+answer per tool call, which is why it applies only while the floor is on.
 
 With it on, on macOS or Linux, a command on the list that a grant was about
 to allow is denied instead. The bot is told why, the conversation shows
@@ -1295,7 +1273,7 @@ list that names more than one person or a whole `@domain`, or a device paired
 (or a pairing code open) with chat-only access, whether before or after the
 change — every admin change is recorded beside the decision
 log, in `<data dir>/admin-activity/YYYY-MM.ndjson` (0600), and kept for the
-same window (`decisions.retentionDays` / `OMB_DECISION_RETENTION_DAYS`; a
+same window (`decisions.retentionDays` / `PSV_DECISION_RETENTION_DAYS`; a
 quiet server prunes on a timer, and pending rows are written out at
 shutdown): settings
 (which keys changed), sign-in lists and people, pairing codes and revoked
@@ -1332,10 +1310,9 @@ curl -H "Authorization: Bearer $TOKEN" -o activity.csv \
 starts 30 days ago. Nothing here is sent to your organization's cloud Admin,
 which keeps its own activity log.
 
-## Spend limits and sell prices (enterprise)
+## Spend limits and sell prices
 
-With the `budgets` entitlement, **Settings → Usage → Monthly spend limit**
-caps the workspace: once the month's cost reaches it, no bot starts a turn,
+**Settings → Usage → Monthly spend limit** caps the workspace: once the month's cost reaches it, no bot starts a turn,
 whether a person wrote, a routine fired, a peer asked or a webhook arrived,
 until an admin raises it. A warning shows at a configurable percentage, and
 admins get one in-app notification the first time each month crosses the
@@ -1352,7 +1329,7 @@ that is not in the list is unpriced and not counted; Usage says how many
 turns that was. Estimates use each vendor's standard short-context rate, so
 long prompts, cache writes and priority tiers cost more than estimated.
 
-With the `billing` entitlement, **Sell prices** takes your own price per
+Once `config.json` holds a `billing.prices` list, **Sell prices** takes your own price per
 million tokens by model id, `driver/model`, or `default`, and History and the
 CSV export gain a **billable** column next to the provider's cost. For an
 engine that reports no cost, a price you set for that exact model also
@@ -1398,8 +1375,8 @@ The runtime runs the bundled MCP bridge from the source checkout with the same
 bot, thread and token (replace the port with your server's actual address):
 
 ```sh
-OMB_HARNESS_URL=http://127.0.0.1:8799 OMB_BOT_ID=$BOT_ID OMB_THREAD_ID=$THREAD_ID \
-  OMB_COMMS_TOKEN=$TOKEN OMB_EXTERNAL_RUNTIME=1 \
+PSV_HARNESS_URL=http://127.0.0.1:8799 PSV_BOT_ID=$BOT_ID PSV_THREAD_ID=$THREAD_ID \
+  PSV_COMMS_TOKEN=$TOKEN PSV_EXTERNAL_RUNTIME=1 \
   node --experimental-strip-types server/drivers/agents-proxy.ts
 ```
 
@@ -1444,9 +1421,9 @@ on by default, also tells the bot:
   same kind of note once, naming the tool and never what it was passed. A turn
   is never stopped for a tool.
 - To switch the notes off, set `loopGuard.enabled` to `false` in `config.json`
-  (or through `PUT /api/config`), or start the server with `OMB_LOOP_GUARD=0`.
+  (or through `PUT /api/config`), or start the server with `PSV_LOOP_GUARD=0`.
 - Stopping the turn is a separate choice. Set `loopGuard.stopAt` (2-1000), or
-  `OMB_LOOP_GUARD_STOP_AT`, and the turn is stopped at that many identical
+  `PSV_LOOP_GUARD_STOP_AT`, and the turn is stopped at that many identical
   failures in a row, with a line in the chat that names the command and offers
   Retry. Leave it unset and the guard never stops a turn. A wait that fails
   until something is ready (`curl -f` against a server that is still starting)
@@ -1467,15 +1444,15 @@ that succeed. A tool call that was denied is never sent back.
 ## A turn that goes silent
 
 The server stops a turn that has sent it nothing for 20 minutes
-(`OMB_TURN_STALL_MS`) and says why in the chat. Engines report a tool only
+(`PSV_TURN_STALL_MS`) and says why in the chat. Engines report a tool only
 when it starts and when it ends, so while one of the turn's tools is still
-running the turn may stay silent for up to `OMB_TOOL_STALL_MS` (default 2
+running the turn may stay silent for up to `PSV_TOOL_STALL_MS` (default 2
 hours). Any event from the turn starts the silence over, and time spent waiting
 on a person or a computer never counts. Either way the turn stops with "no
 activity for N minutes".
 
-Both take whole milliseconds. `OMB_TURN_STALL_MS` is never below 60000 (one
-minute) and `OMB_TOOL_STALL_MS` never below `OMB_TURN_STALL_MS`. A value that
+Both take whole milliseconds. `PSV_TURN_STALL_MS` is never below 60000 (one
+minute) and `PSV_TOOL_STALL_MS` never below `PSV_TURN_STALL_MS`. A value that
 is not a positive finite number (empty, `65m`, `0`, a negative number,
 `Infinity`, `1e309`) leaves the default. Set them in the server's environment
 and restart it; the restart stops every running turn.

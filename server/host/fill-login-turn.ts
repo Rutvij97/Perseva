@@ -54,7 +54,7 @@ export function createFillLoginTurn(deps: FillLoginTurnDeps) {
         : "your browser is not available here: it is not installed yet, or this AI model cannot use browser tools";
       return { ok: false, text: where ? `${ONLY_IN_BROWSER}${notHere}, and ${why}. ${signIn}` : `fill_login works in the built-in browser, and this conversation has none. ${signIn}` };
     }
-    if (!signsInByEmail && !deps.logins.sitesFor(bot.id).length) {
+    if (!signsInByEmail && !deps.logins.sitesFor(bot.id, turn.threadId).length) {
       const trouble = deps.onePasswordTrouble();
       return { ok: false, text: `You have no saved logins to fill${trouble ? ` (1Password could not be read just now: ${trouble})` : ""}. ${signIn}` };
     }
@@ -92,8 +92,8 @@ export function createFillLoginTurn(deps: FillLoginTurnDeps) {
         username,
         ...(email ? { email } : {}),
         submit: rawSubmit !== false,
-        candidates: (host) => deps.logins.candidates(bot.id, host),
-        available: async () => deps.logins.sitesFor(bot.id),
+        candidates: (host) => deps.logins.candidates(bot.id, host, threadId),
+        available: async () => deps.logins.sitesFor(bot.id, threadId),
         trouble: deps.onePasswordTrouble,
       }, {
         ...deps.loginInput(session, spec, env),

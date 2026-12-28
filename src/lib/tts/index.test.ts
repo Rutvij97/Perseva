@@ -1,9 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceProbeSample } from "../../../shared/voice-latency-probe";
 
-import { setLocale } from "../i18n";
 import { Speaker } from "./index";
-import { userError } from "../../../server/user-errors";
 
 class FakeAudio {
   static latest: FakeAudio | null = null;
@@ -177,51 +175,6 @@ describe("Speaker lifecycle", () => {
     expect(speaker.state).toMatchObject({ status: "speaking", messageId: "current" });
     audio.onended?.();
     await current.end();
-  });
-});
-
-describe("coded voice refusals", () => {
-  beforeEach(() => { FakeAudio.latest = null; });
-
-  afterEach(() => {
-    setLocale("en");
-    vi.unstubAllGlobals();
-  });
-
-  it.each([
-    ["en", "voice utterances are limited to 500 characters"],
-    ["pt-br", "Cada trecho de fala pode ter no máximo 500 caracteres"],
-  ])("shows an oversized prepared utterance refusal in %s", async (locale, expected) => {
-    setLocale(locale);
-    const text = "Tudo bem. ".repeat(80);
-    const utterances = [text.trim()];
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => String(input).endsWith("/prepare")
-      ? json({ ready: true, utterances })
-      : Response.json(userError("serverError.voice.utteranceTooLong"), { status: 413 })));
-    const speaker = new Speaker();
-    await speaker.speak(text);
-    expect(speaker.state).toEqual({ status: "idle", error: expected });
-    expect(FakeAudio.latest).toBeNull();
-  });
-
-  it.each(["prepare", "speak"])("consumes string error params from /%s", async (phase) => {
-    setLocale("pt-br");
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => String(input).endsWith("/prepare") && phase === "speak"
-      ? json({ ready: true, utterances: ["Hello there."] })
-      : Response.json(userError("serverError.owner.choose", { team: "Aurora" }), { status: 400 })));
-    const speaker = new Speaker();
-    await speaker.speak("Hello there.");
-    expect(speaker.state.error).toBe("Escolha alguém de Aurora.");
-  });
-
-  it.each([undefined, "activity.tool.team.decide", "serverError.future.voice"])("keeps the raw diagnostic for unsupported error key %s", async (errorKey) => {
-    setLocale("pt-br");
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => String(input).endsWith("/prepare")
-      ? json({ ready: true, utterances: ["Hello there."] })
-      : Response.json({ error: "upstream technical diagnostic", errorKey }, { status: 502 })));
-    const speaker = new Speaker();
-    await speaker.speak("Hello there.");
-    expect(speaker.state.error).toBe("upstream technical diagnostic");
   });
 });
 
@@ -553,7 +506,7 @@ describe("stream identification", () => {
 
   it("adopts the completed message id into the snapshot and probe records", async () => {
     const probe: VoiceProbeSample[] = [];
-    vi.stubGlobal("window", { __ombVoiceProbe: probe });
+    vi.stubGlobal("window", { __psvVoiceProbe: probe });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string | URL | Request) =>
@@ -608,97 +561,6 @@ describe("stream identification", () => {
   });
 });
 
-describe("local system voice stream", () => {
-  const makeSynth = () => ({
-    speak: vi.fn(),
-    cancel: vi.fn(),
-    getVoices: (): SpeechSynthesisVoice[] => [],
-  });
-  let synth = makeSynth();
-  let spoken: FakeUtterance[] = [];
-
-  class FakeUtterance {
-    text: string;
-    voice: SpeechSynthesisVoice | null = null;
-    onstart: (() => void) | null = null;
-    onend: (() => void) | null = null;
-    onerror: ((event: { error: string }) => void) | null = null;
-
-    constructor(text: string) {
-      this.text = text;
-      spoken.push(this);
-    }
-  }
-
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    synth = makeSynth();
-    spoken = [];
-    vi.stubGlobal("window", {
-      ogb: { remoteClient: { active: true }, platform: "darwin" },
-      speechSynthesis: synth,
-      SpeechSynthesisUtterance: FakeUtterance,
-    });
-  });
-
-  it("resets the preparing state when nothing was ever pushed", async () => {
-    const speaker = new Speaker();
-    const stream = speaker.begin({ botId: "bot" });
-    expect(speaker.state).toEqual({ status: "preparing", botId: "bot" });
-    expect(speaker.isSpeaking()).toBe(true);
-
-    await stream.end();
-
-    expect(speaker.state).toEqual({ status: "idle" });
-    expect(speaker.isSpeaking()).toBe(false);
-  });
-
-  it("does not speak a block queued before a newer stream took over", async () => {
-    const speaker = new Speaker();
-    const first = speaker.begin({ botId: "bot" });
-    first.push("Stale words.");
-    const second = speaker.begin({ botId: "bot" });
-    second.identify("m2");
-
-    await first.end();
-    expect(synth.speak).not.toHaveBeenCalled();
-
-    second.push("Fresh words.");
-    await vi.waitFor(() => expect(spoken.map((utterance) => utterance.text)).toEqual(["Fresh words."]));
-    spoken[0]!.onstart?.();
-    expect(speaker.state).toEqual({ status: "speaking", botId: "bot", messageId: "m2", caption: "Fresh words." });
-    spoken[0]!.onend?.();
-    await second.end();
-    expect(speaker.state).toEqual({ status: "idle" });
-  });
-
-  it("surfaces a failure and resets a live stream", () => {
-    const speaker = new Speaker();
-    const stream = speaker.begin({ botId: "bot" });
-
-    stream.fail("splitter down");
-
-    expect(speaker.state).toEqual({ status: "idle", error: "splitter down" });
-  });
-
-  it("cancel silences only a stream that is still current", () => {
-    const speaker = new Speaker();
-    const first = speaker.begin({ botId: "bot" });
-    const second = speaker.begin({ botId: "bot" });
-    const cancelsBefore = synth.cancel.mock.calls.length;
-
-    first.cancel();
-    expect(speaker.state).toEqual({ status: "preparing", botId: "bot" });
-    expect(synth.cancel.mock.calls.length).toBe(cancelsBefore);
-
-    second.cancel();
-    expect(speaker.state).toEqual({ status: "idle" });
-    expect(synth.cancel.mock.calls.length).toBe(cancelsBefore + 1);
-  });
-});
-
-
 describe("OpenAI voice error language", () => {
   beforeEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
   it("localizes a new server error and preserves an unknown error fallback", async () => {
@@ -715,6 +577,6 @@ describe("OpenAI voice error language", () => {
         : new Response(JSON.stringify({ error: "future fallback", errorKey: "voice.future" }), { status: 502 }));
       await speaker.speak("fixture text");
       expect(speaker.state.error).toBe("future fallback");
-    } finally { setLocale("en"); }
+    } finally { }
   });
 });

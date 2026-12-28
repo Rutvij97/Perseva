@@ -49,6 +49,14 @@ describe("maskAssignments", () => {
     expect(maskAssignments("FOO=bar BAZ=\"two words\" python x.py --flag=keep")).toBe("FOO=… BAZ=… python x.py --flag=keep");
     expect(maskAssignments("export TOKEN=abc && make PROFILE=release")).toBe("export TOKEN=… && make PROFILE=…");
   });
+
+  it("drops a value the shell joins from adjacent pieces, whole", () => {
+    expect(maskAssignments(`TOKEN="abc"'def123' deploy`)).toBe("TOKEN=… deploy");
+    expect(maskAssignments(`KEY=ab"cd ef"gh run; OTHER='x y'z`)).toBe("KEY=… run; OTHER=…");
+    // A quote left open still loses its run, as before.
+    expect(maskAssignments(`KEY=ab"cd ef`)).toBe("KEY=… ef");
+    expect(maskAssignments(`A= b`)).toBe("A=… b");
+  });
 });
 
 describe("toolStep", () => {

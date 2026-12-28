@@ -7,44 +7,44 @@ export const WORKSPACE_CREDENTIAL_ENV = [
   "XAI_API_KEY",
   "MISTRAL_API_KEY",
   "CEREBRAS_API_KEY",
-  "OMB_GROQ_API_KEY",
-  "OMB_GREENFERENCE_API_KEY",
-  "OMB_MODELGO_API_KEY",
-  "OMB_META_API_KEY",
-  "OMB_DEEPSEEK_API_KEY",
-  "OMB_ANTHROPIC_API_KEY",
-  "OMB_ANTHROPIC_API_URL",
-  "OMB_HOSTED_MODEL_TOKEN",
-  "OMB_HOSTED_MODELS",
+  "PSV_GROQ_API_KEY",
+  "PSV_GREENFERENCE_API_KEY",
+  "PSV_MODELGO_API_KEY",
+  "PSV_META_API_KEY",
+  "PSV_DEEPSEEK_API_KEY",
+  "PSV_ANTHROPIC_API_KEY",
+  "PSV_ANTHROPIC_API_URL",
+  "PSV_HOSTED_MODEL_TOKEN",
+  "PSV_HOSTED_MODELS",
   "OPENAI_COMPAT_API_KEY",
   "OPENAI_COMPAT_URL",
-  "OMB_OPENAI_API_KEY",
-  "OMB_OPENROUTER_API_KEY",
+  "PSV_OPENAI_API_KEY",
+  "PSV_OPENROUTER_API_KEY",
   "BOX_TOKEN",
   "OPENCODE_API_KEY",
-  "OMB_TTS_KEY",
-  "OMB_FISH_AUDIO_API_KEY",
-  "OMB_GEMINI_API_KEY",
-  "OMB_JEV_API_KEY",
-  "OMB_OPENROUTER_DECIDER_KEY",
-  "OMB_WORKERS_AI_TOKEN",
-  "OMB_OPENAI_IMAGE_KEY",
-  "OMB_CUSTOM_IMAGE_KEY",
-  "OMB_GEMINI_IMAGE_KEY",
-  "OMB_OPENAI_LIVE_KEY", "OMB_TREG_KEY", "OMB_POSTIZ_API_KEY",
+  "PSV_TTS_KEY",
+  "PSV_FISH_AUDIO_API_KEY",
+  "PSV_GEMINI_API_KEY",
+  "PSV_JEV_API_KEY",
+  "PSV_OPENROUTER_DECIDER_KEY",
+  "PSV_WORKERS_AI_TOKEN",
+  "PSV_OPENAI_IMAGE_KEY",
+  "PSV_CUSTOM_IMAGE_KEY",
+  "PSV_GEMINI_IMAGE_KEY",
+  "PSV_OPENAI_LIVE_KEY", "PSV_TREG_KEY", "PSV_POSTIZ_API_KEY",
   "COMPOSIO_API_KEY",
-  "OMB_COMPOSIO_BROKER_TOKEN",
-  "OMB_CLOUD_BOAT_TOKEN",
-  "OMB_CLOUD_VOICE_TOKEN",
-  "OMB_CLOUD_DECIDER_TOKEN",
-  "OMB_CLOUD_AI_TOKEN", "OMB_CLOUD_X_TOKEN", "OMB_CLOUD_CONNECTED_APPS_GRANT",
+  "PSV_COMPOSIO_BROKER_TOKEN",
+  "PSV_CLOUD_BOAT_TOKEN",
+  "PSV_CLOUD_VOICE_TOKEN",
+  "PSV_CLOUD_DECIDER_TOKEN",
+  "PSV_CLOUD_AI_TOKEN", "PSV_CLOUD_X_TOKEN", "PSV_CLOUD_CONNECTED_APPS_GRANT",
   // Not credentials, but they point a shell-capable agent at app-owned state.
-  "OMB_BROWSER_CONNECTION", "OMB_USER_DATA", "OMB_BOAT_API",
+  "PSV_BROWSER_CONNECTION", "PSV_USER_DATA", "PSV_BOAT_API",
 ] as const;
 
-/** Operator secrets only this process reads, plus every `OMB_CLOUD_` var (the underscore leaves out OMB_CLOUDFLARED_PATH). */
-export const CONTROL_PLANE_ENV = ["OMB_LICENSE_KEY", "OMB_INSTALLATION_CREDENTIAL"] as const;
-export const CONTROL_PLANE_ENV_PREFIX = "OMB_CLOUD_";
+/** Operator secrets only this process reads, plus every `PSV_CLOUD_` var (the underscore leaves out PSV_CLOUDFLARED_PATH). */
+export const CONTROL_PLANE_ENV = ["PSV_LICENSE_KEY", "PSV_INSTALLATION_CREDENTIAL", "PSV_SERVICE_RELAY_TOKEN"] as const;
+export const CONTROL_PLANE_ENV_PREFIX = "PSV_CLOUD_";
 
 /** Names compare case-insensitively because Windows environments do. */
 export function stripControlPlaneEnv(env: Record<string, string | undefined>): void {
@@ -59,7 +59,7 @@ export function stripWorkspaceCredentialEnv(env: Record<string, string | undefin
   stripControlPlaneEnv(env);
 }
 
-const DESKTOP_STORE_KEY_ENV: ReadonlySet<string> = new Set(["MISTRAL_API_KEY", "CEREBRAS_API_KEY", "OPENAI_COMPAT_API_KEY", "OMB_OPENAI_API_KEY", "OMB_OPENROUTER_API_KEY"]);
+const DESKTOP_STORE_KEY_ENV: ReadonlySet<string> = new Set(["MISTRAL_API_KEY", "CEREBRAS_API_KEY", "OPENAI_COMPAT_API_KEY", "PSV_OPENAI_API_KEY", "PSV_OPENROUTER_API_KEY"]);
 
 /** Whether the key saved for a provider may go to this address: the provider's own, or this computer itself (a proxy of
  * the person's own). Any other address must bring its own key, set on the engine: a key saved for one service is never
@@ -76,7 +76,7 @@ export function savedKeyGoesTo(url: string, providerUrl: string): boolean {
 /** A key an operator set on the server. Security: under the desktop app these variables hold workspace keys from its
  * encrypted store, which reach only the instances the workspace routes, never one with a URL of its own. */
 export function operatorEnvKey(name: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  return env.OMB_DESKTOP_PARENT === "1" && DESKTOP_STORE_KEY_ENV.has(name) ? undefined : env[name];
+  return env.PSV_DESKTOP_PARENT === "1" && DESKTOP_STORE_KEY_ENV.has(name) ? undefined : env[name];
 }
 
 /** Env a provider CLI may read as its billing identity; a foreign key must never move a subscription CLI onto API billing. */

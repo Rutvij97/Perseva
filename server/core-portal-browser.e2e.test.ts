@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { launchVerificationServer } from "../scripts/control-omb.ts";
+import { launchVerificationServer } from "../scripts/control-psv.ts";
 import en from "../src/locales/en.json" with { type: "json" };
 import { findChrome, launchPipeChrome, type ChromePage } from "./testing/chrome-pipe.ts";
 

@@ -562,6 +562,16 @@ describe("the upkeep loop", () => {
     expect(memory()).toContain("~~Office is in Pune~~");
   });
 
+  it("writes a moved line whose only copy in the topic has expired, so the current one is not lost", async () => {
+    ensureWorkspace(BOT.id);
+    writeMemoryTopic(BOT.id, "work-log.md", "# work log\n\n- 2026-08-01 · Release freeze is on · until 2026-08-10\n");
+    writeMemoryFile(BOT.id, ["- 2026-09-01 · Release freeze is on", "- 2026-09-20 · Always answer in British English", ""].join("\n"));
+    organizeAnswer = '{"moves":[{"i":0,"topic":"work-log"}]}';
+    expect((await upkeep().tidy(BOT.id)).organized).toBe(1);
+    expect(memory()).not.toContain("Release freeze is on");
+    expect(readMemoryTopic(BOT.id, "work-log.md")).toContain("- 2026-09-01 · Release freeze is on");
+  });
+
   it("files a finished work log out of MEMORY.md, undoable from Changes, and keeps the person's rules", async () => {
     ensureWorkspace(BOT.id);
     writeMemoryFile(BOT.id, ["- 2026-09-01 · Release 0.1.40 shipped to every computer", "- 2026-09-20 · Always answer in British English", ""].join("\n"));

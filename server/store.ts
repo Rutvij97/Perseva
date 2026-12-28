@@ -103,7 +103,7 @@ const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow:
 const TASK_PATCH_FIELDS = [
   "title", "projectId", "modelSelection", "approvalMode", "autoApprove", "alwaysAllow",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
-  "routineRunId", "surface", "surfaceSource", "snoozedUntil", "link", "linkAuto", "appliedCompactionId", "contextFloor", "lastContextModel", "usage", "setupRequest", "botApi", "outside",
+  "routineRunId", "surface", "surfaceSource", "snoozedUntil", "link", "linkAuto", "appliedCompactionId", "contextFloor", "lastContextModel", "usage", "setupRequest", "botApi", "outside", "confined",
 ] as const satisfies readonly (keyof TaskRecord)[];
 export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
 
@@ -280,7 +280,7 @@ function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string }
 export class Store {
   bots: BotRecord[] = []; /** A registry file was there but gave no list: who exists is then not known. */ registryUnreadable = false;
   groups: GroupRecord[] = []; /** Told before a delete of these conversations is tried; "thread.deleted" follows only for those that went. Must not throw. */ threadsGoing: (threadIds: readonly string[]) => void = () => {};
-  private threads = new ThreadCache(() => this.busyThreadIds());
+  private threads = new ThreadCache(() => this.busyThreadIds()); private interruptedDeletes: string[] = [];
   private defaultSelection: () => ModelSelection;
   private completeNewBotSelection: (selection: ModelSelection) => ModelSelection;
   private driverKindOf: (instanceId: string) => string | undefined;
@@ -357,8 +357,9 @@ export class Store {
         delete b.managedSections;
         botsMigrated = true;
       }
+      // A level this build does not know asks first: without one the bot would take the server's default, which may be Full.
       if (b.approvalMode !== undefined && !isApprovalMode(b.approvalMode)) {
-        delete b.approvalMode;
+        b.approvalMode = "ask"; b.autoApprove = false;
         botsMigrated = true;
       }
       // Revoke an unactivated elevation before schedulers, listeners or HTTP can start any new work.
@@ -431,17 +432,6 @@ export class Store {
       if (!("peers" in b) && !("approvePeerComms" in b)) continue;
       delete b.peers;
       delete b.approvePeerComms;
-      botsMigrated = true;
-    }
-    // Recover only app-issued provider-tool grants into bot defaults, never task/session grants such as shell commands.
-    for (const b of this.bots) {
-      const taskProviderGrants = (b.tasks ?? []).flatMap((task) =>
-        (task.alwaysAllow ?? []).filter((key) => key.startsWith("provider-tool:")),
-      );
-      if (!taskProviderGrants.length) continue;
-      const migrated = [...new Set([...(b.alwaysAllow ?? []), ...taskProviderGrants])].slice(0, 200);
-      if (JSON.stringify(migrated) === JSON.stringify(b.alwaysAllow ?? [])) continue;
-      b.alwaysAllow = migrated;
       botsMigrated = true;
     }
     const botIds = new Set(this.bots.map((b) => b.id));
@@ -546,7 +536,7 @@ export class Store {
           }
         }
         if (task.approvalMode !== undefined && !isApprovalMode(task.approvalMode)) {
-          delete task.approvalMode;
+          task.approvalMode = "ask"; task.autoApprove = false;
           botsMigrated = true;
         }
         if (task.busy !== undefined || task.activity !== undefined || task.turnStartedAt !== undefined) botsMigrated = true;
@@ -567,6 +557,7 @@ export class Store {
       const legacyFile = messagesFile(threadId);
       if (existsSync(legacyFile)) mdb.readThread(threadId, legacyFile);
     }
+    this.interruptedDeletes = mdb.finishThreadDeletes((threadId) => knownThreads.has(threadId));
     // After the transcript migration, so each stamp sees its thread's newest message.
     this.repairThreadUpdatedAts();
     if (fillAskedAts) this.fillTaskAskedAts();
@@ -888,6 +879,9 @@ export class Store {
     return group;
   }
 
+  /** Once everything that clears up after a delete is listening: finishes the deletes a stop cut short. */
+  finishInterruptedDeletes(): void { for (const id of this.interruptedDeletes) this.deleteThreadRecord(id, true); mdb.threadDeletesDone(this.interruptedDeletes); this.interruptedDeletes = []; }
+
   private deleteThreadRecord(threadId: string, dbAlreadyDeleted = false) {
     this.threads.delete(threadId); discardNativeLog(threadId);
     if (!dbAlreadyDeleted) mdb.deleteThread(threadId);
@@ -1057,7 +1051,7 @@ export class Store {
       if (doomed.has(group.threadId)) mirrorActiveGroupTask(group, group.tasks[0]!);
     }));
     for (const id of deleted) this.deleteThreadRecord(id, true);
-    this.emit({ type: "group", groupId });
+    mdb.threadDeletesDone(deleted); this.emit({ type: "group", groupId });
     return { group, deleted, missing };
   }
 
@@ -1484,6 +1478,11 @@ export class Store {
     return true;
   }
 
+  /** Whether the bot still holds this standing grant; a turn that began before it was removed asks here before using its own copy. */
+  grantStands(botId: string, key: string): boolean {
+    return this.bot(botId)?.alwaysAllow?.includes(key) === true;
+  }
+
   patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null {
     const bot = this.bot(id);
     if (!bot) return null; patch = reshowWhenMoved(bot, patch);
@@ -1505,6 +1504,11 @@ export class Store {
     }
     const toAsk = patch.modelSelection ? (bot.tasks ?? []).filter((task) => task.modelSelection === undefined &&
       this.switchNeedsAsk(id, task.threadId, bot.modelSelection, patch.modelSelection!)) : [];
+    // A grant taken off the bot comes off its conversations too, which each keep their own copy.
+    const revoked = patch.alwaysAllow ? (bot.alwaysAllow ?? []).filter((key) => !patch.alwaysAllow!.includes(key)) : [];
+    if (revoked.length) for (const task of bot.tasks ?? []) {
+      if (task.alwaysAllow?.some((key) => revoked.includes(key))) task.alwaysAllow = task.alwaysAllow.filter((key) => !revoked.includes(key));
+    }
     // Revocations take effect in memory even when the disk write fails.
     Object.assign(bot, patch); if (patch.connectorScopes !== undefined) grantScopedApps(bot);
     for (const task of toAsk) Object.assign(task, structuredClone(ASK_NOW));
@@ -2269,7 +2273,7 @@ export class Store {
       this.refreshBotActivity(bot);
     }));
     for (const id of deleted) this.deleteThreadRecord(id, true);
-    this.emit({ type: "bot", botId });
+    mdb.threadDeletesDone(deleted); this.emit({ type: "bot", botId });
     return { bot, deleted, missing };
   }
 

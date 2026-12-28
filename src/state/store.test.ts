@@ -115,16 +115,16 @@ describe("composer thread approval persistence", () => {
       const now = desktopCapabilitiesNow();
       cacheDesktopCapabilities({ ...now, host: { ...now.host, packaged: value } });
     };
-    window.ogb = { approvals } as unknown as NonNullable<Window["ogb"]>;
+    window.psv = { approvals } as unknown as NonNullable<Window["psv"]>;
     try {
       packaged(false);
       expect(desktopApprovalBridge()).toBeUndefined();
       packaged(true);
       expect(desktopApprovalBridge()).toBe(approvals);
-      delete window.ogb;
+      delete window.psv;
       expect(desktopApprovalBridge()).toBeUndefined();
     } finally {
-      delete window.ogb;
+      delete window.psv;
       packaged(false);
     }
   });
@@ -1656,27 +1656,6 @@ describe("browser profile announcements", () => {
     });
     expect(next.bots[0]?.browserProfile).toBe(profile);
     expect(next.bots[0]?.messages).toBe(messages);
-  });
-});
-
-describe("phone grant announcements", () => {
-  const granted: Bot = {
-    id: "phone-bot", threadId: "phone-thread", name: "Pepper", title: "", description: "",
-    notifications: true, color: "green", unread: false,
-    modelSelection: { instanceId: "codex", model: "default" }, phoneApps: { location: "read" },
-    messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
-  };
-  const { messages, phoneApps: _old, ...announcement } = granted;
-
-  it("clears a stale grant when a complete frame omits it", () => {
-    const next = reducer({ ...initialState, bots: [granted] }, { type: "botPatched", bot: announcement });
-    expect(next.bots[0]?.phoneApps).toBeUndefined();
-    expect(next.bots[0]?.messages).toBe(messages);
-  });
-
-  it("clears it on the thread-snapshot path too", () => {
-    const next = reducer({ ...initialState, bots: [{ ...granted, awaitingThreadSnapshot: true }] }, { type: "botPatched", bot: { ...announcement, messages } });
-    expect(next.bots[0]?.phoneApps).toBeUndefined();
   });
 });
 

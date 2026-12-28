@@ -1,4 +1,5 @@
 import type { Message } from "@/state/store";
+import { withoutCitationMarkers } from "./citations";
 import { splitTranscriptAttachments } from "./composer-attachments";
 import { copyText } from "./copy-text";
 
@@ -78,8 +79,9 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
     const messageLines: string[] = [];
 
     const userContent = isUser ? splitTranscriptAttachments(message.text ?? "", false, false) : null;
-    const text = userContent?.display ?? message.text;
-    if (text?.trim()) {
+    // The marker under a quote holds ids and the words either side of it: the readable quote stays, the marker does not.
+    const text = withoutCitationMarkers(userContent?.display ?? message.text ?? "");
+    if (text.trim()) {
       messageLines.push(text);
     }
 

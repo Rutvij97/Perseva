@@ -72,7 +72,7 @@ export function teamSideView<B extends SideBot, G extends SideGroup>(bots: B[], 
 
 type SideStorage = Pick<Storage, "getItem" | "setItem">;
 const deviceStorage = (): SideStorage | null => (typeof localStorage === "undefined" ? null : localStorage);
-const keyOf = (team: TeamChats) => (team.person ? `omb.team-side.${team.teamId}.${team.person}` : null);
+const keyOf = (team: TeamChats) => (team.person ? `psv.team-side.${team.teamId}.${team.person}` : null);
 
 let shown: { page: string; side: TeamSide } | null = null;
 let version = 0;

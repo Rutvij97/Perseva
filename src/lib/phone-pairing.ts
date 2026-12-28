@@ -1,6 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { Action } from "@/state/store";
 import { readMembership } from "./membership";
+import { pageIsThisComputer } from "./reach";
 import { isOwnerOrAdmin, readSessionState, type SessionState } from "./session";
 
 export type PhonePairingTarget = "computer" | "cloud" | "server";
@@ -12,14 +13,7 @@ export const phonePairingSettingsAction = (): Extract<Action, { type: "toggleApp
   phonePairing: true,
 });
 
-export function currentPhonePairingTarget(): PhonePairingTarget {
-  const ogb = typeof window === "undefined" ? undefined : (window.ogb as { companion?: unknown; remoteClient?: { active?: boolean } } | undefined);
-  return phonePairingTarget({ companion: Boolean(ogb?.companion), remoteClient: ogb?.remoteClient?.active === true });
-}
-
-export function phonePairingTarget(input: { companion: boolean; remoteClient: boolean }): PhonePairingTarget {
-  return input.companion && !input.remoteClient ? "computer" : "server";
-}
+export const currentPhonePairingTarget = (): PhonePairingTarget => (pageIsThisComputer() ? "computer" : "server");
 
 export interface PhonePairingAccess {
   session: SessionState | null;

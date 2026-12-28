@@ -86,6 +86,8 @@ export interface UsageStatus {
 
 export interface Governor {
   admit(request: AdmissionRequest): Admission;
+  /** A call already under way that this governor did not start: no cap can refuse it now, and what it uses is counted. */
+  observe(request: AdmissionRequest): AdmissionToken;
   /** Records what an admitted call used. A token can be recorded against once. */
   record(token: AdmissionToken, usage: EngineUsage, engine: { name: string; model: string }): UsageRecord;
   /** An admitted call that never ran gives its admission back. */
@@ -200,15 +202,20 @@ export function createGovernor(deps: GovernorDeps): Governor {
     return null;
   }
 
+  function issue(request: AdmissionRequest): AdmissionToken {
+    const token: AdmissionToken = Object.freeze({ id: nextId++, purpose: request.purpose, botId: request.botId, conversationId: request.conversationId });
+    live.set(token.id, token);
+    return token;
+  }
+
   return {
     admit(request) {
       const kind = classOf(request.purpose);
       const refused = kind === "foreground" ? null : refusal(request, kind);
       if (refused) return refused;
-      const token: AdmissionToken = Object.freeze({ id: nextId++, purpose: request.purpose, botId: request.botId, conversationId: request.conversationId });
-      live.set(token.id, token);
-      return { kind: "go", token };
+      return { kind: "go", token: issue(request) };
     },
+    observe: issue,
     record(token, usage, engine) {
       if (live.get(token.id) !== token) throw new Error("this admission was already used or never given");
       const day = today();

@@ -29,6 +29,6 @@ export function containerComputerMcp(
   return {
     command: process.execPath,
     args: [BOX_DESKTOP_DIAL_SCRIPT, String(BOX_DESKTOP_PORT)],
-    env: { ELECTRON_RUN_AS_NODE: "1", OMB_DESKTOP_DOOR: door.admit(bridge) },
+    env: { ELECTRON_RUN_AS_NODE: "1", PSV_DESKTOP_DOOR: door.admit(bridge) },
   };
 }

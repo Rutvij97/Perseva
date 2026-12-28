@@ -5,9 +5,19 @@
 // falls back to the start-of-message rule.
 import { createHash } from "node:crypto";
 
-import { createPhoneSends } from "./phones/sends.ts";
-
-const sends = createPhoneSends();
+const LIMIT = 500;
+const noted = new Set<string>();
+const sends = {
+  note(id: string): void {
+    noted.delete(id);
+    noted.add(id);
+    for (const oldest of noted) {
+      if (noted.size <= LIMIT) break;
+      noted.delete(oldest);
+    }
+  },
+  has: (id: string): boolean => noted.has(id),
+};
 const proof = (threadId: string, sendId: string, text: string): string =>
   createHash("sha256").update(JSON.stringify([threadId, sendId, text])).digest("base64");
 

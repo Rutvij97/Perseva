@@ -21,8 +21,8 @@ import { DecisionModelSettings } from "./DecisionModelSettings";
 import { ImageGenerationSettings } from "./ImageGenerationSettings";
 import { EnginesSettings } from "./EnginesSettings";
 import { LocalComputerSection } from "./LocalComputerSection";
-import { PhoneDevicesSection } from "./PhoneDevicesSection";
-import { pageIsThisComputer } from "@/lib/companion-bridge";
+import { PhoneReachSection } from "./PhoneReachSection";
+import { pageIsThisComputer } from "@/lib/reach";
 import { ServerPairingCard } from "./ServerPairingCard";
 import { ClientsSection } from "./ClientsSection";
 import { HarnessSection } from "./HarnessSection";
@@ -34,7 +34,6 @@ import { currentPhonePairingTarget } from "@/lib/phone-pairing";
 import { CustomDomainSettings } from "./CustomDomainSettings";
 import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
 import { VaultSettings } from "./VaultSettings";
-import { RemoteComputerSection } from "./RemoteComputerSection";
 import { ConnectedWorkspacesSettings } from "./ConnectedWorkspacesSettings";
 import { PlaceLookCard } from "./PlaceLookCard";
 import { ChromeRailRow } from "./ChromeRailToggle";
@@ -68,7 +67,7 @@ import { NotificationRows } from "./NotificationSettingsRows";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { SIMPLE_ONLY } from "@/lib/simple-only";
 import { SavedStepsRow } from "./SavedStepsRow";
-import { AffiliateLinksRow, BrowserProfilesRow, ColorUserBubblesRow, AdvancedModeRow, ExperimentalFeaturesRow, LanguageRow, NewBotEffortRow, PinnedCirclesRow, ReplayTourRow, RunCardRow, FollowUpRow, SendKeyRow, ShowThreadsRow, ToolCallsRow, UniversalPinsRow, UpdatesRow } from "./AppSettingsRows";
+import { AffiliateLinksRow, BrowserProfilesRow, ColorUserBubblesRow, AdvancedModeRow, ExperimentalFeaturesRow, NewBotEffortRow, PinnedCirclesRow, ReplayTourRow, RunCardRow, FollowUpRow, SendKeyRow, ShowThreadsRow, ToolCallsRow, UniversalPinsRow, UpdatesRow } from "./AppSettingsRows";
 import { ServerUpdateRow } from "./ServerUpdateRow";
 import { edition } from "@/lib/edition";
 import { SIMPLE_ADVANCED_ONLY, SIMPLE_MORE_LIMITS, SimpleAiPage, SimpleBillingPage, SimpleComputerPage, SimpleGeneralPage, SimpleLooksPage, SimpleMorePage, SimpleUpdatesPage, type Disclose, type SimpleDisclosureId } from "./SettingsSimplePages";
@@ -108,7 +107,6 @@ export const SIMPLE_PAGES: SimpleSettingsPage[] = [
 
 export const SIMPLE_FOLDED: Partial<Record<AppSettingsSection, SimpleDisclosureId>> = {
   connections: "ai-keys",
-  remote: "computer-elsewhere",
   desktopWorkspaces: "computer-elsewhere",
 };
 
@@ -160,14 +158,8 @@ function SettingsDialog() {
   const isTop = useIsTopLayer();
   const { state, dispatch } = useStore();
   const advanced = useAdvancedMode();
-  const remoteActive = window.ogb?.remoteClient?.active === true;
   const requested = state.appSettingsSection;
-  const section: AppSettingsSection =
-    advanced && requested === "remote" && window.ogb?.environments
-      ? "desktopWorkspaces"
-      : (remoteActive && !["appearance", "desktopWorkspaces"].includes(requested)) || requested === "remote"
-      ? "companion"
-      : advanced && requested === "updates" ? "general" : requested;
+  const section: AppSettingsSection = advanced && requested === "updates" ? "general" : requested;
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -182,27 +174,27 @@ function SettingsDialog() {
   useEffect(() => {
     if (phoneSheet && !reducedMotion()) scrollRef.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
   }, [phoneSheet, phoneHome, section]);
-  useEffect(() => window.ogb?.environments?.onOpenSettings?.(() => setQuery("")), []);
-  useEffect(() => window.ogb?.onOpenAppSettings?.(() => setQuery("")), []);
+  useEffect(() => window.psv?.environments?.onOpenSettings?.(() => setQuery("")), []);
+  useEffect(() => window.psv?.onOpenAppSettings?.(() => setQuery("")), []);
   const q = query.trim().toLowerCase();
   const ownerOrAdmin = useOwnerOrAdmin();
   const thisComputer = pageIsThisComputer();
   const sectionsHere = SECTIONS.map((entry) => entry.id === "companion"
     ? { ...entry, labelKey: thisComputer ? "settings.section.phoneDevices" as const : "settings.section.thisServer" as const }
     : entry);
-  const baseSections = sectionsHere.filter((entry) => !remoteActive || entry.id === "companion" || entry.id === "appearance" || entry.id === "desktopWorkspaces")
-    .filter((entry) => entry.id !== "desktopWorkspaces" || Boolean(window.ogb?.environments))
-    .filter((entry) => entry.id !== "organization" || Boolean(window.ogb?.organization))
+  const baseSections = sectionsHere
+    .filter((entry) => entry.id !== "desktopWorkspaces" || Boolean(window.psv?.environments))
+    .filter((entry) => entry.id !== "organization" || Boolean(window.psv?.organization))
     .filter((entry) => entry.id !== "workspaces" || workspacesAvailable(state.config))
-    .filter((entry) => entry.id !== "people" || (!window.ogb))
-    .filter((entry) => entry.id !== "activity" || (!window.ogb && ownerOrAdmin === true))
+    .filter((entry) => entry.id !== "people" || (!window.psv))
+    .filter((entry) => entry.id !== "activity" || (!window.psv && ownerOrAdmin === true))
     .filter((entry) => entry.id !== "botAccess")
     .filter((entry) => entry.id !== "clients" || ownerOrAdmin === true)
     .filter((entry) => entry.id !== "harness" || ownerOrAdmin === true);
   const availableSections = baseSections.filter((entry) => entry.id !== "skills" || skillsLibraryEnabled(state.config));
   const visibleSections = availableSections.filter((entry) => sectionMatches(entry, q));
 
-  const simpleAvailable = new Set<AppSettingsSection>([...availableSections.map((entry) => entry.id), ...(remoteActive ? [] : ["updates" as const])]);
+  const simpleAvailable = new Set<AppSettingsSection>([...availableSections.map((entry) => entry.id), "updates"]);
   const simplePages = advanced ? [] : simpleSettingsPages(simpleAvailable, section);
   const visiblePages = simplePages.filter((page) => simplePageMatches(page, q));
   const currentPage = simplePages.find((page) => page.sections.includes(section));
@@ -234,7 +226,7 @@ function SettingsDialog() {
   const [reveal, setReveal] = useState<string | null>(null);
   const advancedMatches = advanced || SIMPLE_ONLY || !q ? [] : SIMPLE_ADVANCED_ONLY.filter((key) => t(key).toLowerCase().includes(q));
   const moreSections = availableSections.filter((entry) => SIMPLE_HIDDEN_SECTIONS.includes(entry.id));
-  const keyResults = remoteActive || !availableSections.some((entry) => entry.id === "connections") ? [] : keySearchResults(q);
+  const keyResults = !availableSections.some((entry) => entry.id === "connections") ? [] : keySearchResults(q);
   const keyResultButtons = (className: string) => keyResults.map((entry) => (
     <button key={entry.id} type="button" data-settings-key-result={entry.id} className={className}
       onClick={() => { setQuery(""); setSubPage(null); dispatch(openKeyResult(entry)); }}>
@@ -243,10 +235,9 @@ function SettingsDialog() {
   ));
 
   const sectionIndex = currentPage?.sections.indexOf(section) ?? 0;
-  const revealBlock = !advanced && requested === "remote" ? "remote" : section;
   useEffect(() => {
-    if (scrollRef.current) revealSettingsBlock(scrollRef.current, revealBlock as AppSettingsSection, advanced ? 0 : revealBlock === section ? sectionIndex : 1);
-  }, [advanced, revealBlock, section, sectionIndex]);
+    if (scrollRef.current) revealSettingsBlock(scrollRef.current, section, advanced ? 0 : sectionIndex);
+  }, [advanced, section, sectionIndex]);
   useEffect(() => {
     if (!reveal) return;
     const block = scrollRef.current?.querySelector(`[data-settings-block="${reveal}"]`);
@@ -315,19 +306,18 @@ function SettingsDialog() {
   const phoneFocus = state.appSettingsPhonePairing;
   const computerPairs = currentPhonePairingTarget() === "computer";
   const remoteAccess = {
-    client: <RemoteComputerSection hideWhenUnavailable legacyOnly />,
-    domain: remoteActive || thisComputer ? null : <CustomDomainSettings />,
+    domain: thisComputer ? null : <CustomDomainSettings />,
     // Security: the server decides who may pair (an owner or admin session), not this gate.
     pairing: thisComputer ? null : <ServerPairingCard focusRequest={computerPairs ? 0 : phoneFocus} team={undefined} teamPhoneBlocked={state.config?.managedPolicy?.remoteAccess === false ? t("policy.teamRemoteBlocked", { organization: state.config.managedPolicy.organizationName }) : null} simple={!advanced} />,
-    companion: thisComputer ? <PhoneDevicesSection profileEmail={state.config?.profile?.email} focusRequest={phoneFocus} simple={!advanced} /> : null,
+    companion: thisComputer ? <PhoneReachSection focusRequest={phoneFocus} simple={!advanced} /> : null,
   };
 
   const renderSection = (id: AppSettingsSection) => {
     switch (id) {
       case "desktopWorkspaces":
-        return <><ConnectedWorkspacesSettings />{remoteAccess.client}</>;
+        return <ConnectedWorkspacesSettings />;
       case "organization":
-        return window.ogb?.organization && !remoteActive ? <OrganizationSettings /> : null;
+        return window.psv?.organization ? <OrganizationSettings /> : null;
       case "general":
         return (
           <>
@@ -339,7 +329,6 @@ function SettingsDialog() {
               <ProfileFields />
             </Card>
 
-            <LanguageRow />
             <OpenAtLoginRow />
             <NewBotEffortRow />
             <SavedStepsRow />
@@ -359,8 +348,8 @@ function SettingsDialog() {
             <AttachmentStorageSettings />
             <PinnedPanelsSettings />
 
-            {!remoteActive && <ReplayTourRow />}
-            {edition.updates && (window.ogb?.updater ? <UpdatesRow /> : <ServerUpdateRow title={t("settings.updates.title")} />)}
+            <ReplayTourRow />
+            {edition.updates && (window.psv?.updater ? <UpdatesRow /> : <ServerUpdateRow title={t("settings.updates.title")} />)}
             <DiagnosticsRow />
           </>
         );
@@ -372,8 +361,6 @@ function SettingsDialog() {
               <SkinPicker />
             </Card>
             <PlaceLookCard />
-            {remoteActive && <AdvancedModeRow />}
-            {remoteActive && <LanguageRow />}
             <FontRow />
             <ChatWidthRow />
             <ColorUserBubblesRow />
@@ -387,7 +374,7 @@ function SettingsDialog() {
             <PinnedCirclesRow />
             <UniversalPinsRow />
             <NotificationRows />
-            {!remoteActive && <ToolCallsRow />}
+            <ToolCallsRow />
             <RunCardRow />
           </>
         );
@@ -401,7 +388,7 @@ function SettingsDialog() {
       case "backups": return <AdminOnly><WorkspaceBackupSettings /><CompanyBackupSettings /></AdminOnly>;
       case "import": return <AdminOnly><ImportSettings /></AdminOnly>;
       case "companion":
-        return <>{remoteAccess.companion}{remoteAccess.pairing}{remoteAccess.domain}{window.ogb?.environments ? null : remoteAccess.client}</>;
+        return <>{remoteAccess.companion}{remoteAccess.pairing}{remoteAccess.domain}</>;
       case "computer":
         return <><BuiltInBrowserRow /><ServerSitesRow /><BrowserProfilesRow /><AdminOnly><LocalComputerSection /></AdminOnly></>;
       case "logins":
@@ -432,14 +419,14 @@ function SettingsDialog() {
     const has = (id: AppSettingsSection) => page.sections.includes(id);
     switch (page.id) {
       case "general": return subPage === "looks"
-        ? <SimpleLooksPage toolCalls={!remoteActive} />
+        ? <SimpleLooksPage />
         : subPage === "more"
           ? <SimpleMorePage sections={moreSections} onOpen={(id) => { setSubPage(null); openSection(id); }} />
           : <SimpleGeneralPage has={has} peopleOpen={section === "people"} onLooks={() => setSubPage("looks")} onMore={has("general") ? () => setSubPage("more") : undefined} />;
       case "ai": return <SimpleAiPage has={has} disclose={disclose} connections={renderSection("connections")} />;
       case "computer": return <SimpleComputerPage has={has} remoteAccess={remoteAccess} servers={<ConnectedWorkspacesSettings />} disclose={disclose} />;
       case "billing": return <SimpleBillingPage has={has} disclose={disclose} />;
-      case "updates": return <SimpleUpdatesPage remoteActive={remoteActive} />;
+      case "updates": return <SimpleUpdatesPage />;
       default:
         return <>
           {SIMPLE_HIDDEN_SECTIONS.includes(page.sections[0]!) && simpleAvailable.has("general") && (

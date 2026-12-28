@@ -159,8 +159,6 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
       if (here.current) dispatch({ type: "select", id: group.id });
     })().catch(fail).finally(() => setOpening(false));
   };
-  /** A bot put in or taken out of the project is put in or taken out of its Huddle too. */
-  const membersChanged = (botIds: string[]) => { if (huddle && botIds.length > 0) dispatch({ type: "patchGroup", groupId: huddle.id, patch: { memberIds: botIds } }); };
   const remove = async () => {
     // Deleting a project never deletes a group chat: its Huddle goes back to the sidebar's group chats.
     if (!await askToConfirm(t(huddle ? "projects.confirmDeleteWithHuddle" : "projects.confirmDelete", { name: project.name }), { danger: true })) return;
@@ -219,7 +217,7 @@ function Detail({ project, bots, groups, onBack, fail }: { project: WorkProject;
             )}
             {tab === "bots" && (
               <Part title={t("projects.bots")} hint={t("projects.botsPress")}>
-                <ProjectBots project={project} bots={bots} activeThread={state.activeView === "chat" ? activeThread : undefined} onOpen={openChat} fail={fail} onMembers={membersChanged} />
+                <ProjectBots project={project} bots={bots} activeThread={state.activeView === "chat" ? activeThread : undefined} onOpen={openChat} fail={fail} />
                 {members.length > 0 && (
                   <details className="mt-3">
                     <summary className="cursor-pointer text-[13px] text-ink-secondary hover:text-ink">{t("projects.botNotes")}</summary>

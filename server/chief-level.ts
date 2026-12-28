@@ -32,6 +32,6 @@ export function holdsPersevaTools<T extends NonNullable<RoleBot>>(bot: T | null 
 }
 
 /** The role switches a bot's agents tools are listed under: the Chief-only tools, and Perseva's notification pair. */
-export function roleToolEnv(bot: RoleBot): { OMB_CHIEF_OF_STAFF: "1" | "0"; OMB_PERSEVA: "1" | "0" } {
-  return { OMB_CHIEF_OF_STAFF: chiefLevel(bot) ? "1" : "0", OMB_PERSEVA: holdsPersevaTools(bot) ? "1" : "0" };
+export function roleToolEnv(bot: RoleBot): { PSV_CHIEF_OF_STAFF: "1" | "0"; PSV_PERSEVA: "1" | "0" } {
+  return { PSV_CHIEF_OF_STAFF: chiefLevel(bot) ? "1" : "0", PSV_PERSEVA: holdsPersevaTools(bot) ? "1" : "0" };
 }

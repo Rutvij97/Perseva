@@ -5,8 +5,8 @@ import { fishSpeech, type SpeechBridge } from "./fish-speech";
 import { webSpeech, webSpeechHere } from "./web-speech";
 
 /** The speech bridge this computer listens through: the page's own Fish Audio listener, or the desktop app's helper. */
-export function speechBridge(): SpeechBridge | Window["ogb"] {
-  return desktopCapabilitiesNow().dictation.engine === "fish-audio" ? fishSpeech : globalThis.window?.ogb;
+export function speechBridge(): SpeechBridge | Window["psv"] {
+  return desktopCapabilitiesNow().dictation.engine === "fish-audio" ? fishSpeech : globalThis.window?.psv;
 }
 
 export function fishListeningReady(config: ConfigStatus | null | undefined): boolean {
@@ -19,10 +19,10 @@ export function listensHere(capabilities: DesktopCapabilities, config: ConfigSta
 }
 
 /** Dictation into the message box also works in a plain browser, through the browser's own speech recognition. */
-export function dictationBridge(): SpeechBridge | Window["ogb"] {
-  return globalThis.window?.ogb || !webSpeechHere() ? speechBridge() : webSpeech;
+export function dictationBridge(): SpeechBridge | Window["psv"] {
+  return globalThis.window?.psv || !webSpeechHere() ? speechBridge() : webSpeech;
 }
 
 export function dictatesHere(capabilities: DesktopCapabilities, config: ConfigStatus | null | undefined): boolean {
-  return listensHere(capabilities, config) || (!globalThis.window?.ogb && webSpeechHere());
+  return listensHere(capabilities, config) || (!globalThis.window?.psv && webSpeechHere());
 }

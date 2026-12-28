@@ -36,7 +36,7 @@ delete (RUNTIME_LIVE_ROW as { finishedAt?: unknown }).finishedAt;
 delete (RUNTIME_LIVE_ROW as { question?: unknown }).question;
 const scratch: string[] = [];
 function directory(): string {
-  const path = mkdtempSync(join(tmpdir(), "omb-workspace-backup-"));
+  const path = mkdtempSync(join(tmpdir(), "psv-workspace-backup-"));
   scratch.push(path);
   return path;
 }
@@ -89,13 +89,13 @@ function fixture(root: string): DatabaseSync {
   }
   return db;
 }
-function encryptedPayload(root: string, plaintext: Buffer): string {
+function encryptedPayload(root: string, plaintext: Buffer, marker = "PSV-WORKSPACE-1\n"): string {
   const salt = randomBytes(16);
   const iv = randomBytes(12);
-  const header = Buffer.concat([Buffer.from("OMB-WORKSPACE-1\n"), salt, iv]);
+  const header = Buffer.concat([Buffer.from(marker), salt, iv]);
   const cipher = createCipheriv("aes-256-gcm", scryptSync(PASSWORD, salt, 32, { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 ** 2 }), iv);
   cipher.setAAD(header);
-  const path = join(root, "malicious.ombbackup");
+  const path = join(root, "malicious.psvbackup");
   writeFileSync(path, Buffer.concat([header, cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]));
   return path;
 }
@@ -107,7 +107,7 @@ function tarEntry(path: string, type: "File" | "Directory" | "SymbolicLink" | "L
   return Buffer.concat([block, body, Buffer.alloc((512 - body.length % 512) % 512)]);
 }
 function caseSensitiveTempFolder(): boolean {
-  const probe = mkdtempSync(join(tmpdir(), "omb-case-probe-"));
+  const probe = mkdtempSync(join(tmpdir(), "psv-case-probe-"));
   try {
     writeFileSync(join(probe, "probe"), "");
     return !existsSync(join(probe, "PROBE"));
@@ -164,7 +164,7 @@ describe("encrypted full workspace backups", () => {
       const originalRuntimeDb = readFileSync(join(source, "runtime.db"));
       const exported = await createWorkspaceBackup(source, {
         password: PASSWORD, appVersion: "test",
-        clientState: { "omb-drafts": '{"thread":"unsent"}', "omb-draft-attachments": JSON.stringify({ thread: [{ kind: "file", path: join(source, "attachments", "image.png") }] }) },
+        clientState: { "psv-drafts": '{"thread":"unsent"}', "psv-draft-attachments": JSON.stringify({ thread: [{ kind: "file", path: join(source, "attachments", "image.png") }] }) },
       });
       expect(exported.summary).toMatchObject({ bots: 1, groups: 1, threads: 1, messages: 1 });
       expect(exported.summary).not.toHaveProperty("includesCredentials");
@@ -260,7 +260,7 @@ describe("encrypted full workspace backups", () => {
       const receipt = readLastWorkspaceRestore(target)!;
       expect(receipt.id).toBe(staged.id);
       expect(receipt).not.toHaveProperty("credentials");
-      expect(JSON.parse(receipt.clientState!["omb-draft-attachments"]).thread[0].path).toBe(join(target, "attachments", "image.png"));
+      expect(JSON.parse(receipt.clientState!["psv-draft-attachments"]).thread[0].path).toBe(join(target, "attachments", "image.png"));
       expect(applyPendingWorkspaceRestore(target)).toEqual({ restored: false });
       if (process.platform !== "win32") {
         expect(statSync(exported.path).mode & 0o777).toBe(0o600);
@@ -355,7 +355,7 @@ describe("encrypted full workspace backups", () => {
     expect(readdirSync(join(target, ".backups"))).toEqual([]);
     const corrupted = readFileSync(exported.path);
     corrupted[corrupted.length - 1] ^= 1;
-    const path = join(source, "corrupted.ombbackup");
+    const path = join(source, "corrupted.psvbackup");
     writeFileSync(path, corrupted);
     await expect(stageWorkspaceBackup(target, path, { password: PASSWORD })).rejects.toThrow(/damaged/);
     expect(readFileSync(join(target, "untouched"), "utf8")).toBe("original");
@@ -372,7 +372,7 @@ describe("encrypted full workspace backups", () => {
       "caddy/data/private.key", "chrome-profile/Cookies", ".agent-browser/auth.json",
       `${basename(browserProfilesRoot())}/0123456789abcdef/Default/Cookies`,
       "vm-home/.browser-profiles/chrome/Cookies", "vm-homes/abc/.browser-profiles/chromium/Cookies",
-      "tmp/omb-mcp-123/mcp.json", ".tmp/secret",
+      "tmp/psv-mcp-123/mcp.json", ".tmp/secret",
       "logins.json.enc", "logins-key", "logins.json.enc.123.05a7b3e0-1234.tmp",
       "connected-apps-installation.json", "webhook-key",
     ];
@@ -487,6 +487,14 @@ describe("encrypted full workspace backups", () => {
     const root = directory();
     const archive = encryptedPayload(root, Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.alloc(1020)]));
     await expect(stageWorkspaceBackup(directory(), archive, { password: PASSWORD })).rejects.toThrow(/Compressed payloads are not supported/);
+  });
+
+  it("opens a backup made when the format marker had its earlier name, and refuses any other marker", async () => {
+    const payload = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.alloc(1020)]);
+    const earlier = `${String.fromCharCode(79, 77, 66)}-WORKSPACE-1\n`;
+    // Past the marker and the password: refused for what is inside it, as the same payload under the marker now is.
+    await expect(stageWorkspaceBackup(directory(), encryptedPayload(directory(), payload, earlier), { password: PASSWORD })).rejects.toThrow(/Compressed payloads are not supported/);
+    await expect(stageWorkspaceBackup(directory(), encryptedPayload(directory(), payload, "XYZ-WORKSPACE-1\n"), { password: PASSWORD })).rejects.toThrow(/not a supported encrypted workspace backup/);
   });
 
   it("still restores an archive from a release that exported hook tokens, without installing them", async () => {
@@ -696,6 +704,25 @@ describe("encrypted full workspace backups", () => {
     writeFileSync(join(root, "workspaces", "other", "notes.md"), "theirs");
     symlinkSync(join(root, "workspaces", "other", "notes.md"), join(project, "borrowed.md"));
     await expect(createWorkspaceBackup(root, { password: PASSWORD })).rejects.toThrow(/user-created symbolic link/);
+  });
+
+  it("leaves out a link that points into the secret folder or at installed packages, like the folders themselves", async () => {
+    const root = directory();
+    const workspace = join(root, "workspaces", "ws");
+    mkdirSync(join(workspace, ".perseva-secrets"), { recursive: true });
+    mkdirSync(join(workspace, "node_modules", "left-pad"), { recursive: true });
+    writeFileSync(join(workspace, ".perseva-secrets", "stripe"), "sk_live_canary");
+    writeFileSync(join(workspace, "node_modules", "left-pad", "index.js"), "module.exports = 1;");
+    writeFileSync(join(workspace, "notes.md"), "kept");
+    const kind = process.platform === "win32" ? "junction" : "dir";
+    symlinkSync(".perseva-secrets", join(workspace, "keep"), kind);
+    symlinkSync(join(".perseva-secrets", "stripe"), join(workspace, "one-key"));
+    symlinkSync("node_modules", join(workspace, "packages"), kind);
+    const exported = await createWorkspaceBackup(root, { password: PASSWORD });
+    const target = directory();
+    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
+    const data = join(target, ".backups", staged.id, "staged", "data", "workspaces", "ws");
+    expect(readdirSync(data).sort()).toEqual(["notes.md"]);
   });
 
   it("leaves out node_modules and links in conversation work folders, and says so", async () => {

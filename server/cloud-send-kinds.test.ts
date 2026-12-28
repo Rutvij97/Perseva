@@ -79,7 +79,7 @@ describe("what a move compares", () => {
 
 describe("My Cloud takes a routine", () => {
   it("under its own id, switched off, with its finished runs, this computer's folder named as its own, and as its owner's", async () => {
-    const cloud = mkdtempSync(join(tmpdir(), "omb-kinds-"));
+    const cloud = mkdtempSync(join(tmpdir(), "psv-kinds-"));
     const held = routinesHeld();
     const d = deps(cloud, { routines: () => held });
     const runs = [run("run-1", "completed"), run("run-2", "running"), run("run-3", "failed", { routineId: "r9" })];
@@ -133,7 +133,7 @@ describe("My Cloud takes an app event", () => {
 
 describe("My Cloud takes a webhook and a call", () => {
   it("a webhook gets an address and a secret of its own there and starts off; taken again, it keeps them and its switch", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-kinds-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-kinds-"));
     const here = new WebhookManager({ file: join(dir, "here.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
     const there = new WebhookManager({ file: join(dir, "there.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
     const made = here.create({ name: "Orders", prompt: "File it.", botId: "b1" });
@@ -152,7 +152,7 @@ describe("My Cloud takes a webhook and a call", () => {
   });
 
   it("a scheduled call starts unscheduled until it is switched on there", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-kinds-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-kinds-"));
     const calls = new CalendarCallManager({ file: join(dir, "calls.json"), botExists: (id) => id === "b1" });
     const call = { id: "c1", name: "Sync", description: "", botIds: ["b1"], schedule: { type: "daily" as const, time: "10:00", weekdays: [1] }, durationMinutes: 30,
       attachments: [], nextRunAt: 999, createdAt: 1, updatedAt: 2 };
@@ -180,14 +180,14 @@ describe("My Cloud sets a bot's move-only fields", () => {
   });
 
   it("this computer answers a bot's record with its own name, which a Perseva that moves is named for when the place it goes keeps its own (email 1a1c22b6)", async () => {
-    const before = process.env.OMB_ENVIRONMENT_LABEL;
-    process.env.OMB_ENVIRONMENT_LABEL = "Amits-MacBook-Pro.local";
+    const before = process.env.PSV_ENVIRONMENT_LABEL;
+    process.env.PSV_ENVIRONMENT_LABEL = "Amits-MacBook-Pro.local";
     try {
       const answer = await ask(deps("/data"), "GET", `?key=${encodeURIComponent("bot:b1")}`);
       expect(answer).toMatchObject({ status: 200, body: { computer: "Amits-MacBook-Pro" } });
       expect((await ask(deps("/data"), "PUT", "", { v: 1, key: "bot:b1", dataDir: HERE, record: { pinned: true }, computer: "x".repeat(121) })).status).toBe(400);
     } finally {
-      if (before === undefined) delete process.env.OMB_ENVIRONMENT_LABEL; else process.env.OMB_ENVIRONMENT_LABEL = before;
+      if (before === undefined) delete process.env.PSV_ENVIRONMENT_LABEL; else process.env.PSV_ENVIRONMENT_LABEL = before;
     }
   });
 });

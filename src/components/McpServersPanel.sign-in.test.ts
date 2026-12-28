@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", () => ({
@@ -14,7 +13,7 @@ vi.mock("@/state/store", () => ({
 import { McpServersPanel } from "./McpServersPanel";
 
 const FLOW = "00000000-0000-4000-8000-000000000000";
-const AUTHORIZE = "https://auth.example.test/authorize?client_id=omb";
+const AUTHORIZE = "https://auth.example.test/authorize?client_id=psv";
 const lusha = { name: "lusha", type: "http", url: "https://mcp.example.test", headerKeys: [], enabled: true, auth: "needs-sign-in" };
 
 let root: Root;
@@ -25,7 +24,6 @@ const signIn = () => [...host.querySelectorAll("button")].find((candidate) => ca
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  setLocale("en");
   api.mockReset();
   api.mockImplementation((path: string, init?: RequestInit) => {
     if (path === "/api/mcp/servers") return Promise.resolve({ servers: [lusha] });

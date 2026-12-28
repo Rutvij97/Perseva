@@ -100,6 +100,9 @@ export interface AppFrameHostOptions {
   log?(params: unknown): void;
   /** The frame fills its container and the page scrolls inside it: the size the View reports is ignored. */
   fill?: boolean;
+  /** The frame loaded a second document and was removed. Its sandbox cannot stop it from navigating itself, and the page
+   * it lands on would speak through the same window; a frame the page moved reloads its own document the same way. */
+  replaced?(): void;
 }
 
 export interface AppFrameHost {
@@ -115,7 +118,7 @@ export interface AppFrameHost {
   destroy(): void;
 }
 
-const PARKED_ID = "omb-app-frames-leaving";
+const PARKED_ID = "psv-app-frames-leaving";
 
 function parkingPlace(doc: Document): HTMLElement {
   const existing = doc.getElementById(PARKED_ID);
@@ -180,6 +183,13 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
   });
   const onMessage = (event: MessageEvent) => bridge.handleMessage({ source: event.source, data: event.data });
   win?.addEventListener("message", onMessage);
+  let loads = 0;
+  const onLoad = () => {
+    if (++loads < 2 || gone) return;
+    destroy();
+    options.replaced?.();
+  };
+  iframe.addEventListener("load", onLoad);
   // The router listens before the frame can speak: it loads on insertion.
   iframe.srcdoc = doc.srcdoc;
   container.appendChild(iframe);
@@ -187,6 +197,7 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
   const destroy = () => {
     if (gone) return;
     gone = true;
+    iframe.removeEventListener("load", onLoad);
     win?.removeEventListener("message", onMessage);
     bridge.dispose();
     engagement.dispose();

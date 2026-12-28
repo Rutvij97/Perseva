@@ -4,6 +4,7 @@ import { z } from "zod";
 import { writeFileAtomic } from "../atomic.ts";
 import { exactRequest, requestKey } from "./key.ts";
 import { ELEMENT_TOOLS, KEPT_ARGS, KEY_TOOLS, flipsToggle, holdsPersonWords, recipeFitsRequest, unsafeStep, windowScoped, type Recipe } from "./rules.ts";
+import { keepDamagedState } from "../damaged-state.ts";
 
 export const MAX_RECIPES = 200;
 export const UNUSED_MS = 60 * 24 * 60 * 60 * 1000;
@@ -83,6 +84,7 @@ export class RecipeStore {
     try {
       parsed = JSON.parse(readFileSync(this.path(botId), "utf8"));
     } catch {
+      keepDamagedState(this.path(botId));
       return { recipes: [] };
     }
     if (typeof parsed !== "object" || parsed === null) return { recipes: [] };

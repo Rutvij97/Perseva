@@ -29,6 +29,13 @@ describe("the harness's own rules", () => {
     for (const tool of ["goal_open", "goal_items", "goal_finish"]) expect(GOAL_RULES).toContain(tool);
   });
 
+  it("speaks of run_command only to a bot that can leave a command running", () => {
+    const how = (leavesCommandsRunning: boolean) => ruleParts({ leavesCommandsRunning }).find((part) => part.id === "core-how-you-work")!.text;
+    expect(how(true)).toContain("start it with run_command");
+    expect(how(false)).not.toContain("run_command");
+    expect(how(false)).toContain("Never sleep or poll in a loop.");
+  });
+
   it("name the question tool by the name the bot's AI has for it", () => {
     const asking = (bot?: { askTool?: string | null }) => ruleParts(bot).find((part) => part.id === "core-asking")!.text;
     expect(asking()).toBe(ASKING);
@@ -130,7 +137,7 @@ describe("the parts on skills and on a run an automation started", () => {
 
   it("has a run an automation started say how it ended with a tool, never by set words", () => {
     expect(AUTOMATION_REPLY).not.toMatch(/NOTHING NEW|NEEDS INPUT/);
-    for (const said of ["report_result", "nothing_new", "status failed", "ask_requester"]) expect(AUTOMATION_REPLY).toContain(said);
+    for (const said of ["report_result", "nothing_new", "status failed", "ask_requester", "could not tell from what you read"]) expect(AUTOMATION_REPLY).toContain(said);
     expect(AUTOMATION_REPLY.length).toBeLessThanOrEqual(AUTOMATION_REPLY_BUDGET);
   });
 

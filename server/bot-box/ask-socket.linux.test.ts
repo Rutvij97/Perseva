@@ -13,9 +13,9 @@ import { defaultCodeRoots } from "./box.ts";
 import { detectBox } from "./detect.ts";
 import { bwrapArgs, planBox } from "./plan.ts";
 
-const detection = detectBox({ env: { ...process.env, OMB_BOT_BOX: "1" } });
+const detection = detectBox({ env: { ...process.env, PSV_BOT_BOX: "1" } });
 const available = detection.box === "bwrap" && detection.tools !== null;
-const root = mkdtempSync(join(tmpdir(), "omb-box-ask-"));
+const root = mkdtempSync(join(tmpdir(), "psv-box-ask-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const home = join(root, "home"), dataDir = join(home, ".perseva"), cwd = join(dataDir, "task-workspaces", "bot-a", "t-1");

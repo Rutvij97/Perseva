@@ -4,7 +4,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { introStaged, stageIntro, useWelcomingBot } from "@/lib/default-bot";
-import { setLocale } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 
 const f = vi.hoisted(() => ({ state: {} as { bots: Bot[]; instances: unknown[] }, dispatch: vi.fn(), landed: vi.fn(), onDone: vi.fn(), onLeave: vi.fn(), reduced: true }));
@@ -50,7 +49,6 @@ const patches = () => f.dispatch.mock.calls.map(([action]) => action).filter((ac
 beforeEach(() => {
   vi.useFakeTimers();
   HTMLElement.prototype.animate = vi.fn(() => ({ onfinish: null, oncancel: null, cancel() {} }) as unknown as Animation);
-  setLocale("en");
   f.dispatch.mockReset();
   f.landed.mockReset();
   f.onDone.mockReset();

@@ -8,7 +8,7 @@ import { WEBHOOK_KEY_FILE, WebhookManager, type WebhookManagerOptions } from "./
 const dirs: string[] = [];
 
 function harness() {
-  const dir = mkdtempSync(join(tmpdir(), "omb-webhooks-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-webhooks-"));
   dirs.push(dir);
   const file = join(dir, "webhooks.json");
   let now = new Date("2026-08-16T10:00:00.000Z").getTime();
@@ -195,6 +195,29 @@ describe("WebhookManager", () => {
 
     const reloaded = new WebhookManager(h.options);
     expect(reloaded.list()[0]).not.toHaveProperty("durationMinutes");
+  });
+
+  it("starts confined, runs confined until its owner says otherwise, and leaves one saved before the setting as it was", () => {
+    const h = harness();
+    const { webhook, secret } = create(h.manager);
+    expect(webhook.confined).toBe(true);
+    h.manager.receive(webhook.endpointId, secret, { payload: {}, deliveryId: "evt-1" });
+    expect(h.queued[0]).toMatchObject({ confined: true });
+    // A change that does not name the setting keeps it.
+    expect(h.manager.update(webhook.id, { name: "Renamed" })?.confined).toBe(true);
+    expect(h.manager.update(webhook.id, { confined: false })?.confined).toBe(false);
+    h.manager.receive(webhook.endpointId, secret, { payload: {}, deliveryId: "evt-2" });
+    expect(h.queued[1]).toMatchObject({ confined: false });
+    expect(new WebhookManager(h.options).list()[0]?.confined).toBe(false);
+
+    const saved = JSON.parse(readFileSync(h.file, "utf8")) as { webhooks: Array<Record<string, unknown>> };
+    delete saved.webhooks[0]!.confined;
+    writeFileSync(h.file, JSON.stringify(saved));
+    const before = new WebhookManager(h.options);
+    expect(before.list()[0]).not.toHaveProperty("confined");
+    expect(before.update(webhook.id, { name: "Still as it was" })).not.toHaveProperty("confined");
+    before.receive(webhook.endpointId, secret, { payload: {}, deliveryId: "evt-3" });
+    expect(h.queued[2]).toMatchObject({ confined: false });
   });
 
   it("turns an authenticated delivery into a queued, untrusted-data task", () => {

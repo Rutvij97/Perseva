@@ -1,12 +1,12 @@
 name: ${COMPOSE_PROJECT_NAME:-perseva-podman}
 services:
-  omb:
+  psv:
     build:
       context: ../..
       dockerfile: deploy/podman/Containerfile
       args:
         ENGINES: ${ENGINES:-}
-    image: localhost/perseva-podman:${OMB_IMAGE_TAG:-local}
+    image: localhost/perseva-podman:${PSV_IMAGE_TAG:-local}
     # Collects exited browser processes; Chrome's shared memory as on the
     # desktop containers (docs/browser-packaging.md, "Process hygiene").
     init: true
@@ -18,19 +18,19 @@ services:
     # dynamically allocated, loopback-only desktop ports on that same host.
     network_mode: host
     volumes:
-      - ${OMB_DATA_ROOT:?Run setup.sh first}:${OMB_DATA_ROOT}
-      - ${PODMAN_SOCKET:?Run setup.sh first}:/run/omb-podman.sock
+      - ${PSV_DATA_ROOT:?Run setup.sh first}:${PSV_DATA_ROOT}
+      - ${PODMAN_SOCKET:?Run setup.sh first}:/run/psv-podman.sock
     environment:
-      HOME: ${OMB_DATA_ROOT}
-      OMB_DATA_DIR: ${OMB_DATA_ROOT}/.perseva
-      OMB_STATIC_DIR: /app/dist
-      CONTAINER_HOST: unix:///run/omb-podman.sock
-      OMB_PORT: ${OMB_PORT:-8799}
-      OMB_WEBHOOK_PORT: ${OMB_WEBHOOK_PORT:-8800}
-      OMB_PUBLIC_URL: ${OMB_PUBLIC_URL:-http://localhost:8080}
-      OMB_WEBHOOK_PUBLIC_URL: ${OMB_PUBLIC_URL:-http://localhost:8080}
+      HOME: ${PSV_DATA_ROOT}
+      PSV_DATA_DIR: ${PSV_DATA_ROOT}/.perseva
+      PSV_STATIC_DIR: /app/dist
+      CONTAINER_HOST: unix:///run/psv-podman.sock
+      PSV_PORT: ${PSV_PORT:-8799}
+      PSV_WEBHOOK_PORT: ${PSV_WEBHOOK_PORT:-8800}
+      PSV_PUBLIC_URL: ${PSV_PUBLIC_URL:-http://localhost:8080}
+      PSV_WEBHOOK_PUBLIC_URL: ${PSV_PUBLIC_URL:-http://localhost:8080}
     healthcheck:
-      test: [CMD-SHELL, 'curl -fsS http://127.0.0.1:$$OMB_PORT/api/health | grep -q perseva']
+      test: [CMD-SHELL, 'curl -fsS http://127.0.0.1:$$PSV_PORT/api/health | grep -q perseva']
       interval: 15s
       timeout: 5s
       start_period: 30s
@@ -40,13 +40,13 @@ services:
     restart: unless-stopped
     network_mode: host
     depends_on:
-      omb:
+      psv:
         condition: service_healthy
     environment:
-      OMB_HTTP_PORT: ${OMB_HTTP_PORT:-8080}
-      OMB_PORT: ${OMB_PORT:-8799}
-      OMB_WEBHOOK_PORT: ${OMB_WEBHOOK_PORT:-8800}
-      OMB_HTTPS_HOST: ${OMB_HTTPS_HOST:-https-disabled.invalid}
+      PSV_HTTP_PORT: ${PSV_HTTP_PORT:-8080}
+      PSV_PORT: ${PSV_PORT:-8799}
+      PSV_WEBHOOK_PORT: ${PSV_WEBHOOK_PORT:-8800}
+      PSV_HTTPS_HOST: ${PSV_HTTPS_HOST:-https-disabled.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

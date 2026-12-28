@@ -2,6 +2,7 @@
 // computer's installation mints a code for the Cloud's installation, which then acts as the same Composio user. With the
 // person's own Composio project, the Cloud saves the same key and user. A Cloud whose own apps are already connected
 // keeps them: each app connected here is then connected there once.
+import { earlierForm } from "../shared/earlier-names.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -25,7 +26,10 @@ export interface ComposioIdentity {
 const meSchema = z.object({ installationId: z.string().min(1), user: z.string().regex(/^[0-9a-f]{24}$/u).optional(), shared: z.boolean().optional() });
 const IDENTITY_TTL_MS = 10 * 60_000;
 const APPS_TTL_MS = 10 * 60_000;
-const ownDigest = (userId: string) => createHash("sha256").update(`omb-composio-own:${userId}`).digest("hex").slice(0, 24);
+// Security: the label is the one these digests have always been made with, in its earlier spelling. A byte changed in
+// it changes every digest, and two installations are told apart or together by comparing them.
+const OWN_LABEL = earlierForm("psv-composio-own:");
+const ownDigest = (userId: string) => createHash("sha256").update(`${OWN_LABEL}${userId}`).digest("hex").slice(0, 24);
 
 let identity: { token: string; at: number; value: { installationId: string; user?: string; shared: boolean } } | null = null;
 let apps: { key: string; at: number; slugs: string[] } | null = null;

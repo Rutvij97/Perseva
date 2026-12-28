@@ -32,10 +32,10 @@ describe("a tailnet share's configuration", () => {
 
   it("reads the environment perseva serve --tailscale sets", () => {
     expect(tailnetShareFromEnv({})).toBeNull();
-    expect(tailnetShareFromEnv({ OMB_TAILNET_NAME: NAME, OMB_TAILNET_ADDRESSES: "100.101.102.103, fd7a:115c:a1e0::1" }))
+    expect(tailnetShareFromEnv({ PSV_TAILNET_NAME: NAME, PSV_TAILNET_ADDRESSES: "100.101.102.103, fd7a:115c:a1e0::1" }))
       .toEqual({ name: NAME, addresses: ["100.101.102.103", "fd7a:115c:a1e0::1"] });
-    expect(tailnetShareFromEnv({ OMB_TAILNET_NAME: NAME })).toEqual({ name: NAME, addresses: "interface" });
-    expect(tailnetShareFromEnv({ OMB_TAILNET_NAME: NAME, OMB_TAILNET_SERVED: `https://${NAME}` })).toEqual({ name: NAME, served: `https://${NAME}` });
+    expect(tailnetShareFromEnv({ PSV_TAILNET_NAME: NAME })).toEqual({ name: NAME, addresses: "interface" });
+    expect(tailnetShareFromEnv({ PSV_TAILNET_NAME: NAME, PSV_TAILNET_SERVED: `https://${NAME}` })).toEqual({ name: NAME, served: `https://${NAME}` });
   });
 });
 

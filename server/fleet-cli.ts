@@ -1,4 +1,5 @@
 // Runs fleet.ts plans as root with fixed argument lists, or prints them for a root shell; never a shell command from user input.
+import { keptUnder } from "../shared/earlier-names.ts";
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
 import { posix } from "node:path";
@@ -346,8 +347,8 @@ export function planFleetAction(input: FleetInput, deps: FleetDeps): FleetStep[]
       assertManagedWorkspace(workspace);
       const models = managedOpenRouterModels(input.openrouterModels);
       const env = deps.readText(posix.join(layout.instancesDir, `${input.slug}.env`)) ?? "";
-      const portal = /^OMB_ADMIN_URL=(.+)$/m.exec(env)?.[1];
-      if (!portal || !env.split("\n").includes(`OMB_ADMIN_WORKSPACE=${input.slug}`)) throw new Error("workspace has no trusted portal configuration; operator recovery is required");
+      const portal = /^PSV_ADMIN_URL=(.+)$/m.exec(env)?.[1];
+      if (!portal || !env.split("\n").includes(`PSV_ADMIN_WORKSPACE=${input.slug}`)) throw new Error("workspace has no trusted portal configuration; operator recovery is required");
       try { const url = new URL(portal); if (url.protocol !== "https:" || url.origin !== portal) throw new Error(); }
       catch { throw new Error("workspace portal configuration is invalid; operator recovery is required"); }
       const file = posix.join(workspaceHome(layout, input.slug), ".config", "opencode", "opencode.json");
@@ -357,7 +358,7 @@ export function planFleetAction(input: FleetInput, deps: FleetDeps): FleetStep[]
       try { const parsed: unknown = JSON.parse(raw ?? "null"); if (!object(parsed)) throw new Error(); config = parsed; }
       catch { throw new Error("managed OpenRouter configuration is missing or invalid; operator recovery is required"); }
       const providers = config.provider;
-      const managed = object(providers) ? providers[MANAGED_OPENROUTER] : undefined;
+      const managed = object(providers) ? keptUnder(MANAGED_OPENROUTER, (id) => providers[id]) : undefined;
       const options = object(managed) ? managed.options : undefined;
       if (!object(managed) || managed.npm !== "@ai-sdk/openai-compatible" || !object(options) || options.baseURL !== `${portal}/api/gateway/${input.slug}/openrouter/v1` || typeof options.apiKey !== "string" || !/^[!-~]+$/.test(options.apiKey)) {
         throw new Error("managed OpenRouter configuration does not match the workspace portal; operator recovery is required");
@@ -394,7 +395,7 @@ export function planFleetAction(input: FleetInput, deps: FleetDeps): FleetStep[]
       return deletePlan({ registry, slug: input.slug, keepData: input.keepData, layout }).steps;
     }
     case "upgrade":
-      return upgradePlan({ registry: loadRegistry(layout, deps), source: process.env.OMB_FLEET_PACKAGE ?? "" });
+      return upgradePlan({ registry: loadRegistry(layout, deps), source: process.env.PSV_FLEET_PACKAGE ?? "" });
     case "list":
       return [];
   }

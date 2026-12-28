@@ -5,13 +5,13 @@
 //   node --experimental-strip-types scripts/demo-world.ts <work dir>
 //
 // Writes <work dir>/info.json ({ url, port, bots }) once staged and waits until <work dir>/stop exists. Then serve the
-// page with `OMB_PORT=<port> OMB_UI_PORT=5199 pnpm exec vite` and capture it with the pinned test browser
+// page with `PSV_PORT=<port> PSV_UI_PORT=5199 pnpm exec vite` and capture it with the pinned test browser
 // (`set viewport 1440 900 2`).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
-const { launchVerificationServer, runControlOmb } = await import(join(ROOT, "scripts", "control-omb.ts"));
+const { launchVerificationServer, runControlPsv } = await import(join(ROOT, "scripts", "control-psv.ts"));
 
 const work = process.argv[2];
 if (!work) throw new Error("name a work folder");
@@ -56,7 +56,7 @@ const api = async (method: string, path: string, body?: unknown) => {
   try { parsed = text ? JSON.parse(text) : null; } catch { parsed = text; }
   return { status: response.status, body: parsed };
 };
-const control = (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
+const control = (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const log: string[] = [];
 const note = (line: string) => { log.push(line); writeFileSync(join(work, "log.txt"), log.join("\n") + "\n"); };

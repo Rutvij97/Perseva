@@ -12,8 +12,8 @@ import { ListenerOwnership } from "./ownership.ts";
 import { allowList, REFUSAL_TEXT, refusalFor, type BrowserEgressConfig, type EgressHost, type EgressRules, type Refusal } from "./policy.ts";
 import { opensReddit, REDDIT_REFUSAL, refusesReddit } from "./reddit.ts";
 
-/** The server (and its fallbacks), webhooks, the desktop client relay, the companion, its control page and its
- * private origin, the Vite dev server and the Local VM's noVNC. */
+/** The server (and its fallbacks), webhooks, three ports earlier desktop versions listened on, the Vite dev server and
+ * the Local VM's noVNC. */
 const DEFAULT_PORTS = [8979, 18979, 28979, 8980, 18980, 28980, 8978, 18978, 28978, 8810, 8811, 8812, 5199, 6080,
   // A server install's own default, and the ports the product this one was forked from uses on a desktop: a bot's
   // browser here must not reach that app's local server either, when both run on one computer.
@@ -21,7 +21,7 @@ const DEFAULT_PORTS = [8979, 18979, 28979, 8980, 18980, 28980, 8978, 18978, 2897
 const FLEET_WORKSPACES = 100;
 /** A server's edge, Caddy's admin API, and the workspaces a fleet host runs side by side (server and webhooks). */
 const SERVER_PORTS = [8080, 2019, ...Array.from({ length: FLEET_WORKSPACES }, (_, n) => FLEET_FIRST_PORT + FLEET_PORT_STRIDE * n).flatMap((port) => [port, port + 1])];
-const PORT_ENV = ["OMB_PORT", "OMB_WEBHOOK_PORT", "OMB_COMPANION_PORT", "OMB_CONTROL_PORT"];
+const PORT_ENV = ["PSV_PORT", "PSV_WEBHOOK_PORT", "PSV_CONTROL_PORT"];
 const DEVTOOLS_SCAN_MS = 2_000;
 const NOTICE_LIMIT = 20;
 const NOTICE_SHOWN = 3;
@@ -45,8 +45,8 @@ subscribe("tracing:net.server.listen:asyncEnd", (message) => {
   if (address && typeof address === "object") processPorts.add(address.port);
 });
 
-/** The desktop app's own listeners (the companion and its gateway, the client relay), sent each time they change over
- * Electron's private utility-process port; plain Node has none. */
+/** The desktop app's own listeners, sent each time they change over Electron's private utility-process port; plain
+ * Node has none. */
 let reportedPorts = new Set<number>();
 let hearingReports = false;
 

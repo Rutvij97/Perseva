@@ -470,7 +470,7 @@ describe("ApprovalCard tool-call kinds", () => {
       ["think", "think"],
       ["other", "take an action"],
       ["tool", "use a tool"],
-      ["mcp__ogb__computer_batch", "computer batch"],
+      ["mcp__psv__computer_batch", "computer batch"],
     ];
     for (const [tool, phrase] of cases) {
       const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage(tool) }));
@@ -481,9 +481,9 @@ describe("ApprovalCard tool-call kinds", () => {
   it("names the custom MCP server a tool comes from, and stays quiet about the app's own servers", () => {
     const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage("mcp__github__create_issue") }));
     expect(html).toContain("Scout wants to github · create issue");
-    const own = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage("mcp__ogb__computer_batch") }));
+    const own = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage("mcp__psv__computer_batch") }));
     expect(own).toContain("Scout wants to computer batch");
-    expect(own).not.toContain("ogb");
+    expect(own).not.toContain("psv");
     const underscored = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage("mcp__my_server__create_issue") }));
     expect(underscored).toContain("Scout wants to my_server · create issue");
     const email = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: kindMessage("mcp__email__EMAIL_SEND_MESSAGE") }));

@@ -49,9 +49,9 @@ describe("fleet naming", () => {
 describe("rendered files", () => {
   it("renders one template unit for every workspace, hardened and parameterised by slug", () => {
     const unit = templateUnit({ node: "/usr/bin/node", script: "/usr/lib/node_modules/perseva/cli.js", layout });
-    expect(unit).toContain("User=omb-%i");
+    expect(unit).toContain("User=psv-%i");
     expect(unit).toContain("EnvironmentFile=/etc/perseva/instances/%i.env");
-    expect(unit).toContain("ExecStart=/usr/bin/node /usr/lib/node_modules/perseva/cli.js serve --port ${OMB_PORT} --data-dir ${OMB_DATA_DIR} --public-url ${OMB_PUBLIC_URL} --label %i --no-pair");
+    expect(unit).toContain("ExecStart=/usr/bin/node /usr/lib/node_modules/perseva/cli.js serve --port ${PSV_PORT} --data-dir ${PSV_DATA_DIR} --public-url ${PSV_PUBLIC_URL} --label %i --no-pair");
     for (const line of ["PrivateTmp=yes", "NoNewPrivileges=yes", "ProtectSystem=strict", "ReadWritePaths=/var/lib/perseva/%i"]) expect(unit).toContain(line);
     expect(templateUnit({ node: "/usr/bin/node", script: "/src/server/cli.ts", layout })).toContain("--experimental-strip-types /src/server/cli.ts");
   });
@@ -72,14 +72,14 @@ describe("rendered files", () => {
       { slug: "acme", host: "acme.x", port: 8810, webhookPort: 8811, status: "running", createdAt: "" },
     ]);
     expect(rules).toContain("add table inet perseva\nflush table inet perseva");
-    expect(rules.indexOf("omb-acme")).toBeLessThan(rules.indexOf("omb-globex"));
-    expect(rules).toContain("oif lo tcp dport { 8810, 8811 } meta skuid != { omb-acme, caddy, root } reject");
+    expect(rules.indexOf("psv-acme")).toBeLessThan(rules.indexOf("psv-globex"));
+    expect(rules).toContain("oif lo tcp dport { 8810, 8811 } meta skuid != { psv-acme, caddy, root } reject");
     expect(fenceRules([])).not.toContain("reject");
     const incomplete: FleetWorkspace = { slug: "pending", host: "pending.x", port: 8830, webhookPort: 8831, status: "provisioning", createdAt: "" };
-    expect(fenceRules([incomplete])).not.toContain("omb-pending");
-    expect(fenceRules([{ ...incomplete, accountCreated: true }])).toContain("omb-pending");
-    expect(fenceRules([{ ...incomplete, status: "error", accountCreated: true }])).toContain("omb-pending");
-    expect(fenceRules([{ ...incomplete, status: "retained" }])).toContain("omb-pending");
+    expect(fenceRules([incomplete])).not.toContain("psv-pending");
+    expect(fenceRules([{ ...incomplete, accountCreated: true }])).toContain("psv-pending");
+    expect(fenceRules([{ ...incomplete, status: "error", accountCreated: true }])).toContain("psv-pending");
+    expect(fenceRules([{ ...incomplete, status: "retained" }])).toContain("psv-pending");
   });
 
   it("serves a running workspace and answers 503 for a suspended one", () => {
@@ -96,8 +96,8 @@ describe("rendered files", () => {
 
   it("writes the environment, the first config and the sign-in edits the server reads live", () => {
     const workspace: FleetWorkspace = { slug: "acme", host: "acme.agentada.cc", port: 8810, webhookPort: 8811, status: "running", createdAt: "" };
-    expect(instanceEnv({ workspace, dataDir: "/var/lib/perseva/acme/.perseva", licenseKey: "omb1.k" })).toBe(
-      "OMB_DATA_DIR=/var/lib/perseva/acme/.perseva\nOMB_PORT=8810\nOMB_WEBHOOK_PORT=8811\nOMB_PUBLIC_URL=https://acme.agentada.cc\nOMB_LICENSE_KEY=omb1.k\n",
+    expect(instanceEnv({ workspace, dataDir: "/var/lib/perseva/acme/.perseva", licenseKey: "psv1.k" })).toBe(
+      "PSV_DATA_DIR=/var/lib/perseva/acme/.perseva\nPSV_PORT=8810\nPSV_WEBHOOK_PORT=8811\nPSV_PUBLIC_URL=https://acme.agentada.cc\nPSV_LICENSE_KEY=psv1.k\n",
     );
     expect(JSON.parse(initialConfig({ admins: ["ada@example.test"], members: ["@acme.test"], anthropicKey: "sk-ant-x", monthlyCapUsd: 50 }))).toEqual({
       signIn: { admins: ["ada@example.test"], members: ["@acme.test"] }, anthropic: { key: "sk-ant-x" }, budgets: { monthlyUsd: 50 },
@@ -124,7 +124,7 @@ describe("plans", () => {
     const { steps, registry } = initPlan({ domain: "AgentAda.cc", node: "/usr/bin/node", script: "/usr/lib/node_modules/perseva/cli.js", layout });
     expect(registry).toEqual({ version: 1, domain: "agentada.cc", nextPort: 8810, workspaces: {} });
     expect(writesOf(steps)).toEqual(["/etc/perseva/fleet.json", "/etc/systemd/system/perseva@.service", "/etc/perseva/fence.nft", "/etc/systemd/system/perseva-fence.service"]);
-    expect(steps.find((step) => step.kind === "append-once")).toEqual({ kind: "append-once", path: "/etc/caddy/Caddyfile", line: "import /etc/caddy/omb.d/*.caddy" });
+    expect(steps.find((step) => step.kind === "append-once")).toEqual({ kind: "append-once", path: "/etc/caddy/Caddyfile", line: "import /etc/caddy/psv.d/*.caddy" });
     expect(argvOf(steps)).toEqual(["systemctl daemon-reload", "systemctl enable --now perseva-fence.service", "systemctl reload caddy"]);
     expect(() => initPlan({ domain: "not a domain", node: "n", script: "s", layout })).toThrow("domain name");
     const withAgent = initPlan({ domain: "agentada.cc", node: "/usr/bin/node", script: "/usr/lib/node_modules/perseva/cli.js", operator: "perseva", layout });
@@ -138,7 +138,7 @@ describe("plans", () => {
 
   it("creates a workspace as its own account with private data, a fenced port, a unit and a site", () => {
     const registry = emptyRegistry("agentada.cc");
-    const plan = createPlan({ registry, slug: "acme", seed: { admins: ["ada@example.test"], members: [] }, licenseKey: "omb1.k", memoryMax: "1G", now, layout });
+    const plan = createPlan({ registry, slug: "acme", seed: { admins: ["ada@example.test"], members: [] }, licenseKey: "psv1.k", memoryMax: "1G", now, layout });
     expect(plan.workspace).toEqual({ slug: "acme", host: "acme.agentada.cc", port: 8810, webhookPort: 8811, status: "running", createdAt: now.toISOString() });
     expect(plan.registry.nextPort).toBe(8820);
     const checkpoints = plan.steps.flatMap((step) => step.kind === "write" && step.path === layout.registryFile ? [JSON.parse(step.content)] : []);
@@ -152,14 +152,14 @@ describe("plans", () => {
     expect(plan.steps[2]).toMatchObject({ kind: "write", path: layout.registryFile });
     expect(checkpoints.every((checkpoint) => checkpoint.nextPort === 8820)).toBe(true);
     expect(argvOf(plan.steps)).toEqual([
-      "useradd --system --create-home --home-dir /var/lib/perseva/acme --shell /usr/sbin/nologin --user-group omb-acme",
+      "useradd --system --create-home --home-dir /var/lib/perseva/acme --shell /usr/sbin/nologin --user-group psv-acme",
       "nft -f /etc/perseva/fence.nft",
       "systemctl daemon-reload",
       "systemctl enable --now perseva@acme.service",
       "systemctl reload caddy",
     ]);
     const config = plan.steps.find((step) => step.kind === "write" && step.path.endsWith("/acme/.perseva/config.json"));
-    expect(config).toMatchObject({ mode: 0o600, owner: "omb-acme" });
+    expect(config).toMatchObject({ mode: 0o600, owner: "psv-acme" });
     const env = plan.steps.find((step) => step.kind === "write" && step.path === "/etc/perseva/instances/acme.env");
     expect(env).toMatchObject({ mode: 0o600 });
     // root keeps the environment file: it carries the licence key
@@ -186,10 +186,10 @@ describe("plans", () => {
     const kept = deletePlan({ registry: resumed.registry, slug: "acme", keepData: true, layout });
     expect(kept.registry.workspaces.acme).toMatchObject({ status: "retained", port: 8810 });
     expect(argvOf(kept.steps).some((argv) => argv.startsWith("userdel"))).toBe(false);
-    expect(argvOf(deletePlan({ registry: resumed.registry, slug: "acme", keepData: false, layout }).steps)).toContain("userdel --remove omb-acme");
+    expect(argvOf(deletePlan({ registry: resumed.registry, slug: "acme", keepData: false, layout }).steps)).toContain("userdel --remove psv-acme");
     expect(() => deletePlan({ registry: kept.registry, slug: "acme", keepData: true, layout })).toThrow("operator recovery");
     expect(() => createPlan({ registry: kept.registry, slug: "acme", seed: { admins: ["a@b.test"], members: [] }, layout })).toThrow("already exists");
-    expect(fenceRules(Object.values(kept.registry.workspaces))).toContain("omb-acme");
+    expect(fenceRules(Object.values(kept.registry.workspaces))).toContain("psv-acme");
     for (const status of ["provisioning", "error", "retained"] as const) {
       const incomplete = { ...created.registry, workspaces: { acme: { ...created.workspace, status } } };
       expect(() => resumePlan({ registry: incomplete, slug: "acme", layout })).toThrow("operator recovery");
@@ -199,7 +199,7 @@ describe("plans", () => {
     const two = createPlan({ registry: created.registry, slug: "globex", seed: { admins: ["g@x.test"], members: [] }, now, layout }).registry;
     const afterSuspend = suspendPlan({ registry: two, slug: "globex", layout }).registry;
     expect(argvOf(upgradePlan({ registry: afterSuspend, source: "/root/perseva-0.2.0.tgz" }))).toEqual(["npm install -g /root/perseva-0.2.0.tgz", "systemctl restart perseva@acme.service"]);
-    for (const source of ["", "  ", "--prefix=/x"]) expect(() => upgradePlan({ registry: afterSuspend, source })).toThrow("OMB_FLEET_PACKAGE");
+    for (const source of ["", "  ", "--prefix=/x"]) expect(() => upgradePlan({ registry: afterSuspend, source })).toThrow("PSV_FLEET_PACKAGE");
   });
 
   it("seeds only the trusted portal gateway and reserves the portal hostname", () => {
@@ -207,10 +207,10 @@ describe("plans", () => {
     const seed = { admins: ["owner@example.test"], members: [], portalUrl: "https://admin.example.test", anthropicUrl: "https://admin.example.test/api/gateway/acme/anthropic", anthropicKey: "workspace-scoped-token" };
     const plan = createPlan({ registry, slug: "acme", seed, now, layout });
     const env = plan.steps.find((step) => step.kind === "write" && step.path.endsWith("/acme.env"));
-    expect(env).toMatchObject({ mode: 0o600, content: expect.stringContaining("OMB_ADMIN_URL=https://admin.example.test\nOMB_ADMIN_WORKSPACE=acme") });
+    expect(env).toMatchObject({ mode: 0o600, content: expect.stringContaining("PSV_ADMIN_URL=https://admin.example.test\nPSV_ADMIN_WORKSPACE=acme") });
     expect(env).not.toHaveProperty("owner");
     const config = plan.steps.find((step) => step.kind === "write" && step.path.endsWith("/config.json"));
-    expect(config).toMatchObject({ owner: "omb-acme", content: expect.stringContaining('"url": "https://admin.example.test/api/gateway/acme/anthropic"') });
+    expect(config).toMatchObject({ owner: "psv-acme", content: expect.stringContaining('"url": "https://admin.example.test/api/gateway/acme/anthropic"') });
     for (const portalUrl of ["http://admin.example.test", "https://admin.example.test/", "https://user:secret@admin.example.test", "https://admin.example.test/path"]) {
       expect(() => createPlan({ registry, slug: "acme", seed: { ...seed, portalUrl }, layout })).toThrow("HTTPS origin");
     }
@@ -221,22 +221,22 @@ describe("plans", () => {
 
   it("renders privileged steps but never recommends root writes through tenant paths", () => {
     const lines = describeSteps([
-      { kind: "mkdir", path: "/var/lib/perseva/acme/.perseva", mode: 0o700, owner: "omb-acme" },
-      { kind: "write", path: "/var/lib/perseva/acme/.perseva/config.json", content: "secret", mode: 0o600, owner: "omb-acme" },
-      { kind: "write", path: "/etc/perseva/instances/acme.env", content: "OMB_PORT=8810\n", mode: 0o600 },
-      { kind: "run", argv: ["useradd", "--comment", "Acme Inc", "omb-acme"], why: "the account" },
-      { kind: "append-once", path: "/etc/caddy/Caddyfile", line: "import /etc/caddy/omb.d/*.caddy" },
+      { kind: "mkdir", path: "/var/lib/perseva/acme/.perseva", mode: 0o700, owner: "psv-acme" },
+      { kind: "write", path: "/var/lib/perseva/acme/.perseva/config.json", content: "secret", mode: 0o600, owner: "psv-acme" },
+      { kind: "write", path: "/etc/perseva/instances/acme.env", content: "PSV_PORT=8810\n", mode: 0o600 },
+      { kind: "run", argv: ["useradd", "--comment", "Acme Inc", "psv-acme"], why: "the account" },
+      { kind: "append-once", path: "/etc/caddy/Caddyfile", line: "import /etc/caddy/psv.d/*.caddy" },
       { kind: "note", text: "done" },
     ]);
     expect(lines).toEqual([
-      "# Create /var/lib/perseva/acme/.perseva mode 700 as omb-acme (use fleet --yes; never root chown on tenant paths)",
-      "# Write /var/lib/perseva/acme/.perseva/config.json mode 600 as omb-acme (use fleet --yes; tenant content omitted)",
-      "cat > /etc/perseva/instances/acme.env <<'OMB_EOF'",
-      "OMB_PORT=8810",
-      "OMB_EOF",
+      "# Create /var/lib/perseva/acme/.perseva mode 700 as psv-acme (use fleet --yes; never root chown on tenant paths)",
+      "# Write /var/lib/perseva/acme/.perseva/config.json mode 600 as psv-acme (use fleet --yes; tenant content omitted)",
+      "cat > /etc/perseva/instances/acme.env <<'PSV_EOF'",
+      "PSV_PORT=8810",
+      "PSV_EOF",
       "chmod 600 /etc/perseva/instances/acme.env",
-      "useradd --comment 'Acme Inc' omb-acme   # the account",
-      "grep -qxF 'import /etc/caddy/omb.d/*.caddy' /etc/caddy/Caddyfile || printf '\\n%s\\n' 'import /etc/caddy/omb.d/*.caddy' >> /etc/caddy/Caddyfile",
+      "useradd --comment 'Acme Inc' psv-acme   # the account",
+      "grep -qxF 'import /etc/caddy/psv.d/*.caddy' /etc/caddy/Caddyfile || printf '\\n%s\\n' 'import /etc/caddy/psv.d/*.caddy' >> /etc/caddy/Caddyfile",
       "# done",
     ]);
   });
@@ -246,14 +246,14 @@ describe("plans", () => {
     const registry = emptyRegistry("example.test");
     const plan = createPlan({ registry, slug: "acme", seed, layout });
     const config = plan.steps.find((step) => step.kind === "write" && step.path.endsWith("/opencode.json"));
-    expect(config).toMatchObject({ owner: "omb-acme", mode: 0o600 });
+    expect(config).toMatchObject({ owner: "psv-acme", mode: 0o600 });
     expect(config?.kind === "write" && JSON.parse(config.content)).toEqual({ provider: { [MANAGED_OPENROUTER]: {
       npm: "@ai-sdk/openai-compatible", name: "Managed OpenRouter",
       options: { baseURL: seed.openrouterUrl, apiKey: seed.openrouterKey }, models: { "anthropic/claude-sonnet-4": { name: "anthropic/claude-sonnet-4" } },
     } } });
     expect(plan.steps.filter((step) => step.kind === "mkdir" && step.path.includes("/.config"))).toEqual([
-      { kind: "mkdir", path: "/var/lib/perseva/acme/.config", mode: 0o700, owner: "omb-acme" },
-      { kind: "mkdir", path: "/var/lib/perseva/acme/.config/opencode", mode: 0o700, owner: "omb-acme" },
+      { kind: "mkdir", path: "/var/lib/perseva/acme/.config", mode: 0o700, owner: "psv-acme" },
+      { kind: "mkdir", path: "/var/lib/perseva/acme/.config/opencode", mode: 0o700, owner: "psv-acme" },
     ]);
     expect(JSON.parse(initialConfig(seed)).defaultModelSelection).toEqual({ instanceId: "opencodeGo", model: `${MANAGED_OPENROUTER}/anthropic/claude-sonnet-4` });
     expect(JSON.parse(initialConfig({ ...seed, openrouterDefault: false, anthropicKey: "other-scoped-token" }))).not.toHaveProperty("defaultModelSelection");

@@ -1,12 +1,13 @@
 // Per-bot workspaces (~/.perseva/workspaces/<botId>/) that double as file-based memory.
-import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, rmSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { alwaysCore, isExpired, isMemoryDate, parseMemoryEntries, untilMark, withoutExpired, withoutSuperseded, type MemoryEntryLine } from "./memory-entries.ts";
-import { parseTopicHeader, readTopicHead, renderTopicIndex } from "./memory-topics.ts";
+import { parseTopicHeader, renderTopicIndex, TOPIC_HEAD_BYTES } from "./memory-topics.ts";
 import { indexMemoryFile, indexedMemoryFiles, recallMemory, removeMemoryFile, type MemoryHit, type SearchMode } from "./message-db.ts";
 import { redactSecretsInText } from "./redact.ts";
+import { openedWithin } from "./regular-file.ts";
 
 import { DATA_DIR } from "./config.ts";
 
@@ -111,6 +112,42 @@ export function readMemoryOnlyFromRegularFilesWhen(when: () => boolean): void {
  * that something appended megabytes to from being read whole, and held, on every turn. */
 export const MEMORY_PROMPT_READ_BYTES = 512 * 1024;
 
+/** The bot folder a path is in, or null for a path that is in none. */
+function ownWorkspaceOf(path: string): string | null {
+  const within = relative(WORKSPACES_DIR, path), first = within.split(sep)[0];
+  return !first || first === ".." || isAbsolute(within) ? null : join(WORKSPACES_DIR, first);
+}
+
+/**
+ * Writes a file of a bot's own folder, or removes it with `text` null. Where bots are boxed a bot can put a link where
+ * `memory/` or `memory/log/` was at any moment, a check of the folder included, and the write would land in whatever
+ * the link names: another bot's memory. So the folder is opened without following a link, what was opened is checked to
+ * be inside the bot's own, and the file is reached through that opening, which no later swap changes.
+ */
+export function writeOwnFile(botId: string, path: string, text: string | null): void {
+  const root = workspaceDir(botId), file = join(root, path), dir = dirname(file);
+  const act = (target: string): void => (text === null ? rmSync(target, { force: true }) : writeFileAtomic(target, text, { mode: 0o600 }));
+  if (!regularMemoryFilesOnly()) return act(file);
+  let fd: number;
+  try {
+    fd = openSync(dir, constants.O_RDONLY | constants.O_DIRECTORY | (constants.O_NOFOLLOW ?? 0));
+  } catch (error) {
+    if (text === null && (error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw Object.assign(new Error(`not a folder: ${dir}`), { code: "EINVAL" });
+  }
+  try {
+    const opened = `/proc/self/fd/${fd}`;
+    let real: string | null = null;
+    try { real = readlinkSync(opened); } catch { /* no such name here: only Linux boxes bots */ }
+    if (real === null) return act(file);
+    const own = realpathSync(root);
+    if (real !== own && !real.startsWith(own + sep)) throw Object.assign(new Error(`not the bot's own folder: ${dir}`), { code: "EINVAL" });
+    act(join(opened, basename(file)));
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** `atMost` is for a reader that only shows the text: one that writes the file back must read all of it. */
 export function readMemoryText(path: string, atMost?: number): string {
   const regular = regularMemoryFilesOnly();
@@ -121,7 +158,9 @@ export function readMemoryText(path: string, atMost?: number): string {
   const fd = openSync(path, constants.O_RDONLY | (regular ? (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0) : 0));
   try {
     const stat = fstatSync(fd);
-    if (regular && !stat.isFile()) throw Object.assign(new Error(`not a regular file: ${path}`), { code: "EINVAL" });
+    // The folder can become a link between its check and the open: what was opened is checked to be the bot's own.
+    const own = regular ? ownWorkspaceOf(path) : null;
+    if (regular && (!stat.isFile() || (own !== null && !openedWithin(fd, path, own)))) throw Object.assign(new Error(`not a regular file: ${path}`), { code: "EINVAL" });
     if (atMost === undefined || stat.size <= atMost) return readFileSync(fd, "utf8");
     const head = Buffer.allocUnsafe(atMost);
     // A character cut in half at the bound decodes as U+FFFD; it goes.
@@ -214,7 +253,7 @@ export function writeMemoryFile(botId: string, text: string): void {
   ensureWorkspace(botId);
   // Atomic: the bot's own file tools and the next prompt read this file from other processes.
   // Redacted where every server-side write funnels: memory re-enters every prompt and travels in backups.
-  writeFileAtomic(join(workspaceDir(botId), "MEMORY.md"), redactSecretsInText(text), { mode: 0o600 });
+  writeOwnFile(botId, "MEMORY.md", redactSecretsInText(text));
   indexWrittenMemoryFile(botId, "MEMORY.md");
 }
 
@@ -482,7 +521,7 @@ export function rewriteMemoryLogs(botId: string, rewrite: (text: string) => stri
     }
     const next = rewrite(text);
     if (next === text) continue;
-    writeFileAtomic(join(dir, name), next, { mode: 0o600 });
+    writeOwnFile(botId, join("memory", MEMORY_LOG_DIR, name), next);
     indexWrittenMemoryFile(botId, `memory/${MEMORY_LOG_DIR}/${name}`);
     changed += 1;
   }
@@ -508,7 +547,7 @@ export function appendMemoryLog(botId: string, text: string, opts: MemoryUpdateO
     // Only a day with no log yet starts empty: a log that is there but could not be read just now is not written over.
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") return { ok: false, code: "invalid", error: "Today's log could not be read just now, so nothing was added to it. Try again." };
   }
-  writeFileAtomic(path, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${line}\n`, { mode: 0o600 });
+  writeOwnFile(botId, relativePath, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${line}\n`);
   indexWrittenMemoryFile(botId, relativePath);
   return { ok: true, file: relativePath, line };
 }
@@ -517,7 +556,7 @@ export function writeMemoryLog(botId: string, name: string, text: string): void 
   if (!LOG_FILE_NAME.test(name)) throw new Error("invalid log name");
   const dir = join(ensureWorkspace(botId), "memory", MEMORY_LOG_DIR);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  writeFileAtomic(join(dir, name), redactSecretsInText(text), { mode: 0o600 });
+  writeOwnFile(botId, join("memory", MEMORY_LOG_DIR, name), redactSecretsInText(text));
   indexWrittenMemoryFile(botId, `memory/${MEMORY_LOG_DIR}/${name}`);
 }
 
@@ -569,8 +608,24 @@ export function listMemoryTopics(botId: string): Array<{ name: string; bytes: nu
 export function writeMemoryTopic(botId: string, name: string, text: string): void {
   if (!isMemoryTopicName(name)) throw new Error("invalid topic name");
   ensureWorkspace(botId);
-  writeFileAtomic(join(workspaceDir(botId), "memory", name), redactSecretsInText(text), { mode: 0o600 });
+  writeOwnFile(botId, join("memory", name), redactSecretsInText(text));
   indexWrittenMemoryFile(botId, `memory/${name}`);
+}
+
+export function removeMemoryTopic(botId: string, name: string): void {
+  if (!isMemoryTopicName(name)) throw new Error("invalid topic name");
+  writeOwnFile(botId, join("memory", name), null);
+  removeMemoryFile(botId, `memory/${name}`);
+}
+
+/** The start of a topic file, where its header is. Read as the whole file is: a bot can swap the file for a link or a
+ * pipe between the listing and this read, and neither is followed or waited on. */
+export function readMemoryTopicHead(botId: string, name: string): string {
+  try {
+    return readMemoryText(join(workspaceDir(botId), "memory", name), TOPIC_HEAD_BYTES);
+  } catch {
+    return "";
+  }
 }
 
 export function readMemoryTopic(botId: string, name: string): string | null {
@@ -600,14 +655,13 @@ export const MEMORY_ROUTING_GUIDANCE =
   " title, a one-line description, and aliases — the other words someone might use for the topic — because notes are found by matching words.";
 
 export function memoryTopicIndex(botId: string): string {
-  const dir = join(workspaceDir(botId), "memory");
-  return renderTopicIndex(listMemoryTopics(botId).map((topic) => ({ name: topic.name, header: parseTopicHeader(readTopicHead(join(dir, topic.name))) })));
+  return renderTopicIndex(listMemoryTopics(botId).map((topic) => ({ name: topic.name, header: parseTopicHeader(readMemoryTopicHead(botId, topic.name)) })));
 }
 
 export const REMEMBER_AND_FORGET =
   " When the person asks you to remember something, save it now with memory_update append, one fact per call, as a plain statement about them, then confirm in one short line what changes for them (\"Short answers from now on, and times in India time.\")." +
   " A fact that comes up while they ask for something else: keep it if it will matter later, and say nothing about keeping it. Do what they asked, and never open with \"Noted\", \"Saved\" or \"Got it\"." +
-  " When they ask you to forget something, call memory_update with action forget and a few words that name it, once per thing: it removes it from your notes, your topic notes and About me, and it is not learned again. Then confirm in one plain line what you forgot." +
+  " When they ask you to forget something, call memory_update with action forget and a few words that name it, once per thing: it removes it from your notes, About me and your department's shared notes, and it is not learned again. Then confirm in one plain line, without repeating it." +
   " A standing preference meant for all their bots (where reminders go, how replies should sound) is saved once with memory_update action prefer: one line in their About me, which every bot reads. Never pass it on to each bot.";
 
 const NOTES_IN_RESULT =

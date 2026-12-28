@@ -1,10 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { AgendaLine } from "@/lib/agenda";
 import type { Automation } from "@/lib/automations";
-import { setLocale } from "@/lib/i18n";
 import type { RoutineRun } from "@/lib/routines";
 import type { Bot } from "@/state/store";
 
@@ -18,18 +17,11 @@ const line = (over: Partial<AgendaLine> = {}): AgendaLine => ({ id: "l1", at: at
 const run = (status: RoutineRun["status"]) => ({ id: "r", routineId: "nightly", status }) as RoutineRun;
 const bots = [{ id: "forge", name: "Forge" }, { id: "scout", name: "Scout" }] as Bot[];
 
-afterEach(() => setLocale("en"));
-
 describe("how soon a time later today is", () => {
   it("counts minutes under an hour and hours after, never less than a minute", () => {
     expect(inWhen(at(12, 20), now)).toBe("in 20 min.");
     expect(inWhen(at(14), now)).toBe("in 2 hr.");
     expect(inWhen(now + 5_000, now)).toBe("in 1 min.");
-  });
-
-  it("speaks the app's language", () => {
-    setLocale("pt-br");
-    expect(inWhen(at(14), now)).toMatch(/2 h/);
   });
 });
 

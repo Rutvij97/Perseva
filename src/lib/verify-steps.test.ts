@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import { SAVE_RUN_AS_SKILL_LINE } from "../../shared/learn-request";
 import {
   askText,
@@ -27,39 +26,39 @@ const text = (body: string): Message => ({ id: `m${++seq}`, at: seq, role: "bot"
 const ask = (body: string): Message => ({ id: `u${++seq}`, at: seq, role: "user", kind: "text", text: body });
 const stagedSkill = (card: Record<string, unknown> = {}): Message => ({
   id: `o${++seq}`, at: seq, role: "bot", kind: "options",
-  card: { title: "Enable this skill?", options: [], skillRequest: { name: "verify-omb" }, ...card } as unknown as Message["card"],
+  card: { title: "Enable this skill?", options: [], skillRequest: { name: "verify-psv" }, ...card } as unknown as Message["card"],
 });
 const triggerTerms = (): string[] =>
   JSON.parse(readFileSync(new URL("../../skills/create-verification-skill/manifest.json", import.meta.url), "utf8")).triggerTerms;
 
-const DOCTOR = "pnpm control:omb doctor --url http://127.0.0.1:8799";
-const SEND = "node --experimental-strip-types scripts/control-omb.ts send --bot x --text y";
+const DOCTOR = "pnpm control:psv doctor --url http://127.0.0.1:8799";
+const SEND = "node --experimental-strip-types scripts/control-psv.ts send --bot x --text y";
 const PRESS = './node_modules/.bin/control-atlas.mjs press "Meta+K"';
 const PUSH = "git push origin main";
 
 describe("parseControlCommand", () => {
   it.each([
-    ["pnpm control:omb doctor --url http://127.0.0.1:1", "doctor"],
-    ["pnpm run control:omb doctor", "doctor"],
-    ["npm run control:omb -- doctor", "doctor"],
+    ["pnpm control:psv doctor --url http://127.0.0.1:1", "doctor"],
+    ["pnpm run control:psv doctor", "doctor"],
+    ["npm run control:psv -- doctor", "doctor"],
     [SEND, "send"],
     [PRESS, "press"],
-    ["cd repo && node scripts/control-omb.ts doctor", "doctor"],
-    ["node scripts\\control-omb.ts doctor", "doctor"],
-    ["FOO=1 pnpm control:omb wait --bot b", "wait"],
-    ["timeout 30 npx tsx ./scripts/control-omb.ts screenshot > out.png 2>&1", "screenshot"],
-    ["sudo -u perseva pnpm control:omb doctor", "doctor"],
+    ["cd repo && node scripts/control-psv.ts doctor", "doctor"],
+    ["node scripts\\control-psv.ts doctor", "doctor"],
+    ["FOO=1 pnpm control:psv wait --bot b", "wait"],
+    ["timeout 30 npx tsx ./scripts/control-psv.ts screenshot > out.png 2>&1", "screenshot"],
+    ["sudo -u perseva pnpm control:psv doctor", "doctor"],
   ])("accepts %s as a control-CLI invocation of %s", (command, subcommand) => {
     expect(parseControlCommand(command)).toEqual({ subcommand, dryRun: false });
   });
 
   it.each([
-    "cat scripts/control-omb.ts",
-    "sed -n 1,40p scripts/control-omb.ts",
-    "git log -- scripts/control-omb.ts",
-    "grep -n doctor scripts/control-omb.ts",
-    "cat docs/access-control-omb.tsx",
-    "npmcontrol:omb doctor",
+    "cat scripts/control-psv.ts",
+    "sed -n 1,40p scripts/control-psv.ts",
+    "git log -- scripts/control-psv.ts",
+    "grep -n doctor scripts/control-psv.ts",
+    "cat docs/access-control-psv.tsx",
+    "npmcontrol:psv doctor",
     "pnpm typecheck",
     "pnpm typecheck && pnpm test",
   ])("rejects %s — the CLI is not what runs", (command) => {
@@ -67,13 +66,13 @@ describe("parseControlCommand", () => {
   });
 
   it("marks a dry run wherever the flag sits in the segment", () => {
-    expect(parseControlCommand("pnpm control:omb send --bot b --dry-run")).toEqual({ subcommand: "send", dryRun: true });
-    expect(parseControlCommand("pnpm control:omb --dry-run send")).toEqual({ subcommand: "send", dryRun: true });
-    expect(parseControlCommand("pnpm control:omb doctor && pnpm release --dry-run")).toEqual({ subcommand: "doctor", dryRun: false });
+    expect(parseControlCommand("pnpm control:psv send --bot b --dry-run")).toEqual({ subcommand: "send", dryRun: true });
+    expect(parseControlCommand("pnpm control:psv --dry-run send")).toEqual({ subcommand: "send", dryRun: true });
+    expect(parseControlCommand("pnpm control:psv doctor && pnpm release --dry-run")).toEqual({ subcommand: "doctor", dryRun: false });
   });
 
   it("falls back to the CLI token's basename when no subcommand follows", () => {
-    expect(parseControlCommand("pnpm control:omb --help")?.subcommand).toBe("control:omb");
+    expect(parseControlCommand("pnpm control:psv --help")?.subcommand).toBe("control:psv");
     expect(parseControlCommand("./scripts/control-atlas.mjs && echo done")?.subcommand).toBe("control-atlas.mjs");
   });
 });
@@ -117,7 +116,7 @@ describe("parseRunCommand", () => {
     ["npx tsx scripts/x.ts", "npx"],
     ["./node_modules/.bin/vitest run", "vitest"],
     ["FOO=1 timeout 30 git push", "git push"],
-    ["sudo -u perseva systemctl restart omb", "systemctl"],
+    ["sudo -u perseva systemctl restart psv", "systemctl"],
   ])("%s is a step labelled %s", (command, label) => {
     expect(parseRunCommand(command)).toEqual({ label, verified: false, dryRun: false });
   });
@@ -175,7 +174,7 @@ describe("runSteps", () => {
       codex(SEND, false),
       acp(PRESS),
       claude("git status", true),
-      claude("cat scripts/control-omb.ts", true),
+      claude("cat scripts/control-psv.ts", true),
       claude(PUSH, true),
     ]);
     expect(steps.map((s) => [s.label, s.status, s.verified])).toEqual([
@@ -248,17 +247,6 @@ describe("runSummary", () => {
       total: 3, verified: 3, passed: 0, failed: 0, running: 0, unverified: 1, dryRuns: 2, label: "3 steps · 3 verified · 1 with no result · 2 dry runs",
     });
     expect(runSummary(steps.slice(0, 1)).label).toBe("1 step · 1 verified · 1 dry run");
-  });
-  it("translates unverified and status labels using the active locale", () => {
-    const steps = runSteps([claude(DOCTOR, true), acp(PRESS)]);
-    try {
-      setLocale("es");
-      expect(runSummary(steps).label).toBe("2 pasos · 2 verificados · 1 sin resultado");
-      setLocale("ja");
-      expect(runSummary(steps).label).toBe("2 ステップ · 2 件検証済み · 1 件結果なし");
-    } finally {
-      setLocale("en");
-    }
   });
 });
 

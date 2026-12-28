@@ -57,7 +57,7 @@ function runner(responses: Record<string, string | Error>) {
 }
 
 it("recognizes only a durable VM workspace directory as prior provisioning evidence", () => {
-  const root = mkdtempSync(join(tmpdir(), "omb-vm-workspace-"));
+  const root = mkdtempSync(join(tmpdir(), "psv-vm-workspace-"));
   const target = { ...perBotLocalVmTarget("workspace-fixture"), workspaceDir: join(root, "workspace") };
   try {
     expect(localVmWorkspaceExists(target)).toBe(false);
@@ -944,8 +944,8 @@ describe("Cua integration", () => {
     expect(connection.args.at(-3)).toBe("podman");
     expect(connection.args.at(-2)).toBe(CONTAINER);
     expect(connection.args.at(-1)).toBe(CUA_SOCKET);
-    expect(connection.env).toEqual({ ELECTRON_RUN_AS_NODE: "1", OMB_DRIVER_SAVED: SAVED_DRIVER_PATH });
-    expect(containerComputerMcp("podman", undefined, undefined, true).env).toMatchObject({ OMB_DRIVER_ASLEEP: "1" });
+    expect(connection.env).toEqual({ ELECTRON_RUN_AS_NODE: "1", PSV_DRIVER_SAVED: SAVED_DRIVER_PATH });
+    expect(containerComputerMcp("podman", undefined, undefined, true).env).toMatchObject({ PSV_DRIVER_ASLEEP: "1" });
   });
 
   it("builds an exact, checksum-verified Cua Driver 0.37.0 image", () => {

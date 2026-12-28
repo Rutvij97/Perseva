@@ -3,7 +3,6 @@ import { createElement, Fragment } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 
 const fx = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
@@ -61,7 +60,6 @@ function paste(input: HTMLInputElement, text: string) {
 }
 
 beforeEach(() => {
-  setLocale("en");
   fx.api.mockReset();
   fx.dispatch.mockReset();
   fx.dispatch.mockImplementation((action: { type: string; config?: Record<string, unknown> }) => {

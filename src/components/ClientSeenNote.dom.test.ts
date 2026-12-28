@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientPerson, ClientShare } from "@/lib/clients";
-import { setLocale } from "@/lib/i18n";
 
 const world = vi.hoisted(() => ({ admin: true as boolean | null, people: [] as unknown[], fails: false, reads: 0 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => world.admin }));
@@ -20,7 +19,6 @@ let container: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  setLocale("en");
   Object.assign(world, { admin: true, people: [], fails: false, reads: 0 });
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
 });

@@ -117,13 +117,13 @@ export function loadEnvironmentId(dataDir: string): string {
 let stamp: string | undefined;
 /** This server's release and, on a Cloud, its image: what it runs changes with either, the engines' CLIs included. */
 export function buildStamp(): string {
-  stamp ??= [serverVersion(), process.env.OMB_CLOUD_IMAGE?.trim()].filter(Boolean).join(" ");
+  stamp ??= [serverVersion(), process.env.PSV_CLOUD_IMAGE?.trim()].filter(Boolean).join(" ");
   return stamp;
 }
 
 /** The desktop's own version, else the bundle's package.json (scripts/bundle-server.mjs), else the checkout's. */
 export function serverVersion(root = SERVER_ROOT): string {
-  const fromEnv = process.env.OMB_APP_VERSION?.trim();
+  const fromEnv = process.env.PSV_APP_VERSION?.trim();
   if (fromEnv) return fromEnv;
   for (const file of [join(root, "package.json"), join(root, "..", "package.json")]) {
     try {
@@ -137,12 +137,12 @@ export function serverVersion(root = SERVER_ROOT): string {
 
 export type ServerInstall = "npx" | "global" | "docker" | "source";
 
-/** How this server was started: the Docker image (OMB_CLI_PREFIX, or Docker's own /.dockerenv), a checkout, npx, or a
+/** How this server was started: the Docker image (PSV_CLI_PREFIX, or Docker's own /.dockerenv), a checkout, npx, or a
  * global install. */
 export function serverInstall(env: NodeJS.ProcessEnv = process.env, script = process.argv[1] ?? "", docker = () => existsSync("/.dockerenv")): ServerInstall {
   const prefix = cliPrefix(env, script);
   if (prefix.includes("docker") || docker()) return "docker";
-  if (prefix === "pnpm omb" || script.endsWith(".ts")) return "source";
+  if (prefix === "pnpm psv" || script.endsWith(".ts")) return "source";
   return prefix === "npx perseva" ? "npx" : "global";
 }
 
@@ -153,7 +153,7 @@ export const OWNER_LENDING = Object.freeze({ sharedComputers: true, lendingDetai
 export function environmentDescriptor(input: { environmentId: string; desktopManaged: boolean; emailSignIn?: boolean; sharedComputers?: boolean; ownHome?: boolean; label?: string }): EnvironmentDescriptor {
   return {
     environmentId: input.environmentId,
-    label: input.label?.trim() || process.env.OMB_ENVIRONMENT_LABEL?.trim() || process.env.OMB_SERVER_NAME?.trim() || hostname(),
+    label: input.label?.trim() || process.env.PSV_ENVIRONMENT_LABEL?.trim() || process.env.PSV_SERVER_NAME?.trim() || hostname(),
     platform: process.platform,
     version: serverVersion(),
     capabilities: {

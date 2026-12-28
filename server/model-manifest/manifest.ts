@@ -20,7 +20,7 @@ import { parseModelManifest, type ManifestEngine, type ManifestPrice, type Model
 export function modelManifestUrl(repository: string): string {
   return repository ? `https://raw.githubusercontent.com/${repository}/main/server/model-manifest/model-manifest.json` : "";
 }
-export const MANIFEST_DISABLE_ENV = "OMB_DISABLE_MODEL_MANIFEST_FETCH";
+export const MANIFEST_DISABLE_ENV = "PSV_DISABLE_MODEL_MANIFEST_FETCH";
 export const MANIFEST_TTL_MS = 60 * 60 * 1000;
 /** A file host's CDN caches about this long, so a shorter window buys nothing. */
 export const MANIFEST_ON_DEMAND_TTL_MS = 5 * 60 * 1000;

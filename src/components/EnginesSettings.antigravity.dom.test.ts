@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot, InstanceInfo } from "@/state/store";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({ state: { instances: [] as InstanceInfo[], bots: [] as Bot[], config: {} as Record<string, unknown> }, posts: [] as Array<{ path: string; body: unknown }> }));
 vi.mock("@/state/store", async (original) => ({
@@ -33,7 +32,6 @@ function google(instanceId: string, displayName: string, authenticated: boolean)
 let container: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  setLocale("en");
   fixture.state = { instances: [google("antigravity", "Google Gemini", true)], bots: [], config: {} };
   fixture.posts = [];
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);

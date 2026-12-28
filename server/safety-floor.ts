@@ -90,7 +90,7 @@ const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", 
  * `^` and PowerShell with a backtick, so a backslash there is an ordinary character. */
 function lex(source: string, windows: boolean): Reading {
   const commands: Command[] = [];
-  const heredocs: Array<{ end: string; tabs: boolean }> = [];
+  const heredocs: Array<{ end: string; tabs: boolean; literal: boolean }> = [];
   let bare = "";
   let at = 0;
   let nesting = 0;
@@ -161,6 +161,8 @@ function lex(source: string, windows: boolean): Reading {
     let token = 0;
     let next: "argument" | "write" | "read" | "heredoc" | "heredoc-tabs" = "argument";
     let depth = 0;
+    // Whether any part of the word in hand was quoted or escaped: a heredoc's body is plain text only after such a delimiter.
+    let literal = false;
 
     const add = (text: string) => {
       if (word === null) {
@@ -175,8 +177,9 @@ function lex(source: string, windows: boolean): Reading {
         command.words.push(word);
         command.starts.push(wordAt);
       } else if (next === "write") command.writes.push(word);
-      else if (next !== "read") heredocs.push({ end: word, tabs: next === "heredoc-tabs" });
+      else if (next !== "read") heredocs.push({ end: word, tabs: next === "heredoc-tabs", literal });
       word = null;
+      literal = false;
       next = "argument";
     };
     const cut = (skip: number) => {
@@ -220,8 +223,31 @@ function lex(source: string, windows: boolean): Reading {
       }
       synced = false;
     };
+    /** `${name:-$(…)}` runs what its default holds: reads the substitutions between `from` and `to`. */
+    const insideBraces = (from: number, to: number, inDoubleQuotes: boolean) => {
+      if (!/\$\(|`/.test(source.slice(from, to))) return;
+      const resume = at;
+      at = from;
+      while (at < to) {
+        const c = source[at];
+        if (c === "\\") at += 2;
+        else if (c === "'" && !inDoubleQuotes) at = endOf("'", at + 1) + 1;
+        else if (c === "$") dollar(inDoubleQuotes);
+        else if (c === "`") {
+          at++;
+          nested("`");
+        } else at++;
+      }
+      if (at > to) synced = false;
+      at = resume;
+    };
     const dollar = (inDoubleQuotes: boolean): string => {
-      if (source[at + 1] !== "(") return variableAt(inDoubleQuotes);
+      if (source[at + 1] !== "(") {
+        const from = at;
+        const value = variableAt(inDoubleQuotes);
+        if (!windows && source[from + 1] === "{") insideBraces(from + 2, at - 1, inDoubleQuotes);
+        return value;
+      }
       at += 2;
       nested(")");
       return DYNAMIC;
@@ -238,13 +264,16 @@ function lex(source: string, windows: boolean): Reading {
       if (windows ? c === "^" || c === "`" : c === "\\") {
         // An escaped newline continues the line; anything else is itself.
         if (after !== "\n" && after !== undefined) add(after);
+        literal = true;
         at += 2;
       } else if (c === "'") {
+        literal = true;
         const end = endOf("'", at + 1);
         if (end === source.length) synced = false;
         add(source.slice(at + 1, end));
         at = end + 1;
       } else if (c === '"') {
+        literal = true;
         add("");
         at++;
         quoted();
@@ -260,16 +289,34 @@ function lex(source: string, windows: boolean): Reading {
       } else if (c === "\n") {
         cut(1);
         bare += c;
-        // A heredoc body is input, not commands.
+        // A heredoc body is input, not commands, except what `$(…)` and backticks run in it under an unquoted delimiter.
         for (const heredoc of heredocs.splice(0)) {
           let ended = false;
+          const bodyFrom = at;
+          let bodyTo = at;
           while (at < source.length && !ended) {
             const end = endOf("\n", at);
             const line = source.slice(at, end).replace(/\r$/, "");
+            bodyTo = at;
             at = Math.min(end + 1, source.length);
             ended = (heredoc.tabs ? line.replace(/^\t+/, "") : line) === heredoc.end;
           }
           if (!ended) synced = false;
+          else if (!heredoc.literal) {
+            const resume = at;
+            at = bodyFrom;
+            while (at < bodyTo) {
+              const inBody = source[at];
+              if (inBody === "\\") at += 2;
+              else if (inBody === "$") dollar(true);
+              else if (inBody === "`") {
+                at++;
+                nested("`");
+              } else at++;
+            }
+            if (at > bodyTo) synced = false;
+            at = resume;
+          }
         }
         command.from = command.to = at;
       } else if (c === "#" && word === null) at = endOf("\n", at);

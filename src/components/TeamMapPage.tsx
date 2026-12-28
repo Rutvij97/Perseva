@@ -274,7 +274,6 @@ const SENT_HIGHLIGHT_MS = 1_400;
 export function TeamMapPage() {
   const { state, dispatch } = useStore();
   const { dragProps } = useCaptionChrome();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const teamPeople = useTeamPeople();
   const admin = useOwnerOrAdmin();
   const reportsChart = useMapMode() === "people" && teamPeople !== null;
@@ -307,7 +306,7 @@ export function TeamMapPage() {
   const edges = useMemo(() => buildTeamMapEdges(bots, snapshot), [bots, snapshot]);
   const anyComputer = bots.some((bot) => bot.computer === "cloud" && bot.cloudBackend !== "vps") || computers.some((computer) => computer.section !== null);
   const { show: showComputers, loaded: computersChoiceLoaded, choose: setShowComputers } = useShowComputers(anyComputer);
-  const mapComputers = useMapComputers(!remoteClient && computersChoiceLoaded && showComputers);
+  const mapComputers = useMapComputers(computersChoiceLoaded && showComputers);
   const [taggedBotIds, setTaggedBotIds] = useState<string[]>([]);
   const [sent, setSent] = useState<{ botIds: string[]; key: number } | null>(null);
   const sentTimer = useRef<number | undefined>(undefined);
@@ -379,12 +378,12 @@ export function TeamMapPage() {
         </div>
         <span className="flex-1" />
         {view === "map" && teamPeople && <MapModeToggle />}
-        {view !== "map" && !remoteClient && admin !== false && <>
+        {view !== "map" && admin !== false && <>
           {/* A phone's pages make something new with the same round plus; a wider window has room for the words. */}
           <button type="button" data-team-new-bot onClick={() => dispatch({ type: "newBot" })} className="ui-button ui-button-primary max-md:hidden"><Plus size={15} aria-hidden="true" />{t("sidebar.newBotSimple")}</button>
           <button type="button" data-team-new-bot="phone" onClick={() => dispatch({ type: "newBot" })} aria-label={t("sidebar.newBotSimple")} title={t("sidebar.newBotSimple")} className={cn(PHONE_TOP_BUTTON, "md:hidden")}><Plus size={20} strokeWidth={2} aria-hidden="true" /></button>
         </>}
-        {view === "map" && !remoteClient && <div className="flex items-center gap-2">
+        {view === "map" && <div className="flex items-center gap-2">
           <button onClick={() => setShowComputers(!showComputers)} aria-pressed={showComputers} title={t("canvas.showComputersHint")}
             className="ui-button">
             <SwitchFace on={showComputers} />
@@ -409,20 +408,20 @@ export function TeamMapPage() {
         {error || refreshError}
         <button aria-label={t("common.close")} className="ui-icon-button ui-icon-button-sm" onClick={() => { setError(null); setRefreshError(null); }}><X size={14} /></button>
       </div>}
-      {view === "departments" && <TeamDepartments sections={sections} canManage={!remoteClient && admin !== false} onOpen={openBotChat}
+      {view === "departments" && <TeamDepartments sections={sections} canManage={admin !== false} onOpen={openBotChat}
         onInstructions={(section, label) => setContextEditor({ section, label })} onMemory={(section, label) => setMemoryEditor({ section, label })}
         onEditTeam={(section, rename) => setTeamEditor({ section, rename })} onDeleteTeam={setDeletingTeam} />}
       {view === "all" && <TeamAllBots sections={sections} onOpen={openBotChat} />}
       <div className={cn("relative flex min-h-0 flex-1", view !== "map" && "hidden")}>
       <div className="relative flex min-h-0 min-w-0 flex-1">
-      {reportsChart ? <TeamOrgChart bots={bots} /> : <TeamCanvas sections={sections} canManage={!remoteClient && admin !== false} onMove={requestMove} taggedBotIds={taggedBotIds} sent={sent} bottomInset={bots.length ? 96 : 0}
+      {reportsChart ? <TeamOrgChart bots={bots} /> : <TeamCanvas sections={sections} canManage={admin !== false} onMove={requestMove} taggedBotIds={taggedBotIds} sent={sent} bottomInset={bots.length ? 96 : 0}
         connectedBotIds={state.settingsOpen ? edges.flatMap((edge) => edge.sourceBotId === state.selectedId ? [edge.targetBotId] : edge.targetBotId === state.selectedId ? [edge.sourceBotId] : []) : []}
         onComputer={(bot) => openBotSettings(dispatch, "access", { botId: bot.id })}
-        computers={showComputers && computersChoiceLoaded && !remoteClient ? mapComputers.computers : undefined} computerFrames={mapComputers.frames}
+        computers={showComputers && computersChoiceLoaded ? mapComputers.computers : undefined} computerFrames={mapComputers.frames}
         onOpenComputer={(computer) => computer.kind === "team" ? setComputersOpen(true) : dispatch({ type: "toggleComputer", open: true, botId: computer.id })}
         teamComputers={Object.fromEntries(computers.filter((computer) => computer.section !== null).map((computer) => [computer.section!, { name: computer.name, state: computer.state }]))}
         onTeamComputer={() => setComputersOpen(true)}
-        onComputerDrop={(id, section) => { if (!remoteClient) { setComputersOpen(true); setComputerDrop({ id, section }); } }}
+        onComputerDrop={(id, section) => { setComputersOpen(true); setComputerDrop({ id, section }); }}
         onInstructions={(section, label) => setContextEditor({ section, label })}
         onMemory={(section, label) => setMemoryEditor({ section, label })}
         onEditTeam={(section, rename) => setTeamEditor({ section, rename })}
@@ -430,8 +429,8 @@ export function TeamMapPage() {
         isEmpty={(key) => ![...state.bots, ...state.groups].some((record) => record.section?.trim() === key)} />}
       {bots.length > 0 && <MapComposer bots={bots} teams={composerTeams} onTagged={setTaggedBotIds} onSent={acknowledgeSent} />}
       </div>
-      {!remoteClient && <CanvasComputers open={computersOpen} createRequest={createComputerRequest} drop={computerDrop} sections={sections}
-        onClose={() => setComputersOpen(false)} onDropHandled={clearComputerDrop} onChange={setComputers} />}
+      <CanvasComputers open={computersOpen} createRequest={createComputerRequest} drop={computerDrop} sections={sections}
+        onClose={() => setComputersOpen(false)} onDropHandled={clearComputerDrop} onChange={setComputers} />
       </div>
       {view === "map" && edges.length > 0 && <details className="shrink-0 border-t border-hairline/40 bg-panel px-6 py-3">
         <summary className="cursor-pointer text-[12px] text-ink-secondary">{t("canvas.whoHandsOn")} · {edges.length}</summary>

@@ -26,11 +26,6 @@ describe("what a push's changed files call for", () => {
     expect(names(["README.md", "docs/ci.md"])).toEqual([]);
   });
 
-  it("checks the catalogs only when one changed", () => {
-    expect(names(["src/locales/de.json"])).toContain("locale catalogs");
-    expect(names(["server/a.ts"])).not.toContain("locale catalogs");
-  });
-
   it("runs a guard only when a source it reads changed", () => {
     expect(guards(["server/index.ts"])).toEqual(["scripts/testing/file-size-ratchet.test.ts", "src/locales/vocabulary.test.ts"]);
     expect(guards(["scripts/release-ci.mjs"])).toEqual(["scripts/testing/file-size-ratchet.test.ts"]);
@@ -51,7 +46,7 @@ describe("the hook in a checkout without dependencies", () => {
   afterAll(async () => { for (const dir of dirs) await removeTempDir(dir); });
 
   function checkout() {
-    const dir = mkdtempSync(join(tmpdir(), "omb-pre-push-hook-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-pre-push-hook-"));
     dirs.push(dir);
     const repo = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
     repo("init", "-q");
@@ -73,7 +68,7 @@ describe("the hook in a checkout without dependencies", () => {
   it.skipIf(process.platform === "win32")("stays out of the way when skipped", () => {
     const { dir, hook } = checkout();
     writeFileSync(join(dir, "ignored"), "");
-    const run = spawnSync(hook, { cwd: dir, encoding: "utf8", input: "", timeout: 10_000, env: { ...process.env, OMB_SKIP_HOOKS: "1" } });
+    const run = spawnSync(hook, { cwd: dir, encoding: "utf8", input: "", timeout: 10_000, env: { ...process.env, PSV_SKIP_HOOKS: "1" } });
     expect(run.status).toBe(0);
     expect(run.stdout).toContain("skipped");
   });

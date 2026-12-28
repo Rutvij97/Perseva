@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { ledgerDay } from "./testing/ledger-day.ts";
 
 const OWNER_PRIVATE = "Owner only: the ceiling for this client is 500000";
@@ -23,7 +23,7 @@ async function world(env: NodeJS.ProcessEnv) {
   const outside = (await api("GET", "/api/webhooks")).body.ingress as { available: boolean; baseUrl: string };
   /** The client, coming in through the receiver that is reachable from outside: never the app's own port. */
   const client = (method: string, path: string, session?: string, body?: unknown) => call(outside.baseUrl, method, `/hooks/portal${path}`, body, session);
-  const control = (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
+  const control = (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>;
   return { fixture, api, client, control, outside, dataDir, url };
 }
 
@@ -60,7 +60,7 @@ it("a client is invited, chats with the bot in a confined room of their own, and
     expect(page.status).toBe(200);
     expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(page.headers.get("content-security-policy")).toMatch(/^default-src 'none'; script-src 'nonce-[^']+'; style-src 'nonce-[^']+'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'$/);
-    expect(html).toContain("<title>Mit Ihnen geteilt</title>");
+    expect(html).toContain("<title>Shared with you</title>");
     expect(html).not.toContain(token);
     expect(html).not.toMatch(/https?:\/\//);
 

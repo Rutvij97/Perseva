@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HOSTED_MCP_APPS, type HostedApp } from "@/lib/hosted-mcp-apps";
-import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({
   api: vi.fn(),
@@ -57,7 +56,6 @@ async function mount() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  setLocale("en");
   testRequest = null;
   servers = [];
   shown = () => true;

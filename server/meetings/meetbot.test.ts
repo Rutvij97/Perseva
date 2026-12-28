@@ -7,8 +7,16 @@ const config: MeetbotConfig = {
 };
 
 /** A call page that is in the meeting from the start, with scripted chat lines and a chat that can refuse. */
-function fakePage(options: { chatWorks?: boolean; chat?: Array<Array<{ key: string; from: string; text: string }>>; probes?: Array<Record<string, unknown>> } = {}) {
+function fakePage(options: { chatWorks?: boolean; composerGone?: boolean; neverPosts?: boolean; others?: Array<{ key: string; from: string; text: string }>; chat?: Array<Array<{ key: string; from: string; text: string }>>; probes?: Array<Record<string, unknown>> } = {}) {
   const sent: string[] = [];
+  let echoed = false;
+  // The bot's own lines show in the chat like anyone's; the scripted ones start once its first line has been read back.
+  const chatNow = () => {
+    if (options.others) return options.others;
+    const own = options.neverPosts || options.composerGone ? [] : sent.map((text, i) => ({ key: `own${i}`, from: "Ada (notes)", text }));
+    if (!echoed) { echoed = own.length > 0; return own; }
+    return [...own, ...(chats.shift() ?? [])];
+  };
   const chats = [...(options.chat ?? [])];
   const probes = [...(options.probes ?? [])];
   const inMeeting = { inMeeting: true, lobby: false, denied: false, removed: false, ended: false, blocked: false, others: 2, names: ["Alice", "Bob"] };
@@ -23,7 +31,7 @@ function fakePage(options: { chatWorks?: boolean; chat?: Array<Array<{ key: stri
       return true;
     }),
     enter: vi.fn(async () => {}),
-    op: vi.fn(async (a: { op: string }) => (a.op === "chat" ? chats.shift() ?? [] : a.op === "value" ? "" : true)),
+    op: vi.fn(async (a: { op: string }) => (a.op === "chat" ? chatNow() : a.op === "value" ? (options.composerGone ? null : "") : true)),
   };
   return { page: page as unknown as CallPage, sent };
 }
@@ -54,6 +62,29 @@ describe("the meeting bot's session", () => {
     expect(run.order.indexOf("consent")).toBeGreaterThan(-1);
     expect(run.order.indexOf("consent")).toBeLessThan(run.order.indexOf("capture"));
     expect(run.order.at(-1)).toBe("capture-stopped");
+  });
+
+  it("does not count the consent line as posted when the chat box is gone after typing", async () => {
+    const { page } = fakePage({ composerGone: true });
+    const run = parts(page);
+    expect(await runSession(run.session)).toBe("consent_failed");
+    expect(run.order).not.toContain("capture");
+  });
+
+  it("does not count the consent line as posted when the box empties and the line never shows in the chat", async () => {
+    const { page } = fakePage({ neverPosts: true });
+    const run = parts(page);
+    expect(await runSession(run.session)).toBe("consent_failed");
+    expect(run.order).not.toContain("capture");
+  });
+
+  it("does not take another attendee's copy of the consent line, whole or in part, for its own", async () => {
+    for (const text of [config.consent, config.consent.slice(0, 40)]) {
+      const { page } = fakePage({ others: [{ key: "x", from: "Mallory", text }] });
+      const run = parts(page);
+      expect(await runSession(run.session)).toBe("consent_failed");
+      expect(run.order).not.toContain("capture");
+    }
   });
 
   it("leaves without capturing when the consent line cannot be posted", async () => {

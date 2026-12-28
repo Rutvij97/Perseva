@@ -23,7 +23,7 @@ files it links, and writes everything to `./rehearsal`.
 - `--url URL` or `PERSEVA_URL`: a workspace somewhere else. `https://`
   works anywhere; plain `http://` works only on this computer or a private
   network (a LAN address, Tailscale's 100.x or `*.ts.net`, `*.local`).
-- `--port N` or `OMB_PORT`: this computer, on that port.
+- `--port N` or `PSV_PORT`: this computer, on that port.
 - Otherwise the command looks on this computer's usual ports (8799, 18799,
   28799), as the desktop app uses them.
 
@@ -57,7 +57,7 @@ perseva token revoke ID                # it stops working at once
 
 A `connect` session renews itself while it is used, up to 180 days; an access
 token never renews and ends on its date. `--expires` is at most the server's
-session limit (180 days unless `OMB_SESSION_MAX_DAYS` says otherwise), and
+session limit (180 days unless `PSV_SESSION_MAX_DAYS` says otherwise), and
 `--scope client`, the default, can chat and answer approvals but not change
 settings. Tokens are listed and revoked like any session (`perseva
 sessions`, and Settings), and the token itself is written only to `--out`.
@@ -90,7 +90,7 @@ one of its conversations.
 
 | Command | What it does |
 |---|---|
-| `doctor [--wait 2m]` | Checks the server answers, is new enough, who you are to it (and when your session expires), that an engine is ready, and whether bots have a browser. On a shared server without a session (`docker compose exec omb perseva doctor`), it learns only how many engines are ready, not which (`GET /api/health/engines`). |
+| `doctor [--wait 2m]` | Checks the server answers, is new enough, who you are to it (and when your session expires), that an engine is ready, and whether bots have a browser. On a shared server without a session (`docker compose exec psv perseva doctor`), it learns only how many engines are ready, not which (`GET /api/health/engines`). |
 | `doctor --host` | Checks this Linux machine can run the server and the bots' sandbox (below). |
 | `bots`, `channels`, `models` | Your bots and what each is doing, your rooms, the engines and the models each offers. |
 | `messages TARGET [--limit 30]` | The latest messages of a conversation. |
@@ -137,7 +137,7 @@ It checks the system (Ubuntu 24.04 or 22.04, or Debian 12, are the ones we
 test), the processor (x86_64; arm64 runs a server but not a self-hosted Team
 server), Docker or Podman, that unprivileged user namespaces are allowed (the
 AppArmor and Debian switches), seccomp, cgroup v2, free disk for the data
-folder (`--data-dir`, else `OMB_DATA_DIR` or `~/.perseva`: at least 10 GB,
+folder (`--data-dir`, else `PSV_DATA_DIR` or `~/.perseva`: at least 10 GB,
 and 100 GB for a Team server), disk encryption, CPUs and memory (a Team needs
 4 CPUs and 8 GB), the server's port (`--port`, else 8799), ports 80 and 443
 (required with `--domain HOST`, else only a warning), and the clock against
@@ -478,8 +478,8 @@ an engine that can limit built-in tools.
 ```yaml
 # .github/workflows/rehearse.yml (a sketch)
 - run: npm install -g ./perseva-*.tgz @anthropic-ai/claude-code   # the package built from this repository
-- run: perseva serve --no-pair --data-dir "$RUNNER_TEMP/omb" &
-  env: { OMB_ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }   # the workspace's Claude key from the start
+- run: perseva serve --no-pair --data-dir "$RUNNER_TEMP/psv" &
+  env: { PSV_ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }   # the workspace's Claude key from the start
 - run: perseva doctor --wait 2m          # the server answers and an engine is ready
 - run: perseva team apply team.yaml
 - run: perseva run "Release checker" "Check the deploy at ${{ env.URL }}" --timeout 20m --strict --export ./out
@@ -488,7 +488,7 @@ an engine that can limit built-in tools.
 ```
 
 `doctor --wait` waits for an engine too, so the server gets its key in its
-own environment, as here (`OMB_ANTHROPIC_API_KEY`; the team file's `engines:`
+own environment, as here (`PSV_ANTHROPIC_API_KEY`; the team file's `engines:`
 section, or `perseva engine set`, can set it later instead).
 
 The step fails when the job fails (exit 1), needs someone (exit 3) or runs out

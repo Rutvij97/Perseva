@@ -2,6 +2,7 @@
 import type { MemorySource } from "../../core/memory/recall.ts";
 import { rebuildRoom, replayRoom, type ReplayRoom } from "../../core/context/replay.ts";
 import { engineSurfaceOff } from "../../core/turn/surface.ts";
+import { isFinished } from "../../core/goals/goal.ts";
 import type { RoomTool } from "../../core/access/access.ts";
 import type { GovernorCaps } from "../../core/usage/governor.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -23,6 +24,7 @@ import { redactReportText } from "../devs-report.ts";
 import { serverVersion } from "../environment.ts";
 import { createErrorReportRoutes, createErrorReports, errorReportReceiver, errorReportsFile, installIdOf, sendErrorReportsRegularly, watchProcessFailures, ownToolFailure } from "./error-reports.ts";
 import { createSeats, threadOf, type SharedConversation } from "./seats.ts";
+import { isForgotten } from "../profile-learned.ts";
 import { createSendNowRoutes, type SendNowRouteDeps } from "./send-now.ts";
 import { createHarnessSettingsRoutes } from "./settings-routes.ts";
 
@@ -83,10 +85,15 @@ export interface CoreWiring extends Pick<CoreHostDeps, "dataDir" | "startTurn" |
   sees?(auth: RequestAuth, botId: string, threadId?: string): boolean;
   /** Whether the turn now running in a conversation is doing work someone handed over. */
   handed?(threadId: string): boolean;
+  /** Whether a routine or reminder started the turn now beginning in a conversation. */
+  scheduled?(threadId: string): boolean;
   /** Whether this bot has handed work out from this conversation whose result will start it again. */
   awaitsTeammates?(botId: string, threadId: string): boolean;
+  awaitsCard?(botId: string, threadId: string): boolean;
   /** A routine's run that a goal is, told how the goal stands each time it changes. */
   routineRun?(runId: string, status: GroupGoalRunStatus, detail: string): void;
+  /** A goal came to rest (finished or paused), with the words its card has for the person. */
+  goalRested?(botId: string, threadId: string, detail: string): void;
   /** Commands a bot leaves running after a step: whether its engine and computer allow it, and the folder a
    * conversation works in. Left out, bots have none. */
   jobs?: NonNullable<CoreHostDeps["jobs"]>;
@@ -104,7 +111,7 @@ export const CLIENT_ROWS_READ = 2_000;
 const ROOM_TOOL_NAMES: Record<RoomTool, readonly string[]> = { web: ["WebSearch"], files: ["Edit", "Write"] };
 
 const HOST_EVENTS = new Set([
-  "turn.started", "turn.completed", "item.started", "item.completed", "request.opened", "request.resolved", "thread.token-usage.updated", "context.compacted",
+  "turn.started", "turn.completed", "item.started", "item.completed", "request.opened", "request.resolved", "thread.token-usage.updated", "context.compacted", "session.started",
 ]);
 
 /** Builds the core host on the server: its card, its routes, its events, and what a restart leaves. */
@@ -141,7 +148,7 @@ export function wireCoreHost(w: CoreWiring) {
     language: (seat) => conversationLanguage(threadOf(seat)),
   });
   const journalWrite = (memoryId: string, threadId: string, path: string, text: string): void => void journalMemoryWrite(memoryId, path, text, { actor: "bot", via: "turn", threadId });
-  const startsIn = (botId: string, seat: string, text: string, opts: { threadId: string; cardContinuation: true }): Promise<unknown> => {
+  const startsIn = (botId: string, seat: string, text: string, opts: Parameters<CoreHostDeps["startTurn"]>[2]): Promise<unknown> => {
     const threadId = threadOf(seat);
     if (!seats.shared(threadId)) return w.startTurn(botId, text, { ...opts, threadId });
     return w.sharedTurns ? w.sharedTurns.start(botId, threadId, text) : Promise.reject(new Error("no step can be started in a shared conversation here"));
@@ -158,6 +165,7 @@ export function wireCoreHost(w: CoreWiring) {
     mayNudge: (botId, seat) => !clients.holdsRoom(threadOf(seat)) && !w.conversation(botId, threadOf(seat))?.room && (!seats.shared(threadOf(seat)) || Boolean(w.sharedTurns)),
     // The owner's switch for a bot's memory covers this harness's recall as it does the server's.
     recalls: () => w.autoRecall?.() !== false,
+    forgotten: isForgotten,
     memorySources: (botId, seat) => (store.bot(botId)?.memoryEnabled === false ? [] : layeredSources(memorySources, layersOf(botId, seat === undefined ? undefined : threadOf(seat)))),
     memoryOn: (botId) => store.bot(botId)?.memoryEnabled !== false,
     // On a team a turn writes into its conversation's own layer: what one person tells the bot is not the team's to read.
@@ -175,8 +183,10 @@ export function wireCoreHost(w: CoreWiring) {
     ...(w.askTool ? { askTool: w.askTool } : {}),
     ...(w.ownInstall ? { ownInstall: w.ownInstall } : {}),
     ...(w.handed ? { handed: (seat) => w.handed!(threadOf(seat)) } : {}),
+    ...(w.scheduled ? { scheduled: (seat) => w.scheduled!(threadOf(seat)) } : {}),
     // Asked while a turn settles; a coordinator that cannot answer yet is one nothing is awaited from.
     ...(w.awaitsTeammates ? { awaitsTeammates: (botId, seat) => { try { return w.awaitsTeammates!(botId, threadOf(seat)); } catch { return false; } } } : {}),
+    ...(w.awaitsCard ? { awaitsCard: (botId, seat) => { try { return w.awaitsCard!(botId, threadOf(seat)); } catch { return false; } } } : {}),
     failed: (failure) => { errors.note({ name: `A turn failed: ${failure.kind}`, message: failure.detail }, "turn"); flushSoon(); },
     expireQuestion: async (seat, requestId, text) => {
       const threadId = threadOf(seat);
@@ -189,6 +199,7 @@ export function wireCoreHost(w: CoreWiring) {
       cards.show(goal);
       // A goal that is a routine's run: the run stands as the goal stands, in the words its card has for the person.
       if (goal.runId && w.routineRun) w.routineRun(goal.runId, cardStatus(goal), cards.card(goal).detail ?? "");
+      if (w.goalRested && (goal.status === "paused" || isFinished(goal))) w.goalRested(goal.botId, threadOf(goal.conversationId), cards.card(goal).detail ?? goal.objective);
     },
     engineOf: (botId) => {
       const selection = store.bot(botId)?.modelSelection;
@@ -239,6 +250,8 @@ export function wireCoreHost(w: CoreWiring) {
     noteServerFailure(error: unknown): void { errors.note(error, "server"); flushSoon(); },
     /** Whether the owner lets this server send what went wrong; a bot's own report of a failure follows the same choice. */
     sendsErrorReports: (): boolean => errors.sending(),
+    /** A deleted conversation, every bot's place in it included. */
+    forgetThread: (threadId: string): void => host.forget((place) => threadOf(place) === threadId),
     /** Whether a conversation is a room a client was given. A turn there is given none of the bot's memory, by any route. */
     holdsClientRoom: (threadId: string): boolean => clients.holdsRoom(threadId),
     /** The client portal on the receiver that is reachable from outside. */

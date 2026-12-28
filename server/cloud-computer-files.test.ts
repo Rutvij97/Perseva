@@ -85,8 +85,8 @@ async function sandbox(req: IncomingMessage, res: ServerResponse, url: URL) {
 }
 
 beforeAll(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), "omb-computer-files-data-"));
-  vi.stubEnv("OMB_DATA_DIR", dataDir);
+  dataDir = mkdtempSync(join(tmpdir(), "psv-computer-files-data-"));
+  vi.stubEnv("PSV_DATA_DIR", dataDir);
   server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", base);
     if (url.pathname.startsWith("/sandbox/")) {
@@ -122,15 +122,15 @@ beforeAll(async () => {
   journal = await import("./boat-delete-journal.ts");
 });
 beforeEach(() => {
-  vi.stubEnv("OMB_BOAT_API", `${base}/boat/api/v1`);
-  vi.stubEnv("OMB_CLOUD_BOAT_URL", `${base}/relay/api/box/v1`);
-  vi.stubEnv("OMB_CLOUD_BOAT_TOKEN", INCLUDED);
+  vi.stubEnv("PSV_BOAT_API", `${base}/boat/api/v1`);
+  vi.stubEnv("PSV_CLOUD_BOAT_URL", `${base}/relay/api/box/v1`);
+  vi.stubEnv("PSV_CLOUD_BOAT_TOKEN", INCLUDED);
   calls.length = 0;
   disk.clear();
   uploads.clear();
   expireLinks = false;
   mintAnswer = duringDownload = midDownload = onFirstUploadChunk = stall = undefined;
-  root = mkdtempSync(join(tmpdir(), "omb-computer-files-"));
+  root = mkdtempSync(join(tmpdir(), "psv-computer-files-"));
   folder = join(root, "folder");
   outside = join(root, "outside");
   mkdirSync(folder);
@@ -424,7 +424,7 @@ describe("as cloud computer tools", () => {
   });
 
   it("touches no Boat that is being deleted", async () => {
-    journal.prepareBoatDeletion({ boxId: "bx_3456789a", name: "ogb-bot-abc123", ownerBotId: "bot-1" });
+    journal.prepareBoatDeletion({ boxId: "bx_3456789a", name: "psv-bot-abc123", ownerBotId: "bot-1" });
     writeFileSync(join(folder, "a.txt"), "a");
     try {
       await expect(files.copyFromComputer(own, "bx_3456789a", folder, { path: "/tmp/a" }, signal())).rejects.toThrow(/being deleted/);

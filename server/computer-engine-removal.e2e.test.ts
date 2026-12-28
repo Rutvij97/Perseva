@@ -7,8 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { runControlOmb } from "../scripts/control-omb.ts";
-import { SNAPSHOT_REUSE_MS } from "./harness/registry.ts";
+import { runControlPsv } from "../scripts/control-psv.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 
@@ -38,7 +37,7 @@ function install(home: string, boatPort: () => number) {
     expect(response.status, `${method} ${path}: ${JSON.stringify(result)}`).toBeLessThan(400);
     return result;
   };
-  const control = (args: string[]) => runControlOmb([...args, "--url", base]) as Promise<any>;
+  const control = (args: string[]) => runControlPsv([...args, "--url", base]) as Promise<any>;
   const send = (botId: string, threadId: string, text: string) => fetch(`${base}/api/bots/${botId}/messages`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, threadId }),
   }).then(response => response.status);
@@ -82,12 +81,12 @@ function install(home: string, boatPort: () => number) {
     const proc = spawn(process.execPath, [join(ROOT, "server/index.ts")], {
       cwd: ROOT, env: {
         PATH: dirname(process.execPath), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-        HOME: home, USERPROFILE: home, OMB_DATA_DIR: data,
+        HOME: home, USERPROFILE: home, PSV_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
-        OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: join(home, "static"),
-        OMB_BOAT_API: `http://127.0.0.1:${boatPort()}`,
-        OMB_USER_DATA: join(home, "user-data"),
+        PSV_PORT: String(port), PSV_WEBHOOK_PORT: String(port + 1), PSV_STATIC_DIR: join(home, "static"),
+        PSV_BOAT_API: `http://127.0.0.1:${boatPort()}`,
+        PSV_USER_DATA: join(home, "user-data"),
       }, stdio: ["ignore", "pipe", "pipe"],
     });
     child = proc;
@@ -128,7 +127,7 @@ describe("removing the Computer engine", () => {
   const agentCalls: string[] = [];
   const boatPort = () => (boatServer.address() as { port: number }).port;
   const fresh = () => {
-    const home = mkdtempSync(join(tmpdir(), "omb-computer-engine-"));
+    const home = mkdtempSync(join(tmpdir(), "psv-computer-engine-"));
     homes.push(home);
     const server = install(home, boatPort);
     running.push(server);
@@ -307,11 +306,10 @@ describe("removing the Computer engine", () => {
 
     // Claude arrives (an install, a sign-in or a key); the next look at the
     // engines moves the bot without a restart. Installed outside the app, it is
-    // seen once the last status read is older than the reuse window.
+    // seen by a look that reads the engines again, as opening Settings does.
     mkdirSync(dirname(cli), { recursive: true });
     writeFileSync(cli, `#!/usr/bin/env node\nawait import(${JSON.stringify(pathToFileURL(FAKE_CLI).href)});\n`, { mode: 0o755 });
-    await new Promise((resolve) => setTimeout(resolve, SNAPSHOT_REUSE_MS));
-    const { instances } = await server.api("GET", "/api/instances");
+    const { instances } = await server.api("GET", "/api/instances?fresh=1");
     const model = instances.find((instance: any) => instance.instanceId === "later").models.default;
     await expect.poll(async () => (await server.bot(starter.id)).modelSelection, { timeout: 15_000 })
       .toEqual({ instanceId: "later", model });

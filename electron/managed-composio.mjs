@@ -3,13 +3,13 @@ const TOKEN = /^[0-9a-f]{64}$/;
 /** The connected-apps service a shipped build registers with when none is named: this edition's own, run by its
  * owner on their own Cloudflare account (cloudflare/composio-broker). The product this
  * was forked from names its author's service here; that address is nowhere in this edition. An installation with a
- * Composio project key of its own registers nowhere, OMB_COMPOSIO_BROKER=off stops it outright, and a build made for
- * someone else names their broker with OMB_COMPOSIO_BROKER_URL. From source (development, tests) there is no default. */
+ * Composio project key of its own registers nowhere, PSV_COMPOSIO_BROKER=off stops it outright, and a build made for
+ * someone else names their broker with PSV_COMPOSIO_BROKER_URL. From source (development, tests) there is no default. */
 export const DEFAULT_MANAGED_COMPOSIO_BROKER_URL = "https://perseva-composio.rutvij.workers.dev";
 
-/** OMB_COMPOSIO_BROKER=off: nothing reaches the managed service, whatever else is set. */
+/** PSV_COMPOSIO_BROKER=off: nothing reaches the managed service, whatever else is set. */
 export function managedComposioBrokerOff(environment = process.env) {
-  return /^(off|0|false|no)$/i.test(environment.OMB_COMPOSIO_BROKER?.trim() ?? "");
+  return /^(off|0|false|no)$/i.test(environment.PSV_COMPOSIO_BROKER?.trim() ?? "");
 }
 
 export function ownComposioKey(credentials, environment = process.env) {
@@ -48,12 +48,12 @@ export function managedComposioAccess(brokerUrl, credentials) {
 
 export function managedComposioChildEnvironment(brokerUrl, credentials, environment) {
   const next = { ...environment };
-  delete next.OMB_COMPOSIO_BROKER_URL;
-  delete next.OMB_COMPOSIO_BROKER_TOKEN;
+  delete next.PSV_COMPOSIO_BROKER_URL;
+  delete next.PSV_COMPOSIO_BROKER_TOKEN;
   const access = managedComposioAccess(brokerUrl, credentials);
   if (access) {
-    next.OMB_COMPOSIO_BROKER_URL = access.url;
-    next.OMB_COMPOSIO_BROKER_TOKEN = access.token;
+    next.PSV_COMPOSIO_BROKER_URL = access.url;
+    next.PSV_COMPOSIO_BROKER_TOKEN = access.token;
   }
   return next;
 }

@@ -39,7 +39,7 @@ describe("BoxRunner.wrap", () => {
     const runner = new BoxRunner({ bwrap: "/usr/bin/bwrap", bridge, setup, denyEnv: new Set(["COMPOSIO_API_KEY"]) });
     const wrapped = runner.wrap({
       command: "/usr/local/bin/claude", args: ["-p", "--output-format", "stream-json"], cwd: "/data/.perseva/task-workspaces/b1/t1",
-      env: { PATH: "/usr/bin", HOME: "/data", ANTHROPIC_API_KEY: "k", COMPOSIO_API_KEY: "c", OMB_CLOUD_BOOTSTRAP_SECRET: "s", RANDOM_SECRET: "r" },
+      env: { PATH: "/usr/bin", HOME: "/data", ANTHROPIC_API_KEY: "k", COMPOSIO_API_KEY: "c", PSV_CLOUD_BOOTSTRAP_SECRET: "s", RANDOM_SECRET: "r" },
     });
     expect(wrapped.command).toBe("/usr/bin/bwrap");
     expect(wrapped.args.slice(0, 3)).toEqual(["--ro-bind", "/usr", "/usr"]);
@@ -66,9 +66,9 @@ describe("BoxRunner.wrap", () => {
     const runner = new BoxRunner({ bwrap: "/usr/bin/bwrap", bridge, setup, denyEnv: new Set() });
     const relay = "/data/.perseva/box/relay-ab12.sock";
     const wrapped = runner.wrap({ command: "/data/.perseva/tools/agy", args: ["--uid="], env: { PATH: "/usr/bin" }, relay });
-    expect(wrapped.args.join(" ")).toContain(`--bind ${relay} /run/omb/relay.sock`);
+    expect(wrapped.args.join(" ")).toContain(`--bind ${relay} /run/psv/relay.sock`);
     const inner = wrapped.args.slice(wrapped.args.indexOf("--") + 1);
-    expect(inner).toEqual([bridge.node, bridge.bridgeScript, "--bridge=3128=/run/omb/egress.sock", "--bridge=8799=/run/omb/harness.sock", "--relay=/run/omb/relay.sock", "--", "/data/.perseva/tools/agy", "--uid="]);
+    expect(inner).toEqual([bridge.node, bridge.bridgeScript, "--bridge=3128=/run/psv/egress.sock", "--bridge=8799=/run/psv/harness.sock", "--relay=/run/psv/relay.sock", "--", "/data/.perseva/tools/agy", "--uid="]);
     const shared = runner.wrap({ command: "/opt/chrome", args: [], env: {}, net: "shared", relay });
     expect(shared.args).not.toContain(relay);
     expect(shared.args.slice(shared.args.indexOf("--") + 1)).toEqual(["/opt/chrome"]);
@@ -76,13 +76,13 @@ describe("BoxRunner.wrap", () => {
 
   it("the env-all mutation hands over the whole environment (so the self-check can prove the allow-list)", () => {
     const runner = new BoxRunner({ bwrap: "/usr/bin/bwrap", bridge, setup: { ...setup, mutate: new Set(["env-all" as const]) }, denyEnv: new Set() });
-    expect(runner.wrap({ command: "x", args: [], env: { OMB_CLOUD_BOOTSTRAP_SECRET: "s", EMPTY: undefined } }).env).toMatchObject({ OMB_CLOUD_BOOTSTRAP_SECRET: "s" });
+    expect(runner.wrap({ command: "x", args: [], env: { PSV_CLOUD_BOOTSTRAP_SECRET: "s", EMPTY: undefined } }).env).toMatchObject({ PSV_CLOUD_BOOTSTRAP_SECRET: "s" });
   });
 });
 
 describe("the box's hardening (T0c)", () => {
   it("hands each box the seccomp filter on descriptor 3, and the no-seccomp mutation leaves it out", () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-seccomp-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-seccomp-"));
     const file = join(dir, "seccomp.bpf");
     writeFileSync(file, seccompBytes());
     const setup = { dataDir: "/data/.perseva", home: "/data", codeRoots: ["/app"], engineRoots: [], bridges: [] };
@@ -122,7 +122,7 @@ describe("BotBox", () => {
     for (const box of boxes.splice(0)) await box.stop();
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
-  const temp = () => { const dir = mkdtempSync(join(tmpdir(), "omb-box-")); dirs.push(dir); return dir; };
+  const temp = () => { const dir = mkdtempSync(join(tmpdir(), "psv-box-")); dirs.push(dir); return dir; };
 
   it("off: wraps nothing and reports why", async () => {
     const box = new BotBox();
@@ -154,12 +154,12 @@ describe("BotBox", () => {
     const wrapped = box.wrap({ command: "/usr/bin/codex", args: ["app-server"], env: { PATH: "/usr/bin" } })!;
     expect(wrapped.command).toBe("/usr/bin/bwrap");
     expect(wrapped.args).toContain(join(dataDir, "box", "harness.sock"));
-    expect(wrapped.args).toContain("/run/omb/harness.sock");
-    expect(wrapped.args).toContain("/run/omb/broker.sock");
+    expect(wrapped.args).toContain("/run/psv/harness.sock");
+    expect(wrapped.args).toContain("/run/psv/broker.sock");
     expect(box.report()).toMatchObject({ box: "bwrap", bridge: "node", boxed: 1, checks: null, broker: { on: true, tokens: 0 } });
     // A key becomes a token bound to this process; releasing it (the process exit) revokes it.
     const keyed = box.wrap({ command: "/usr/local/bin/claude", args: [], cwd: join(dataDir, "task-workspaces", "b1", "t1"), env: { PATH: "/usr/bin", ANTHROPIC_API_KEY: "sk-ant-real", XAI_API_KEY: "xai-real" } })!;
-    expect(keyed.token).toMatch(/^omb_t0_[a-f0-9]{48}$/);
+    expect(keyed.token).toMatch(/^psv_t0_[a-f0-9]{48}$/);
     expect(keyed.env.ANTHROPIC_API_KEY).toBe(keyed.token);
     expect(keyed.env.ANTHROPIC_BASE_URL).toBe(`http://127.0.0.1:18080/b/${keyed.token}/anthropic`);
     expect(JSON.stringify(keyed.env)).not.toContain("sk-ant-real");
@@ -193,7 +193,7 @@ describe("the box a bot's Chrome runs in", () => {
     for (const box of boxes.splice(0)) await box.stop();
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
-  const temp = () => { const dir = mkdtempSync(join(tmpdir(), "omb-box-")); dirs.push(dir); return dir; };
+  const temp = () => { const dir = mkdtempSync(join(tmpdir(), "psv-box-")); dirs.push(dir); return dir; };
 
   it("runs nothing in the box's place where it was asked for and cannot start, and says how to mend it", async () => {
     for (const reason of ["no-bwrap", "userns-refused"] as const) {
@@ -202,8 +202,8 @@ describe("the box a bot's Chrome runs in", () => {
       const dataDir = join(temp(), "home", ".perseva");
       mkdirSync(dataDir, { recursive: true });
       const logged: string[] = [];
-      await box.start({ dataDir, home: dirname(dataDir), port: 8799, denyEnv: new Set(), env: { OMB_BOT_BOX: "1" }, log: (line) => logged.push(line), detect: () => ({ box: "off", reason, tools: null }) });
-      expect(logged).toEqual([`bot box: asked for and cannot start (${reason}): no bot will run until it can, or until OMB_BOT_BOX=0`]);
+      await box.start({ dataDir, home: dirname(dataDir), port: 8799, denyEnv: new Set(), env: { PSV_BOT_BOX: "1" }, log: (line) => logged.push(line), detect: () => ({ box: "off", reason, tools: null }) });
+      expect(logged).toEqual([`bot box: asked for and cannot start (${reason}): no bot will run until it can, or until PSV_BOT_BOX=0`]);
       expect(() => box.wrap({ command: "/usr/bin/true", args: [], env: {} })).toThrow(BOX_REQUIRED[reason]);
     }
     // Switched off, or never asked for: a spawn runs as it is.
@@ -255,7 +255,7 @@ describe("spawnCli goes through the box", () => {
 
   it.skipIf(process.platform === "win32")("a bot spawn runs under the box's command; other spawns and box: false do not", async () => {
     const { botBox } = await import("./box.ts");
-    const dir = mkdtempSync(join(tmpdir(), "omb-spawn-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-spawn-"));
     dirs.push(dir);
     // A stand-in for bwrap: records its argv, then runs what follows `--`.
     const fakeBwrap = join(dir, "fake-bwrap.sh"), record = join(dir, "argv.txt");
@@ -278,7 +278,7 @@ describe("spawnCli goes through the box", () => {
     expect(boxed.boxed).toBe(true);
     expect(boxed.out).toBe("ran");
     expect(boxed.argv).toContain("--unshare-net");
-    expect(boxed.argv).toContain("/run/omb/egress.sock");
+    expect(boxed.argv).toContain("/run/psv/egress.sock");
     const engines = npmEnginesPrefix(join(dir, "data"));
     expect(boxed.argv, "the engines Perseva installed, read-only").toContain(`--ro-bind-try\n${engines}\n${engines}\n`);
     expect((await run("perseva")).boxed).toBe(false);

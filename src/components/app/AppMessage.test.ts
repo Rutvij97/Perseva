@@ -92,7 +92,7 @@ beforeEach(() => {
   dispatch.mockReset();
   flushBotPatches.mockClear();
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("ogb", { openExternal: vi.fn(async () => true) });
+  vi.stubGlobal("psv", { openExternal: vi.fn(async () => true) });
   // happy-dom's observer never reports: without one, a row counts as in view
   vi.stubGlobal("IntersectionObserver", undefined);
   pool = createAppPool({ limit: 3 });
@@ -134,7 +134,7 @@ describe("the row before its frame runs", () => {
     expect(renderToStaticMarkup(view(row(mcpPayload({ done: { tool: "Create issue", at: 2 } }))))).not.toMatch(/data-app-done[^]*<button/);
     await mount(row(mcpPayload({ done })));
     await act(async () => { find<HTMLButtonElement>("[data-app-done] button")!.click(); });
-    expect((window as unknown as { ogb: { openExternal: ReturnType<typeof vi.fn> } }).ogb.openExternal).toHaveBeenCalledWith("https://github.com/o/r/issues/12");
+    expect((window as unknown as { psv: { openExternal: ReturnType<typeof vi.fn> } }).psv.openExternal).toHaveBeenCalledWith("https://github.com/o/r/issues/12");
   });
 
   it("reads as its text when there is no payload", () => {
@@ -196,7 +196,7 @@ describe("a bot's page", () => {
     await engage();
     await fromView({ ...ask, id: "m2" });
     await settle();
-    expect(flushBotPatches).toHaveBeenCalledWith("pepper");
+    expect(flushBotPatches).toHaveBeenCalledWith("pepper", true);
     expect(posts("/api/bots/pepper/messages")).toEqual([{ threadId: "t1", sendId: expect.any(String), appMessage: { messageId: "a1", text: "I have had 3 cups." } }]);
     expect(toView.find((message) => message.id === "m2")).toEqual({ jsonrpc: "2.0", id: "m2", result: {} });
   });
@@ -237,7 +237,7 @@ describe("a bot's page", () => {
     await handshake();
     await engage();
     await fromView({ jsonrpc: "2.0", id: "l1", method: "ui/open-link", params: { url: "https://example.com/a" } });
-    expect((window as unknown as { ogb: { openExternal: ReturnType<typeof vi.fn> } }).ogb.openExternal).toHaveBeenCalledWith("https://example.com/a");
+    expect((window as unknown as { psv: { openExternal: ReturnType<typeof vi.fn> } }).psv.openExternal).toHaveBeenCalledWith("https://example.com/a");
   });
 
   it("update_html mounts the new page at the same height, after the old one is asked to go", async () => {

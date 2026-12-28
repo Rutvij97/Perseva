@@ -1,18 +1,18 @@
 // @everyone on the Team map, in a real page on the fake engine: the line goes to the Chief alone, a stop goes to every bot as
-// its own words, and with no Chief it goes to every bot as before. Screenshots go to OMB_EVERYONE_SHOTS when it is set.
+// its own words, and with no Chief it goes to every bot as before. Screenshots go to PSV_EVERYONE_SHOTS when it is set.
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
 import { waitForExit } from "../../server/testing/cleanup.ts";
-import { runControlOmb } from "../control-omb.ts";
-import { UI_TOOLS_DIR } from "./control-omb-ui.ts";
+import { runControlPsv } from "../control-psv.ts";
+import { UI_TOOLS_DIR } from "./control-psv-ui.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const enabled = Boolean(binary) || process.env.OMB_UI_E2E === "1";
-if (!enabled) console.log("skipping Team map @everyone UI: set OMB_UI_E2E=1 to install the pinned browser");
+const enabled = Boolean(binary) || process.env.PSV_UI_E2E === "1";
+if (!enabled) console.log("skipping Team map @everyone UI: set PSV_UI_E2E=1 to install the pinned browser");
 
 type Bot = { id: string; name: string; threadId: string; chiefOfStaff?: boolean; hidden?: boolean };
 
@@ -21,7 +21,7 @@ type Bot = { id: string; name: string; threadId: string; chiefOfStaff?: boolean;
   try {
     let stdout = "", stderr = "";
     let info: { ui: string; url: string };
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-omb.ts"), "ui", "launch", "--advanced"], {
+    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-psv.ts"), "ui", "launch", "--advanced"], {
       cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout!.on("data", chunk => { stdout += String(chunk); });
@@ -30,7 +30,7 @@ type Bot = { id: string; name: string; threadId: string; chiefOfStaff?: boolean;
       if (child!.exitCode !== null) throw new Error(stderr);
       try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
     }, { timeout: binary ? 180_000 : 600_000, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlOmb(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
+    const ui = (verb: string, ...args: string[]) => runControlPsv(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const call = async (method: string, path: string, body?: unknown) => {
       const response = await fetch(`${info.url}${path}`, { method, ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
@@ -40,7 +40,7 @@ type Bot = { id: string; name: string; threadId: string; chiefOfStaff?: boolean;
     const bots = async () => ((await call("GET", "/api/bots?messages=0")).bots as Bot[]).filter((bot) => !bot.hidden);
     const linesTo = async (bot: Bot) => ((await call("GET", `/api/threads/${bot.threadId}/messages`)).messages as Array<{ role: string; text?: string }>)
       .filter((message) => message.role === "user").map((message) => message.text ?? "");
-    const shot = async (name: string) => { if (process.env.OMB_EVERYONE_SHOTS) await ui("screenshot", "--out", join(process.env.OMB_EVERYONE_SHOTS, `${name}.png`)); };
+    const shot = async (name: string) => { if (process.env.PSV_EVERYONE_SHOTS) await ui("screenshot", "--out", join(process.env.PSV_EVERYONE_SHOTS, `${name}.png`)); };
     const pageText = () => evaluate("document.body.innerText") as Promise<string>;
 
     for (const name of ["Mail", "Books", "Calendar"]) await call("POST", "/api/bots", { name });

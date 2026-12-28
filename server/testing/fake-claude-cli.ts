@@ -329,8 +329,9 @@ if (argv[0] === "--version") {
     writeFileSync(emptyOnce, "");
     process.exit(0);
   }
-  // FAKE_CLAUDE_VERSION stands in for an older CLI.
-  process.stdout.write(`${process.env.FAKE_CLAUDE_VERSION ?? "2.1.232"} (Claude Code)\n`);
+  // The first CLI that can run a confined turn (--restricted), as an outside event's run is by default.
+  // FAKE_CLAUDE_VERSION stands in for an older or newer one.
+  process.stdout.write(`${process.env.FAKE_CLAUDE_VERSION ?? "2.1.257"} (Claude Code)\n`);
   process.exit(0);
 }
 
@@ -341,7 +342,7 @@ if (argv[0] === "--help") {
     process.exit(1);
   }
   // FAKE_CLAUDE_AUTOCOMPACT=0, or a version below 2.1.122, leaves --autocompact out of --help.
-  const [maj = 0, min = 0, pat = 0] = (process.env.FAKE_CLAUDE_VERSION ?? "2.1.232").split(".").map(Number);
+  const [maj = 0, min = 0, pat = 0] = (process.env.FAKE_CLAUDE_VERSION ?? "2.1.257").split(".").map(Number);
   const has = process.env.FAKE_CLAUDE_AUTOCOMPACT !== "0" && (maj > 2 || (maj === 2 && (min > 1 || (min === 1 && pat >= 122))));
   process.stdout.write(
     `Usage: claude [options]\n\nOptions:\n  --model <model>  Model\n${has ? "  --autocompact <tokens>  Compaction window\n" : ""}  -h, --help  Display help\n`,
@@ -440,7 +441,7 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
       writeDumpAtomic(process.env.FAKE_CLAUDE_COMPACT_DUMP, JSON.stringify({
         pid: process.pid, argv, env: process.env, prompt, cwd: process.cwd(), mcpConfig: JSON.parse(file("--mcp-config") ?? "null"),
         settings: JSON.parse(file("--settings") ?? "null"), systemPrompt: file("--append-system-prompt-file"),
-        hookEnv: Object.keys(process.env).filter((key) => key.startsWith("OMB_HOOK_")),
+        hookEnv: Object.keys(process.env).filter((key) => key.startsWith("PSV_HOOK_")),
       }, null, 2));
     }
     compactionPause();
@@ -794,6 +795,28 @@ const volatileNoteIn = (prompt: JsonValue): string | null => {
   return parsed ? (JSON.parse(`"${parsed[1]}"`) as string) : null;
 };
 
+/** A later note that carries only the parts that changed, applied to what this session already holds: each part
+ * replaces the one under its heading, a new one is added, and the ones the note withdraws go. */
+const heldAfterNote = (held: string | null, prompt: JsonValue): string | null => {
+  const text = JSON.stringify(prompt);
+  if (/<system-reminder>\\nThe notes that were in your instructions when this session started have been cleared\./.test(text)) return "";
+  const parsed = /<system-reminder>\\nParts of your instructions from Perseva changed since this conversation started\.[^:]*:\\n\\n([\s\S]*?)\\n<\/system-reminder>/.exec(text);
+  if (!parsed) return held;
+  const sections = (value: string) => value.split(/^(?=# )/m).map((part) => part.trim()).filter(Boolean);
+  const heading = (part: string) => part.split("\n")[0]!;
+  let note = JSON.parse(`"${parsed[1]}"`) as string;
+  const withdrawn = /^These parts no longer apply and their earlier copies are void: (.*)\.$/m.exec(note);
+  if (withdrawn) note = note.replace(withdrawn[0], "");
+  const gone = new Set(withdrawn?.[1]!.split("; "));
+  const changed = new Map(sections(note).map((part) => [heading(part), part]));
+  const kept = sections(held ?? "").filter((part) => !gone.has(heading(part))).map((part) => {
+    const next = changed.get(heading(part));
+    changed.delete(heading(part));
+    return next ?? part;
+  });
+  return [...kept, ...changed.values()].join("\n\n");
+};
+
 const claudeFolder = () => process.env.CLAUDE_CONFIG_DIR || join(process.env.HOME || homedir(), ".claude");
 const transcriptFile = () => join(claudeFolder(), "projects", process.cwd().replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
 /** The access token this turn signs in with, refreshed first when expired; null when signed out. */
@@ -880,7 +903,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
   steeredMessages = [];
   // FAKE_CLAUDE_PROMPTS: every prompt this process receives, one JSON line each.
   if (process.env.FAKE_CLAUDE_PROMPTS) appendFileSync(process.env.FAKE_CLAUDE_PROMPTS, `${JSON.stringify(prompt)}\n`);
-  volatileNote = volatileNoteIn(prompt) ?? volatileNote;
+  volatileNote = volatileNoteIn(prompt) ?? heldAfterNote(volatileNote, prompt);
   const homeFiles = process.env.FAKE_CLAUDE_HOME_FILES === "1";
   const signedInAs = homeFiles ? homeSignIn() : undefined;
   if (!late && process.env.FAKE_CLAUDE_DUMP) {

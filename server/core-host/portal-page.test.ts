@@ -4,16 +4,14 @@ import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 
 import en from "../../src/locales/en.json" with { type: "json" };
-import de from "../../src/locales/de.json" with { type: "json" };
-import { addServerLinePacks } from "../server-lines.ts";
-import { PORTAL_WORDS, portalLanguage, portalPage, portalPageHeaders } from "./portal-page.ts";
+import { PORTAL_WORDS, portalPage, portalPageHeaders } from "./portal-page.ts";
 
 const words = (html: string) => JSON.parse(/<script type="application\/json" id="words">(.*?)<\/script>/s.exec(html)![1]!) as Record<string, string>;
 const script = (html: string) => /<script nonce="[^"]+">(.*?)<\/script>/s.exec(html)![1]!;
 
 describe("the client's page", () => {
   it("is one document that fetches nothing from anywhere else", () => {
-    const html = portalPage("en", "n0nce");
+    const html = portalPage("n0nce");
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).not.toMatch(/https?:\/\//);
     expect(html).not.toMatch(/<(link|img|iframe|object|embed|form)\b/i);
@@ -28,20 +26,16 @@ describe("the client's page", () => {
     expect(headers).toMatchObject({ "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "x-frame-options": "DENY" });
   });
 
-  it("takes every word from the language packs, in the reader's language, and English where a language has none", () => {
-    addServerLinePacks({ de });
-    const english = words(portalPage("en", "n"));
+  it("takes every word from the app's words", () => {
+    const english = words(portalPage("n"));
     expect(Object.keys(english)).toHaveLength(PORTAL_WORDS.length);
     for (const key of PORTAL_WORDS) expect(english[key.slice("server.portal.".length)]).toBe((en as Record<string, string>)[key]);
-    const german = words(portalPage("de-at", "n"));
-    expect(german.signOut).toBe("Abmelden");
-    expect(portalPage("de", "n")).toContain("<title>Mit Ihnen geteilt</title>");
-    expect(words(portalPage("xx", "n")).signOut).toBe("Sign out");
+    expect(portalPage("n")).toContain('<html lang="en">');
   });
 
   it("uses every word it carries and asks for none it does not", () => {
-    const code = script(portalPage("en", "n"));
-    const carried = new Set(Object.keys(words(portalPage("en", "n"))));
+    const code = script(portalPage("n"));
+    const carried = new Set(Object.keys(words(portalPage("n"))));
     const asked = [...code.matchAll(/\b(?:t|message|signedOut)\("(\w+)"/g)].map((m) => m[1]!);
     expect(asked.length).toBeGreaterThan(25);
     expect([...new Set(asked)].filter((word) => !carried.has(word))).toEqual([]);
@@ -51,28 +45,11 @@ describe("the client's page", () => {
   });
 
   it("is a script that parses, never writes markup from text, and keeps nothing in the browser that a script can read", () => {
-    const code = script(portalPage("en", "n"));
+    const code = script(portalPage("n"));
     expect(() => new vm.Script(code)).not.toThrow();
     for (const unsafe of ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "document.cookie", "localStorage", "sessionStorage", "indexedDB", "x-portal-session"]) expect(code, unsafe).not.toContain(unsafe);
     expect(code).toContain('credentials: "same-origin"');
     expect(code).not.toContain('credentials: "include"');
-  });
-
-  it("carries words that cannot end the script element or start markup, whatever a translation holds", () => {
-    addServerLinePacks({ zz: { "server.portal.title": "</script><script>alert(1)</script> & <b>", "server.portal.needsScript": "<img src=x>" } });
-    const html = portalPage("zz", "n");
-    expect(html.match(/<\/script>/g)).toHaveLength(2);
-    expect(html).not.toContain("<img");
-    expect(html).not.toContain("<b>");
-    expect(words(html).title).toBe("</script><script>alert(1)</script> & <b>");
-  });
-
-  it("reads the first language a browser asks for, and English for anything odd", () => {
-    expect(portalLanguage("pt-BR,pt;q=0.9,en;q=0.8")).toBe("pt-br");
-    expect(portalLanguage("de")).toBe("de");
-    expect(portalLanguage(undefined)).toBe("en");
-    expect(portalLanguage("*")).toBe("en");
-    expect(portalLanguage('"><script>')).toBe("en");
   });
 
   it("is listed with the product's own files", () => {

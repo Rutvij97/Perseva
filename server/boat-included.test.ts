@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { AppConfig } from "./config.ts";
 
-const INCLUDED = "box_omb_included-relay-token";
+const INCLUDED = "box_psv_included-relay-token";
 const LIMIT = "Your Pro plan's 200 cloud computer hours for September are used up. They reset on 1 October.";
 const botId = "included-boat-test";
 const boxId = "bx_23456789";
@@ -35,7 +35,7 @@ const underBoat = () => requests.filter((request) => request.path.startsWith("/b
 const underRelay = () => requests.filter((request) => request.path.startsWith("/relay/"));
 
 // The legacy deterministic name findBoat still recognises.
-const machineName = `ogb-${botId.slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, "")}-${createHash("sha256").update(botId).digest("hex").slice(0, 6)}`;
+const machineName = `psv-${botId.slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, "")}-${createHash("sha256").update(botId).digest("hex").slice(0, 6)}`;
 
 beforeAll(async () => {
   api = createServer((req, res) => {
@@ -87,9 +87,9 @@ beforeEach(async () => {
   dropLists = 0;
   wakeOnResume = true;
   vi.stubEnv("BOX_TOKEN", undefined);
-  vi.stubEnv("OMB_BOAT_API", `${base}/boat/api/v1`);
-  vi.stubEnv("OMB_CLOUD_BOAT_URL", `${base}/relay/api/box/v1`);
-  vi.stubEnv("OMB_CLOUD_BOAT_TOKEN", INCLUDED);
+  vi.stubEnv("PSV_BOAT_API", `${base}/boat/api/v1`);
+  vi.stubEnv("PSV_CLOUD_BOAT_URL", `${base}/relay/api/box/v1`);
+  vi.stubEnv("PSV_CLOUD_BOAT_TOKEN", INCLUDED);
   boat ??= await import("./boat.ts");
   loadConfig ??= (await import("./config.ts")).loadConfig;
 });
@@ -157,13 +157,13 @@ describe("included Boat computers", () => {
   });
 
   it("speaks only v1 with an own key, whatever its base is called", async () => {
-    vi.stubEnv("OMB_BOAT_API", `${base}/boat/api/box/v1`);
+    vi.stubEnv("PSV_BOAT_API", `${base}/boat/api/box/v1`);
     await boat.runCommand({ box: { token: "box_own" } }, boxId, "true");
     expect(requests).toEqual([{ method: "POST", path: `/boat/api/box/v1/sandboxes/${boxId}/commands`, auth: "Bearer box_own" }]);
   });
 
   it("speaks v1 to a relay once the Admin wires a v1 base", async () => {
-    vi.stubEnv("OMB_CLOUD_BOAT_URL", `${base}/relay/api/v1`);
+    vi.stubEnv("PSV_CLOUD_BOAT_URL", `${base}/relay/api/v1`);
     await boat.runCommand({}, boxId, "true");
     expect(requests).toEqual([{ method: "POST", path: `/relay/api/v1/sandboxes/${boxId}/commands`, auth: `Bearer ${INCLUDED}` }]);
   });
@@ -212,7 +212,7 @@ describe("included Boat computers", () => {
     expect(boat.describeBoatAccount({})).toEqual({ configured: true, included: true });
     expect(boat.describeBoatAccount({ box: { token: "box_own" } })).toEqual({ configured: true });
     expect(JSON.stringify(boat.describeBoatAccount({}))).not.toContain(INCLUDED);
-    vi.stubEnv("OMB_CLOUD_BOAT_TOKEN", undefined);
+    vi.stubEnv("PSV_CLOUD_BOAT_TOKEN", undefined);
     expect(boat.boatConfigured({})).toBe(false);
     expect(boat.describeBoatAccount({})).toEqual({ configured: false });
   });

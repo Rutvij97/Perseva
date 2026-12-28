@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initialDesktopCapabilities } from "@/lib/desktop";
-import { setLocale } from "@/lib/i18n";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 import { StoreProvider } from "@/state/store";
 
@@ -45,12 +44,10 @@ beforeEach(() => {
   fixture.hostLabel = undefined;
   fixture.rail = null;
   vi.stubGlobal("window", { innerWidth: 1280, location: { protocol: "http:", search: "" } });
-  setLocale("en");
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  setLocale("en");
 });
 
 describe("sidebar header", () => {
@@ -81,7 +78,7 @@ describe("sidebar top row", () => {
   const desktop = () => vi.stubGlobal("window", {
     innerWidth: 1280,
     location: { protocol: "http:", search: "" },
-    ogb: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } },
+    psv: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } },
   });
   const topRow = (html: string) => {
     const start = html.indexOf("data-sidebar-top-row");
@@ -262,7 +259,7 @@ describe("the button that hides and shows the window's rail of places", () => {
   };
   const toggle = (html: string) => /<button type="button" data-rail-toggle="true"[^>]*>/.exec(html)?.[0] ?? "";
   beforeEach(() => {
-    vi.stubGlobal("window", { innerWidth: 1280, location: { protocol: "http:", search: "" }, ogb: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
+    vi.stubGlobal("window", { innerWidth: 1280, location: { protocol: "http:", search: "" }, psv: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
     fixture.windowChrome = "mac-inset";
     fixture.rail = { available: true, hidden: false };
   });

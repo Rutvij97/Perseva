@@ -1,9 +1,7 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { SendKey } from "@/lib/send-key";
-import { en, locales } from "@/locales";
 import type { AppSettingsSection } from "@/state/store";
 import type { Switch } from "./SettingsPrimitives";
 import { SECTIONS, sectionMatches, SettingsModal } from "./SettingsModal";
@@ -103,12 +101,10 @@ beforeEach(() => {
   fixture.railHidden = [];
   vi.stubGlobal("window", {});
   vi.stubGlobal("document", { documentElement: { dataset: {} } });
-  setLocale("en");
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  setLocale("en");
 });
 
 const render = () => renderToStaticMarkup(createElement(SettingsModal));
@@ -118,8 +114,8 @@ describe("Settings → Appearance", () => {
     fixture.section = "general";
     fixture.advancedMode = enabled;
     const html = render();
-    if (enabled) expect(html.indexOf('aria-label="Advanced mode"')).toBeLessThan(html.indexOf("Language"));
-    else expect(html.indexOf('aria-label="Advanced mode"')).toBeGreaterThan(html.indexOf("Language"));
+    if (enabled) expect(html.indexOf('aria-label="Advanced mode"')).toBeLessThan(html.indexOf("Your details and shared context."));
+    else expect(html.indexOf('aria-label="Advanced mode"')).toBeGreaterThan(html.indexOf("Send messages with"));
     expect(html).toContain('aria-label="Advanced mode"');
     expect(html).toContain("Nothing is deleted either way");
     const toggle = fixture.switches.find((props) => props["aria-label"] === "Advanced mode")!;
@@ -130,28 +126,9 @@ describe("Settings → Appearance", () => {
     expect(fixture.dispatch).not.toHaveBeenCalled();
   });
 
-  it("keeps the Advanced mode switch reachable from a paired remote client", () => {
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    expect(render()).toContain('aria-label="Advanced mode"');
-  });
-
   it("does not repeat the Advanced mode switch in Appearance on this computer", () => {
     expect(render()).not.toContain('aria-label="Advanced mode"');
   });
-
-  it.each([true, false])("keeps the app language reachable from a paired remote client (Advanced %s)", (advanced) => {
-    fixture.advancedMode = advanced;
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    const html = render();
-    expect(html).not.toContain('<option value="general">');
-    expect(html).toContain('aria-label="App language"');
-    expect(html).toContain('<option value="en">English</option>');
-  });
-
-  it("does not repeat the app language in Appearance on this computer", () => {
-    expect(render()).not.toContain('aria-label="App language"');
-  });
-
 
   it("groups skins, thread visibility, and tool-call display with preservation copy", () => {
     const html = render();
@@ -250,17 +227,6 @@ describe("Settings → Appearance", () => {
     expect(fixture.dispatch).not.toHaveBeenCalled();
   });
 
-  it("asks Japanese speakers in Japanese, with the key named for this computer", () => {
-    setLocale("ja");
-    fixture.sendKey = "shift-enter";
-    const html = render();
-    expect(html).toContain("メッセージの送信キー");
-    expect(html).toContain("日本語入力のように Enter で変換を確定する場合は、Shift+Enter か Ctrl+Enter を選ぶと Enter で改行できます。");
-    expect(html).toContain('<option value="enter">Enter</option>');
-    expect(html).toContain('<option value="shift-enter" selected="">Shift+Enter</option>');
-    expect(html).toContain('<option value="mod-enter">Ctrl+Enter</option>');
-  });
-
   it("finds the send key by the keys' names on every platform", () => {
     const appearance = SECTIONS.find((section) => section.id === "appearance")!;
     for (const query of ["enter", "return", "shift+enter", "ctrl+enter", "cmd", "cmd+enter", "⌘", "⌘+enter", "command", "send", "new line", "ime"]) {
@@ -295,7 +261,7 @@ describe("Settings → Appearance", () => {
     ["wide", "Wide"],
     ["full", "Full width"],
   ])("shows the saved chat width (%s) alongside message colors", (width, label) => {
-    vi.stubGlobal("localStorage", { getItem: (key: string) => key === "omb-chat-width" ? width : null });
+    vi.stubGlobal("localStorage", { getItem: (key: string) => key === "psv-chat-width" ? width : null });
     const html = render();
     expect(html).toContain('aria-label="Chat width"');
     expect(html).toContain(`<option value="${width}" selected="">${label}</option>`);
@@ -353,7 +319,6 @@ describe("Settings → Appearance", () => {
     expect(html).toContain("Stop after no progress for");
     expect(html).toContain("Maximum running threads per bot");
     expect(html).toContain("Automatic recovery");
-    expect(html).toContain('aria-label="App language"');
     expect(html).toContain("Diagnostics");
     expect(html).not.toContain('aria-label="Show threads"');
     expect(html).not.toContain('aria-label="Choose tools layout"');
@@ -361,88 +326,36 @@ describe("Settings → Appearance", () => {
     expect(html).not.toContain("Midnight");
   });
 
-  it("makes local appearance available remotely without exposing server settings", () => {
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    const html = render();
-    expect(html).toContain('data-settings-section="appearance" aria-current="page"');
-    expect(html).toContain('data-settings-section="companion"');
-    expect(html).not.toContain('data-settings-section="general"');
-    expect(html).not.toContain('data-settings-section="connections"');
-    expect(html).not.toContain('data-settings-section="engines"');
-    expect(html).not.toContain('data-settings-section="backups"');
-    expect(html).toContain("Midnight");
-    expect(html).toContain('aria-label="Show threads"');
-    expect(html).toContain('aria-label="Notification sounds"');
-    expect(html).toContain('aria-label="Choose tools layout"');
-    expect(html).not.toContain('aria-label="Show tool calls in chat"');
-  });
-
   it("offers full backups in local Settings", () => {
     fixture.section = "backups";
     const html = render();
     expect(html).toContain('data-settings-section="backups" aria-current="page"');
     expect(html).toContain("Export full backup");
-    expect(html).toContain('type="file" accept=".ombbackup"');
+    expect(html).toMatch(/type="file" accept="\.psvbackup[",]/);
     expect(html).toContain("Older team backups and shareable templates");
-  });
-
-  it("renders Appearance and its controls in Japanese", () => {
-    setLocale("ja");
-    const html = render();
-    for (const key of [
-      "settings.section.appearance", "settings.threadDisplay.show",
-      "settings.threadDisplay.subtitle", "settings.pinnedCircles.title",
-      "settings.pinnedCircles.subtitle", "settings.universalPins.title",
-      "settings.universalPins.subtitle",
-    ] as const) {
-      expect(locales.ja[key], key).toBeTruthy();
-      expect(locales.ja[key], key).not.toBe(en[key]);
-      expect(html, key).toContain(locales.ja[key]!);
-    }
-  });
-
-  it("uses English fallback for new keys in an incomplete language pack", () => {
-    locales.zz = {};
-    try {
-      setLocale("zz");
-      const html = render();
-      expect(html).toContain("Appearance");
-      expect(html).toContain('aria-label="Show threads"');
-      expect(html).toContain('aria-label="Pinned bots as circles"');
-      expect(html).toContain('aria-label="Universal pins"');
-      expect(html).toContain("from every group");
-      expect(html).toContain("like Grok Bot");
-      expect(html).toContain("all conversation history and running work");
-      expect(html).not.toContain("settings.threadDisplay");
-    } finally {
-      delete locales.zz;
-      setLocale("en");
-    }
   });
 
   it("offers desktop connections as a top-level page without exposing the list remotely", () => {
     fixture.section = "desktopWorkspaces";
-    vi.stubGlobal("window", { ogb: { environments: {} } });
+    vi.stubGlobal("window", { psv: { environments: {} } });
     const local = render();
     expect(local).toContain('data-settings-section="desktopWorkspaces" aria-current="page"');
     expect(local).toContain("Your servers");
     expect(local).toContain("Loading servers…");
     expect(local, "connecting is the same sheet as ＋, not a form of its own").not.toContain("Name (optional)");
     fixture.section = "general";
-    vi.stubGlobal("window", { ogb: { workspaces: {} } });
+    vi.stubGlobal("window", { psv: { workspaces: {} } });
     expect(render()).not.toContain('<option value="desktopWorkspaces"');
   });
 
   it("offers optional Organisation settings only through the local desktop bridge", () => {
     fixture.section = "organization";
-    vi.stubGlobal("window", { ogb: { organization: {} } });
+    vi.stubGlobal("window", { psv: { organization: {} } });
     const local = render();
     expect(local).toContain('data-settings-section="organization" aria-current="page"');
     expect(local).toContain("personal and local models");
     fixture.section = "appearance";
     vi.stubGlobal("window", {});
-    expect(render()).not.toContain('<option value="organization"');
-    vi.stubGlobal("window", { ogb: { organization: {}, remoteClient: { active: true } } });
     expect(render()).not.toContain('<option value="organization"');
     expect(render()).toContain("Midnight");
   });

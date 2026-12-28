@@ -26,12 +26,12 @@ describe("a bot's desktop and the bot box", () => {
     expect(connection).toEqual({
       command: process.execPath,
       args: ["/app/bot-box/desktop-dial.js", "18081"],
-      env: { ELECTRON_RUN_AS_NODE: "1", OMB_DESKTOP_DOOR: "ticket-for-this-bridge" },
+      env: { ELECTRON_RUN_AS_NODE: "1", PSV_DESKTOP_DOOR: "ticket-for-this-bridge" },
     });
     expect(JSON.stringify(connection)).not.toMatch(/podman|who-is-driving|computer-control/);
     const [bridge] = admit.mock.calls.at(-1)! as unknown as [{ args: string[]; env: Record<string, string> }];
     expect(bridge.args).toContain("podman");
-    expect(bridge.env).toMatchObject({ OMB_CONTROL_URL: control.url, OMB_CONTROL_TOKEN: control.token });
+    expect(bridge.env).toMatchObject({ PSV_CONTROL_URL: control.url, PSV_CONTROL_TOKEN: control.token });
   });
 
   it("refuses when the box is on and has no door", () => {

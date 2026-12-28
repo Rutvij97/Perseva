@@ -133,6 +133,10 @@ export interface MenuState {
   y: number;
 }
 
+/** Rename edits a bot's name where it stands. The avatars-only rail hides the name and the phone's big Chief tile has no
+ * field for it, so Rename is not offered there; Edit profile still changes the name. */
+export const renamesInPlace = (density: SidebarDensity, phoneHeroId: string | undefined, botId: string | undefined) => density !== "icons" && (!botId || botId !== phoneHeroId);
+
 export function openBotContextMenu(onMenu: (menu: MenuState) => void, botId: string, event: React.MouseEvent) {
   event.preventDefault();
   onMenu({ botId, x: event.clientX, y: event.clientY });
@@ -241,7 +245,6 @@ function RoomContextMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   useKeepOnScreen(menuRef, shown);
   const { state, dispatch } = useStore();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const group = shown ? state.groups.find((g) => g.id === shown.groupId) : undefined;
   const [renaming, setRenaming] = useState(false);
   const [describing, setDescribing] = useState(false);
@@ -295,7 +298,7 @@ function RoomContextMenu({
       onKeyDown={navigateThreadMenu}
       className={cn("fixed z-40 w-max min-w-[198px] max-w-[calc(100vw-16px)] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}
     >
-      {!remoteClient && describing ? (
+      {describing ? (
         <div className="flex items-center gap-1 px-2 py-1">
           <input
             autoFocus
@@ -336,7 +339,7 @@ function RoomContextMenu({
             <X size={15} />
           </button>
         </div>
-      ) : !remoteClient && (renaming ? (
+      ) : (renaming ? (
         <div className="flex items-center gap-1 px-2 py-1">
           <input
             autoFocus
@@ -389,7 +392,7 @@ function RoomContextMenu({
           {isBotChat ? t("sidebar.room.renameChat") : t("sidebar.room.renameChannel")}
         </button>
       ))}
-      {!remoteClient && !renaming && !isBotChat && (
+      {!renaming && !isBotChat && (
         <button
           role="menuitem"
           onClick={() => {
@@ -402,7 +405,7 @@ function RoomContextMenu({
           {t("sidebar.room.setDescription")}
         </button>
       )}
-      {!remoteClient && !isBotChat && (
+      {!isBotChat && (
         <button
           role="menuitem"
           onClick={() => {
@@ -426,7 +429,7 @@ function RoomContextMenu({
         <ClipboardCopy size={16} className="text-ink-secondary" />
         {t("sidebar.copyConversationId")}
       </button>
-      {!remoteClient && <button
+      <button
         role="menuitem"
         onClick={() => {
           onClose();
@@ -436,7 +439,7 @@ function RoomContextMenu({
       >
         <Trash2 size={16} />
         {isBotChat ? t("sidebar.room.deleteChat") : t("sidebar.room.deleteChannel")}
-      </button>}
+      </button>
     </div>,
     document.body,
   );
@@ -700,7 +703,6 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const { bot, selected, deleting, mascotMotion, reveal, pendingQueued, instances, liveCall, density, query, dispatch, onMenu, renameRequest, botDrag: drag, botDrop: drop, botDragging: dragging } = props;
   const showThreads = useShowThreads();
   const liveMedia = useLiveMedia();
-  const remoteClient = typeof window !== "undefined" && window.ogb?.remoteClient?.active === true;
   const [renaming, setRenaming] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
   const [threadsOpen, setThreadsOpen] = useSearchDisclosure(`bot:${bot.id}`, showThreads ? query : "", searchMatchesThreads(query, bot.tasks, bot.projects));
@@ -784,15 +786,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
               value={bot.name}
               editRequest={renameRequest}
               title={tooltip}
-              onCommit={(name) => {
-                if (remoteClient) {
-                  void api(`/api/bots/${bot.id}/profile`, { method: "PATCH", body: JSON.stringify({ name }) })
-                    .then(({ bot: updated }) => dispatch({ type: "botPatched", bot: updated }))
-                    .catch((cause) => dispatch({ type: "error", message: cause instanceof Error ? cause.message : String(cause) }));
-                } else {
-                  dispatch({ type: "updateBot", botId: bot.id, patch: { name } });
-                }
-              }}
+              onCommit={(name) => dispatch({ type: "updateBot", botId: bot.id, patch: { name } })}
               onEditingChange={setRenaming}
               className="truncate"
               inputClassName={cn("w-full rounded-sm bg-inset px-1 py-0.5", simpleRow ? "text-[14px] font-medium" : "text-[15px] font-semibold")}
@@ -930,7 +924,6 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   const now = useRelativeNow();
   const teamPeople = useTeamPeople();
   const showThreads = useShowThreads();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const { capabilities } = useDesktopCapabilities();
   const phone = useMediaQuery(PHONE_LAYOUT, false);
   const importReturnRef = useRef<HTMLButtonElement>(null);
@@ -1025,13 +1018,10 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   const plusMenuRef = useRef<HTMLDivElement>(null);
   usePopoverDismiss(plusOpen, plusMenuRef, () => setPlusOpen(false));
 
-  useEffect(() => {
-    if (remoteClient) return;
-    return window.ogb?.onPackageInstall?.((url) => {
-      setTeamInstallUrl(url);
-      setTeamLibraryOpen(true);
-    });
-  }, [remoteClient]);
+  useEffect(() => window.psv?.onPackageInstall?.((url) => {
+    setTeamInstallUrl(url);
+    setTeamLibraryOpen(true);
+  }), []);
 
   useEffect(() => {
     if (!teamFeedback) return;
@@ -1136,7 +1126,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   const tiles = simpleDesk && (primary !== null || pinnedBots.length > 0);
   const { interactive: layoutInteractive, collapsed: sectionCollapsed, toggle: toggleSection } = sections;
   const archivedBots = state.bots.filter((bot) => bot.hidden && !bot.movedTo);
-  const archivedEntry = remoteClient ? undefined : { count: archivedBots.length, open: () => setArchivedBotsOpen(true) };
+  const archivedEntry = { count: archivedBots.length, open: () => setArchivedBotsOpen(true) };
   const attention = crossBotAttentionThreads(state.bots, state.pendingQueued, undefined, state.groups);
   const pinnedThreads = crossBotPinnedThreads(state.bots, state.groups, state.pendingQueued);
   const pendingBotUndo = teamFeedback?.restoreBot;
@@ -1153,18 +1143,18 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
     <button
       ref={importReturnRef}
       onClick={() => setPlusOpen((o) => !o)}
-      aria-label={remoteClient ? t("sidebar.new") : t("sidebar.newOrShare")}
+      aria-label={t("sidebar.newOrShare")}
       className={phone ? PHONE_TOP_BUTTON : corner ? SIMPLE_CORNER_BUTTON : rail || simple ? SIMPLE_TOP_BUTTON : cn(
         "flex items-center justify-center text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         density === "icons" ? "size-[46px] shrink-0 rounded-xl" : "size-8 rounded-full",
       )}
-      title={remoteClient ? t("sidebar.new") : t("sidebar.newOrShare")}
+      title={t("sidebar.newOrShare")}
     >
       <Plus size={corner ? 18 : phone || simple || density === "icons" ? 20 : 18} strokeWidth={phone ? 2 : 1.5} />
     </button>
     {plusMotion.shown && (
       <OnPhoneBody>
-        <div role="menu" aria-label={remoteClient ? t("sidebar.new") : t("sidebar.newOrShare")} onKeyDown={navigateThreadMenu} className={cn(
+        <div role="menu" aria-label={t("sidebar.newOrShare")} onKeyDown={navigateThreadMenu} className={cn(
           "absolute z-40 w-max min-w-[200px] overflow-hidden", MENU_SHEET,
           rail ? "left-full top-0 ml-4" : cn("top-full", advanced ? "mt-1" : "mt-1.5", density === "icons" ? "left-0" : "right-0"),
           plusMotion.className,
@@ -1193,14 +1183,13 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
           <button onClick={() => { setPlusOpen(false); if (noProjects) return setNewRoom(true); nameWorkProject(); dispatch({ type: "showProjects" }); if (phone) onClose(); }} role="menuitem" className={plusItem}>
             {noProjects ? <Users size={16} className="text-ink-secondary" /> : <FolderKanban size={16} className="text-ink-secondary" />}{noProjects ? t("sidebar.newChannel.title") : t("projects.new")}
           </button>
-          {advanced && !remoteClient && teamSettingsAllowed !== false && <button
+          {advanced && teamSettingsAllowed !== false && <button
             onClick={() => { setPlusOpen(false); setNewTeam(true); }}
             role="menuitem"
             className={plusItem}
           >
             <FolderPlus size={16} className="text-ink-secondary" /> {t("team.create")}
           </button>}
-          {!remoteClient && <>
           {teamSettingsAllowed !== false && <button
             onClick={() => { setPlusOpen(false); setTeamLibraryOpen(true); }}
             role="menuitem"
@@ -1223,7 +1212,6 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
               <span className="text-[12px] text-ink-secondary">{archivedBots.length}</span>
             </button>
           )}
-          </>}
         </div>
       </OnPhoneBody>
     )}
@@ -1432,14 +1420,14 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
                 {density !== "icons" && !headless && (
                   <SidebarSectionHeader
                     name={sectionLabel(id)}
-                    line={simple} reserveMenu={simple && !remoteClient}
+                    line={simple} reserveMenu={simple}
                     count={simple ? sectionChiefItems.length + sectionBotItems.length + sectionGroupItems.length : undefined}
-                    onMenu={simple && !remoteClient && sectionName ? (button) => {
+                    onMenu={simple && sectionName ? (button) => {
                       const rect = button.getBoundingClientRect();
                       openTeamMenu(sectionName, rect.right - 256, rect.bottom + 4, button);
                     } : undefined}
                     menuOpen={teamMenu !== null && teamMenu.name === sectionName}
-                    onContextMenu={!remoteClient && layoutInteractive && sectionName ? (event) => {
+                    onContextMenu={layoutInteractive && sectionName ? (event) => {
                       event.preventDefault();
                       openTeamMenu(sectionName, event.clientX, event.clientY, event.currentTarget.querySelector<HTMLElement>("button") ?? event.currentTarget);
                     } : undefined}
@@ -1447,7 +1435,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
                     attention={attention}
                     onToggle={layoutInteractive ? () => toggleSection(id) : undefined}
                     {...layout.header(id)} naming={drops.naming(sectionName)} dropInto={drops.into(sectionName)}
-                    onDelete={!simple && !remoteClient && sectionName ? () => setDeletingTeam(sectionName) : undefined}
+                    onDelete={!simple && sectionName ? () => setDeletingTeam(sectionName) : undefined}
                   />
                 )}
                 {collapsed && queued.length > 0 && <button type="button" onClick={() => toggleSection(id)}
@@ -1475,7 +1463,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
                         listItem={BotListItem}
                       />
                     ) : sectionBotItems.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
-                    {!remoteClient && sectionName && layoutInteractive && !drops.naming(sectionName) && (!simple || sectionChiefItems.length + sectionGroupItems.length + sectionBotItems.length === 0) && (
+                    {sectionName && layoutInteractive && !drops.naming(sectionName) && (!simple || sectionChiefItems.length + sectionGroupItems.length + sectionBotItems.length === 0) && (
                       <button onClick={() => setMoveToTeam(sectionName)} aria-label={t(state.bots.some(bot => !bot.hidden && bot.section?.trim() === sectionName) ? "team.manageBotsIn" : "team.addBotsTo", { name: sectionName })}
                         className="ui-button ui-button-quiet ui-button-md mx-3 my-1">
                         <Plus size={13} /> {t(state.bots.some(bot => !bot.hidden && bot.section?.trim() === sectionName) ? "team.manageBots" : "team.addBots")}
@@ -1526,7 +1514,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
           }}
           onNewFolder={setNewFolderBotId}
           onNewTaskFolder={setNewTaskFolderBotId}
-          onRename={(botId) => setRenameRequest((current) => ({ botId, nonce: (current?.nonce ?? 0) + 1 }))}
+          onRename={!renamesInPlace(density, phone ? unsectionedChief?.id : undefined, menu?.botId) ? undefined : (botId) => setRenameRequest((current) => ({ botId, nonce: (current?.nonce ?? 0) + 1 }))}
           onNewSection={density === "icons" ? undefined : (botId) => botDrag.startNew([botId])}
         />
       {showThreads && newFolderBotId && state.bots.find((bot) => bot.id === newFolderBotId) && <BotProjectDialog bot={state.bots.find((bot) => bot.id === newFolderBotId)!} onClose={() => setNewFolderBotId(null)} />}
@@ -1624,14 +1612,14 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
         document.body,
       )}
       {newRoom && <NewRoomPanel onClose={() => setNewRoom(false)} />}
-      {!remoteClient && archivedBotsOpen && (
+      {archivedBotsOpen && (
         <ArchivedBotsPanel
           bots={archivedBots}
           onClose={() => setArchivedBotsOpen(false)}
           onRestored={(message) => setTeamFeedback({ error: false, text: message })}
         />
       )}
-      {!remoteClient && teamLibraryOpen && (
+      {teamLibraryOpen && (
         <TeamLibraryPanel
           returnFocusRef={importReturnRef}
           initialUrl={teamInstallUrl ?? undefined}

@@ -12,7 +12,7 @@ const DELETION_OPERATION_ID = "bdop_0123456789abcdef0123456789abcdef";
 const legacyNameFor = (botId: string) => {
   const prefix = botId.slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, "");
   const hash = createHash("sha256").update(botId).digest("hex").slice(0, 6);
-  return `ogb-${prefix}-${hash}`;
+  return `psv-${prefix}-${hash}`;
 };
 
 describe("Perseva-managed Boat inventory", () => {
@@ -120,7 +120,7 @@ describe("Perseva-managed Boat inventory", () => {
     });
     await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
     const port = (api.address() as { port: number }).port;
-    vi.stubEnv("OMB_BOAT_API", `http://127.0.0.1:${port}/api/v1`);
+    vi.stubEnv("PSV_BOAT_API", `http://127.0.0.1:${port}/api/v1`);
     vi.resetModules();
     boat = await import("./boat.ts");
     journal = await import("./boat-create-idempotency.ts");
@@ -170,9 +170,9 @@ describe("Perseva-managed Boat inventory", () => {
         dedicatedIp: "203.0.113.8",
         env: { PRIVATE_KEY: "do-not-leak" },
       },
-      { id: "bx_abcdefgh", name: "ogb-orphaned-abcdef", state: "archived", desktopUrl: "secret" },
+      { id: "bx_abcdefgh", name: "psv-orphaned-abcdef", state: "archived", desktopUrl: "secret" },
       { id: "bx_jkmnpqrs", name: "my-production-box", state: "running" },
-      { id: "bad/id", name: "ogb-invalid0-123456", state: "running" },
+      { id: "bad/id", name: "psv-invalid0-123456", state: "running" },
     ];
 
     const inventory = await boat.listManagedBoats(cfg, [{ botId, name: "Research", inUse: true }]);
@@ -331,6 +331,20 @@ describe("Perseva-managed Boat inventory", () => {
     expect(journal.boatCreateRecoverySnapshot().some((record) => record.botId === botId)).toBe(false);
   });
 
+  it("keeps a bot's computer that was made when its name began with the earlier prefix", async () => {
+    const botId = "earlier-prefix";
+    const before = (name: string) => `${String.fromCharCode(111, 109, 98)}${name.slice(3)}`;
+    const current = before(await boat.boatNameFor(botId));
+    expect(current.startsWith("psv-")).toBe(false);
+    boats = [{ id: "bx_89abcdef", name: current, state: "ready" }];
+
+    const inventory = await boat.listManagedBoats(cfg, [{ botId, name: "Earlier", inUse: false }]);
+    expect(inventory.available).toBe(true);
+    expect(inventory.instances).toEqual([expect.objectContaining({ boxId: "bx_89abcdef", ownerBotId: botId })]);
+    expect(await boat.boatNameMatchesBot(botId, current)).toBe(true);
+    expect(await boat.boatNameMatchesBot(botId, before(legacyNameFor(botId)))).toBe(true);
+  });
+
   it("recognizes adopted legacy names when restoring their account credential", async () => {
     const botId = "legacy-credential";
     expect(await boat.boatNameMatchesBot(botId, await boat.boatNameFor(botId))).toBe(true);
@@ -379,11 +393,11 @@ describe("Perseva-managed Boat inventory", () => {
     const legacyBotId = "legacy-owner";
     const currentName = await boat.boatNameFor(currentBotId);
     const orphanName = await boat.boatNameFor("deleted-local-bot");
-    const currentScope = currentName.match(/^ogb-([a-f0-9]{12})-/)?.[1];
+    const currentScope = currentName.match(/^psv-([a-f0-9]{12})-/)?.[1];
     expect(currentScope).toBeTruthy();
     const foreignScope = currentScope === "000000000000" ? "111111111111" : "000000000000";
-    const foreignName = currentName.replace(/^ogb-[a-f0-9]{12}-/, `ogb-${foreignScope}-`);
-    const ownerlessLegacyName = "ogb-orphaned-abcdef";
+    const foreignName = currentName.replace(/^psv-[a-f0-9]{12}-/, `psv-${foreignScope}-`);
+    const ownerlessLegacyName = "psv-orphaned-abcdef";
     boats = [
       { id: "bx_23456789", name: currentName, state: "ready" },
       { id: "bx_abcdefgh", name: legacyNameFor(legacyBotId), state: "archived" },

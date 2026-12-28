@@ -1,7 +1,7 @@
 // Against the real server: the two prompts are assembled in two places, and only the assembled bytes prove they agree.
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 
 it("gives a room turn the memory_update guidance, not the file-tools one", async () => {
   const fixture = await launchVerificationServer();
@@ -24,16 +24,18 @@ it("gives a room turn the memory_update guidance, not the file-tools one", async
     }
   };
   try {
-    // SAFETY: control-omb returns the created bot record under `bot`
-    const { bot: lead } = await runControlOmb(["new-bot", "--name", "Lead"], { env }) as { bot: { id: string } };
+    // SAFETY: control-psv returns the created bot record under `bot`
+    const { bot: lead } = await runControlPsv(["new-bot", "--name", "Lead"], { env }) as { bot: { id: string } };
     // SAFETY: same shape as above
-    const { bot: helper } = await runControlOmb(["new-bot", "--name", "Helper"], { env }) as { bot: { id: string } };
+    const { bot: helper } = await runControlPsv(["new-bot", "--name", "Helper"], { env }) as { bot: { id: string } };
+    await api("PATCH", `/api/bots/${lead.id}`, { replyStyle: "conversational" });
     // A 1:1 turn first: it is the reference the room turn must match.
-    await runControlOmb(["send", "--bot", lead.id, "--text", "Remember that the fixture garden is watered on Mondays."], { env });
-    await runControlOmb(["wait", "--bot", lead.id, "--timeout", "30"], { env });
+    await runControlPsv(["send", "--bot", lead.id, "--text", "Remember that the fixture garden is watered on Mondays."], { env });
+    await runControlPsv(["wait", "--bot", lead.id, "--timeout", "30"], { env });
     const direct = dump()?.systemPrompt ?? "";
     expect(direct).toContain("Change MEMORY.md only with memory_update");
     expect(direct).not.toContain("update it with your file tools");
+    expect(direct).toContain("Reply style: conversational");
 
     // SAFETY: the groups route returns the created room under `group`
     const { group } = await api("POST", "/api/groups", {
@@ -45,10 +47,15 @@ it("gives a room turn the memory_update guidance, not the file-tools one", async
       const text = dump()?.systemPrompt ?? "";
       return text.includes("Reply to the conversation above as") || JSON.stringify(dump()?.prompt ?? "").includes("Reply to the conversation above as");
     }, { timeout: 30_000 }).toBe(true);
-    await runControlOmb(["wait", "--bot", lead.id, "--timeout", "30"], { env });
+    await runControlPsv(["wait", "--bot", lead.id, "--timeout", "30"], { env });
     const room = dump()?.systemPrompt ?? "";
     expect(room).toContain("Change MEMORY.md only with memory_update");
     expect(room).not.toContain("update it with your file tools");
+    // A setting on the bot holds in a group chat as in its own, and so do the instructions for tools both kinds of chat have.
+    expect(room).toContain("Reply style: conversational");
+    const tapToAnswer = "offer them with show_widget";
+    expect(direct).toContain(tapToAnswer);
+    expect(room).toContain(tapToAnswer);
   } finally {
     await fixture.close();
   }

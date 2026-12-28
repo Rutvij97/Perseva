@@ -198,6 +198,15 @@ describe("resolveStep", () => {
     expect(calls).toStrictEqual(LOOKUPS.slice(0, 2));
   });
 
+  it("presses a saved Return only in a window read whole now that shows no final action", async () => {
+    const enter: RecipeStep = { tool: "press_key", args: { key: "return" }, app: TEXTEDIT, window: { title: "Untitled" } };
+    expect(await resolveStep(enter, caller(), signal)).toEqual({ ok: true, args: { key: "return", pid: 4242, window_id: 7 } });
+    expect(calls).toStrictEqual(LOOKUPS);
+    const pay: WireElement = { element_index: 9, element_token: "s2-e9", role: "AXButton", label: "Pay now", parent_index: 0, depth: 1 };
+    expect(await resolveStep(enter, caller(state([...ELEMENTS, pay])), signal)).toEqual({ ok: false, error: "Untitled now shows a final action, so Return was not pressed" });
+    expect(await resolveStep(enter, caller(state(ELEMENTS, { elements_complete: false })), signal)).toMatchObject({ ok: false });
+  });
+
   it("refuses a key step whose window was renamed rather than send it to another window", async () => {
     const close: RecipeStep = { tool: "hotkey", args: { keys: ["cmd", "w"] }, app: TEXTEDIT, window: { title: "Invoice.pdf" } };
     expect(await resolveStep(close, caller(), signal)).toEqual({ ok: false, error: 'no window titled "Invoice.pdf"', missing: true });

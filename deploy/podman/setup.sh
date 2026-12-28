@@ -16,14 +16,22 @@ if [ ! -f .env ]; then
     umask 077
     cat > .env <<EOF
 COMPOSE_PROJECT_NAME=perseva-podman
-OMB_DATA_ROOT=$data_root
+PSV_DATA_ROOT=$data_root
 PODMAN_SOCKET=/run/user/$(id -u)/podman/podman.sock
-OMB_PORT=8799
-OMB_WEBHOOK_PORT=8800
-OMB_HTTP_PORT=8080
-OMB_PUBLIC_URL=http://localhost:8080
-OMB_HTTPS_HOST=https-disabled.invalid
+PSV_PORT=8799
+PSV_WEBHOOK_PORT=8800
+PSV_HTTP_PORT=8080
+PSV_PUBLIC_URL=http://localhost:8080
+PSV_HTTPS_HOST=https-disabled.invalid
 ENGINES=
 EOF
+else
+    # A .env written by an earlier build names its settings with that build's prefix: renamed here once, the old file kept.
+    was=$(sed -n 's/^\([A-Z][A-Z][A-Z]\)_DATA_ROOT=.*/\1/p' .env | head -n 1)
+    if [ -n "$was" ] && [ "$was" != PSV ]; then
+        cp -p .env .env.before-rename
+        sed -i "s/^${was}_/PSV_/" .env
+        echo 'Renamed the settings in .env to their current names (the file as it was: .env.before-rename).'
+    fi
 fi
 echo 'Ready: edit .env, then PODMAN_COMPOSE_PROVIDER=podman-compose podman compose --env-file .env -f compose.yaml up -d --build'

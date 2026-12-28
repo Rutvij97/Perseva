@@ -413,7 +413,18 @@ describe("a project's Huddle and its places", () => {
     expect(projects.placeOf("unrelated")).toBeNull();
     expect(projects.placeOf(undefined)).toBeNull();
 
+    // Who a sign-in in the shared browser reaches: the project's bots and any bot that still has a conversation there.
+    projects.setBot(shop.id, "bot-2", true);
+    projects.addThread(shop.id, "bot-2", "thread-2");
+    projects.setBot(shop.id, "bot-2", false);
+    projects.setBot(shop.id, "bot-3", true);
+    expect(projects.sharers("room-main")).toEqual(["bot-1", "bot-3", "bot-2"]);
+    expect(projects.sharers("thread-1")).toEqual([]);
+    expect(projects.sharers("unrelated")).toEqual([]);
+    expect(projects.sharers(undefined)).toEqual([]);
+
     expect(projects.setShared("thread-1", true)).toBe(true);
+    expect(projects.sharers("thread-1")).toEqual(["bot-1", "bot-3", "bot-2"]);
     expect(createWorkProjects({ dataDir, groups }).placeOf("thread-1")).toEqual({ scope: shop.id, shared: true });
     expect(projects.setShared("thread-1", false)).toBe(true);
     expect(projects.placeOf("thread-1")).toEqual({ scope: shop.id, shared: false });

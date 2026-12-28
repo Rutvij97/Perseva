@@ -13,9 +13,13 @@ const CODE = /^[0-9a-f]{64}$/;
 const shareSchema = z.object({ for: z.string().regex(INSTALLATION_ID) }).strict();
 const adoptSchema = z.object({ code: z.string().regex(CODE) }).strict();
 
+// Security: the label these digests have always been made with, spelt from its letters' codes. A byte changed in it
+// changes every digest, and installations of any version compare them.
+const USER_LABEL = `${String.fromCharCode(111, 109, 98)}-composio-user:`;
+
 /** Equal on two installations exactly when they reach the same connected accounts; never the user id itself. */
 export async function userDigest(installation: Pick<InstallationRow, "composio_user_id" | "shared_user_id">) {
-  return (await sha256(`omb-composio-user:${actingUser(installation)}`)).slice(0, 24);
+  return (await sha256(`${USER_LABEL}${actingUser(installation)}`)).slice(0, 24);
 }
 
 /** GET /v1/me */

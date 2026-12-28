@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb, verificationServerEnvironment } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv, verificationServerEnvironment } from "../scripts/control-psv.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 const OLD = new Date("2020-01-02T03:04:05Z");
@@ -87,7 +87,7 @@ it.skipIf(process.platform === "win32")("a server started beside another app's d
       const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, body: await response.json() as any };
     };
-    const control = (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
+    const control = (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>;
 
     // Real work on the watched server: a bot, the core harness, a turn that opens a goal, a memory file, a client invited.
     const { bots } = (await api("GET", "/api/bots")).body as { bots: { id: string; name: string }[] };

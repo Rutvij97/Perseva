@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { CAPTURE_MARKER } from "./memory-capture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ledgerDay } from "./testing/ledger-day.ts";
@@ -25,8 +25,8 @@ it("a core bot's capture is counted as background work, and is held with a reaso
     const { bot } = (await api("POST", "/api/bots", { name: "Cellist" })).body;
     expect((await api("PUT", "/api/config", { memory: { captureQuietMs: 1_000 } })).status).toBe(200);
     const say = async (text: string) => {
-      await runControlOmb(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
-      expect(await runControlOmb(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
+      await runControlPsv(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
+      expect(await runControlPsv(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", url])).toMatchObject({ status: "settled" });
     };
     const upkeep = async () => (await api("GET", `/api/bots/${bot.id}/memory/upkeep`)).body as { lastCapture?: { at: number; added: number; note?: string } };
     const ledger = () => {

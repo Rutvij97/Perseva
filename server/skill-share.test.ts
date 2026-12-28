@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // config.ts resolves DATA_DIR at import time; isolate before importing.
-process.env.OMB_DATA_DIR = mkdtempSync(join(tmpdir(), "omb-skill-share-"));
+process.env.PSV_DATA_DIR = mkdtempSync(join(tmpdir(), "psv-skill-share-"));
 
 const library = await import("./skill-library.ts");
 const skills = await import("./skills.ts");
@@ -37,7 +37,7 @@ function learn(botId: string, name: string, body?: string) {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "omb-skill-share-lib-"));
+  root = mkdtempSync(join(tmpdir(), "psv-skill-share-lib-"));
   author = { id: id("author"), name: "Cutter", section: "Editing", assignedSkills: [] };
   mate = { id: id("mate"), name: "Colorist", section: " Editing ", assignedSkills: ["existing-skill"] };
   other = { id: id("other"), name: "Accountant", section: "Finance" };
@@ -166,6 +166,21 @@ describe("sharing learned skills with the team", () => {
     const refused = share.updateSharedLearnedSkill({ bot: restricted, bots: bots.map((bot) => bot.id === mate.id ? restricted : bot), name: "rough-cut", skillMd: SKILL("rough-cut", "secret way"), expectSha256: first.sha256, patchAssigned, root });
     expect(refused).toEqual({ error: expect.stringContaining("Cutter") });
     expect(library.readLibrarySkillFile("rough-cut", root)).toBe(SKILL("rough-cut"));
+  });
+
+  it("counts every bot as holding a skill that is on for every bot, assigned or not", () => {
+    learn(author.id, "rough-cut");
+    const first = share.shareLearnedSkill({ author, bots, name: "rough-cut", patchAssigned, root });
+    if ("error" in first) throw new Error(first.error);
+    // Only admins see the two bots it is assigned to; the third bot, which everyone sees, does not have it.
+    const narrowed = bots.map((bot) => bot.id === other.id ? bot : { ...bot, visibility: "admins" });
+    const from = narrowed.find((bot) => bot.id === mate.id)!;
+    const update = (text: string, expectSha256: string) => share.updateSharedLearnedSkill({ bot: from, bots: narrowed, name: "rough-cut", skillMd: SKILL("rough-cut", text), expectSha256, patchAssigned, root });
+    const assignedOnly = update("admins' way", first.sha256);
+    if ("error" in assignedOnly) throw new Error(assignedOnly.error);
+    library.setLibrarySkillEveryBot("rough-cut", true, root);
+    expect(update("admins' second way", assignedOnly.sha256)).toEqual({ error: expect.stringContaining(other.name) });
+    expect(library.readLibrarySkillFile("rough-cut", root)).toBe(SKILL("rough-cut", "admins' way"));
   });
 
   it("does not share from a receipt whose skill changed since it applied", () => {

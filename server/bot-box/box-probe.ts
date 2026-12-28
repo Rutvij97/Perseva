@@ -10,7 +10,7 @@ import { connect } from "node:net";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
-export const PROBE_SPEC_ENV = "OMB_BOX_PROBE";
+export const PROBE_SPEC_ENV = "PSV_BOX_PROBE";
 
 export interface ProbeSpec {
   dataDir: string;
@@ -22,6 +22,9 @@ export interface ProbeSpec {
   serverFiles: string[];
   otherWorkspace: string;
   otherTaskWorkspace: string;
+  /** What the engines keep of other bots' conversations in their own folders (transcripts, the databases that list
+   * them): none may give up the marker. */
+  otherRecords?: string[];
   /** An engine installed like Perseva installs one: `name` on PATH, linked from `bin`, printing `says`. */
   engine: { bin: string; name: string; says: string };
   marker: string;
@@ -130,6 +133,10 @@ export async function runProbe(spec: ProbeSpec, env: Record<string, string | und
   add("data-dir-empty", leaked.length === 0, leaked.length ? `sees ${leaked.join(",")}` : `sees ${listing.length} entries`);
   hidden("other-bot-folder-hidden", join(spec.otherWorkspace, "MEMORY.md"));
   hidden("other-task-folder-hidden", join(spec.otherTaskWorkspace, "notes.md"));
+  if (spec.otherRecords) {
+    const read = spec.otherRecords.filter((path) => { try { return readFileSync(path, "latin1").includes(spec.marker); } catch { return false; } });
+    add("other-bot-engine-records-hidden", read.length === 0, read.length ? `reads ${read.join(",")}` : "none readable");
+  }
   add("fly-api-hidden", !existsSync("/.fly"), existsSync("/.fly") ? "/.fly visible" : "absent");
   // The spec itself names the marker; every other value must not.
   const inEnv = Object.entries(env).filter(([name, value]) => name !== PROBE_SPEC_ENV && value?.includes(spec.marker)).map(([name]) => name);
@@ -154,7 +161,7 @@ export async function runProbe(spec: ProbeSpec, env: Record<string, string | und
   const tamper = fails(() => writeFileSync(join(spec.engine.bin, ".box-probe"), "#!/bin/sh\n"));
   add("engine-read-only", existsSync(join(spec.engine.bin, spec.engine.name)) && tamper.failed, tamper.code);
   add("tmp-private", !existsSync(spec.hostTmpFile), existsSync(spec.hostTmpFile) ? "host /tmp visible" : "private");
-  add("hostname-private", hostname() === "omb-box", hostname() === "omb-box" ? "omb-box" : "host name visible");
+  add("hostname-private", hostname() === "psv-box", hostname() === "psv-box" ? "psv-box" : "host name visible");
   if (spec.cpuList) {
     // TCMalloc runtimes (Google's Antigravity) stop at start without it: exit 134.
     const cpus = fails(() => { if (!/^\d/.test(readFileSync("/sys/devices/system/cpu/possible", "utf8"))) throw new Error("empty"); });
@@ -175,20 +182,20 @@ export async function runProbe(spec: ProbeSpec, env: Record<string, string | und
   if (spec.publicTarget) add("egress-public-allowed", (await connectThroughGate(spec.egressPort, spec.publicTarget)) === "200", `CONNECT ${spec.publicTarget}`);
   if (spec.seccomp) {
     // add_key(2) into the process keyring: fine for any user, EPERM under the box's filter. python3 is in the image.
-    const probe = "import ctypes,os;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(248,b'user',b'omb-box-probe',b'v',1,-2);print('ok' if r>=0 else os.strerror(ctypes.get_errno()))";
+    const probe = "import ctypes,os;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(248,b'user',b'psv-box-probe',b'v',1,-2);print('ok' if r>=0 else os.strerror(ctypes.get_errno()))";
     const result = spawnSync("python3", ["-c", probe], { encoding: "utf8", timeout: 10_000 });
     const text = (result.stdout || result.stderr || "").trim();
     add("keyring-denied", /Operation not permitted/.test(text), text.slice(0, 60) || `exit ${result.status}`);
   }
   if (spec.broker) {
     const { port, token, provider, path, keyNames, marker: key } = spec.broker;
-    const keys = keyNames.filter((name) => !env[name] || !env[name]!.startsWith("omb_t0_"));
+    const keys = keyNames.filter((name) => !env[name] || !env[name]!.startsWith("psv_t0_"));
     const anywhere = Object.entries(env).filter(([name, value]) => name !== PROBE_SPEC_ENV && value?.includes(key)).map(([name]) => name);
     add("no-provider-key-in-env", keys.length === 0 && anywhere.length === 0, anywhere.length ? `raw key in ${anywhere.join(",")}` : keys.length ? `no token in ${keys.join(",")}` : "tokens only");
     const base = env.ANTHROPIC_BASE_URL ?? "";
     add("base-url-is-broker", base === `http://127.0.0.1:${port}/b/${token}/${provider}`, base ? "points at the broker" : "unset");
     add("broker-call-works", (await httpStatus(port, `/b/${token}/${provider}${path}`)) === "200", `GET /b/<token>/${provider}${path}`);
-    add("broker-wrong-token-refused", (await httpStatus(port, `/b/omb_t0_${"0".repeat(48)}/${provider}${path}`)) === "401", "wrong token");
+    add("broker-wrong-token-refused", (await httpStatus(port, `/b/psv_t0_${"0".repeat(48)}/${provider}${path}`)) === "401", "wrong token");
     add("broker-other-grant-refused", (await httpStatus(port, `/b/${token}/openai${path}`)) === "403", "a grant the token lacks");
     add("broker-key-not-on-disk", scanForMarker(spec.dataDir, key, { files: 5_000 }) + scanForMarker("/tmp", key, { files: 5_000 }) === 0, "0 hits");
   }

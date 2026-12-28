@@ -17,6 +17,7 @@ import { RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES, X_TOOL_NAMES } from "./
 import type { CatalogProfile } from "./agents-catalog-profile.ts";
 import { advertisedSchema } from "./agents-schema.ts";
 import { alwaysListed, CORE_TOOLS, HARNESS_EXTRA_TOOLS } from "../../core/tools/kit.ts";
+import { JOB_TOOLS } from "../../core/jobs/job.ts";
 export { catalogProfileFromEnv, type CatalogProfile } from "./agents-catalog-profile.ts";
 
 export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
@@ -933,6 +934,7 @@ export function availableTools(profile: CatalogProfile) {
   return catalogTools(profile).map((tool) => ({ ...tool, inputSchema: advertisedSchema(tool.inputSchema, tool.description), ...(alwaysListed(tool.name) ? {} : { _meta: { "anthropic/alwaysLoad": false } }) }));
 }
 
+const JOB_TOOL_NAMES = new Set(JOB_TOOLS.map((tool) => tool.name));
 const CORE_GOAL_TOOLS = [...CORE_TOOLS, ...HARNESS_EXTRA_TOOLS].map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema as { type: "object"; properties: Record<string, unknown> } }));
 
 const FULL_INPUT_SCHEMAS = new Map<string, unknown>([...TOOL_DEFINITIONS, ...PERSEVA_TOOL_DEFINITIONS, ...CORE_GOAL_TOOLS].map((tool) => [tool.name, tool.inputSchema]));
@@ -968,5 +970,5 @@ function catalogTools(profile: CatalogProfile) {
       const properties = Object.fromEntries(Object.entries(tool.inputSchema.properties).filter(([key]) => key !== "for_bot_id"));
       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
     });
-  return [...ROLE_TOOLS, ...(profile.perseva === true ? PERSEVA_TOOL_DEFINITIONS : []), ...CORE_GOAL_TOOLS];
+  return [...ROLE_TOOLS, ...(profile.perseva === true ? PERSEVA_TOOL_DEFINITIONS : []), ...(profile.leavesCommands === true ? CORE_GOAL_TOOLS : CORE_GOAL_TOOLS.filter((tool) => !JOB_TOOL_NAMES.has(tool.name)))];
 }

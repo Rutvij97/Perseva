@@ -249,12 +249,13 @@ export function escapeEnvelope(text: string): string {
   return escapeNotes(text);
 }
 
-/** The envelope without its brief; the answer line, when present, stays. */
-export function envelopeNote(envelope: string): string {
+/** The envelope without its brief; the answer line stays. `answered` is whether the assignment has an answer: without one
+ * the brief is the envelope's last part, and a brief ending in words shaped like an answer line must not be lifted out of it. */
+export function envelopeNote(envelope: string, answered: boolean): string {
   const at = envelope.indexOf("\n\nBrief from ");
   if (at < 0) return envelope;
   const rest = envelope.slice(at);
-  const answer = /\n\n((?:Your question was: |The person answered: |Nobody was asked|@[^\n"]* answered: )[^\n]*)$/.exec(rest);
+  const answer = answered && /\n\n((?:Your question was: |The person answered: |Nobody was asked|@[^\n"]* answered: )[^\n]*)$/.exec(rest);
   return envelope.slice(0, at) + (answer ? `\n\n${answer[1]}` : "");
 }
 

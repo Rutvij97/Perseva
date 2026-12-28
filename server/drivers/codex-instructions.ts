@@ -5,12 +5,16 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DATA_DIR } from "../config.ts";
 import { writeFileAtomic } from "../atomic.ts";
+import { volatileUpdate, volatileUpdateNote } from "./prompt-split.ts";
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export interface CodexInstructionReceipt {
   instructions: string;
   volatile?: string;
+  /** The volatile context's parts by their own digests. Absent in a receipt written before parts were tracked: its
+   * thread is told of the next change whole, once. */
+  sections?: Record<string, string>;
 }
 
 const isFingerprint = (value: string) => /^[0-9a-f]{64}$/.test(value);
@@ -22,11 +26,14 @@ function parseReceipt(raw: string | undefined): CodexInstructionReceipt | null {
   try {
     const parsed = JSON.parse(trimmed) as unknown;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      const record = parsed as { instructions?: unknown; volatile?: unknown };
+      const record = parsed as { instructions?: unknown; volatile?: unknown; sections?: unknown };
+      const sections = record.sections;
       if (typeof record.instructions === "string" && isFingerprint(record.instructions)) {
         return {
           instructions: record.instructions,
           ...(typeof record.volatile === "string" && isFingerprint(record.volatile) ? { volatile: record.volatile } : {}),
+          ...(sections && typeof sections === "object" && !Array.isArray(sections) && Object.values(sections).every((value) => typeof value === "string")
+            ? { sections: sections as Record<string, string> } : {}),
         };
       }
     }
@@ -49,6 +56,18 @@ export function codexDeveloperInstructions(config: unknown, botInstructions: str
     : botInstructions;
 }
 
+const receiptFile = (key: string, nativeThreadId: string) =>
+  join(DATA_DIR, "codex-instructions", `${digest(JSON.stringify([key, nativeThreadId]))}.sha256`);
+
+/** Codex compacted the thread: the context notes it was sent may be summarized away, so the next turn sends them all. */
+export function forgetCodexVolatile(key: string, nativeThreadId: string): void {
+  const path = receiptFile(key, nativeThreadId);
+  try {
+    const previous = parseReceipt(readFileSync(path, "utf8"));
+    if (previous?.volatile !== undefined) writeFileAtomic(path, JSON.stringify({ instructions: previous.instructions }), { mode: 0o600 });
+  } catch { /* no receipt: nothing was sent that could be lost */ }
+}
+
 export async function syncCodexInstructions(
   key: string,
   nativeThreadId: string,
@@ -57,9 +76,9 @@ export async function syncCodexInstructions(
   resumed: boolean,
   request: (method: string, params: Record<string, unknown>) => Promise<unknown>,
   mentionTurn = false,
-): Promise<{ deliverVolatile: boolean; hadVolatile: boolean; commitVolatile: (() => void) | null }> {
+): Promise<{ volatileNote: string; commitVolatile: (() => void) | null }> {
   const directory = join(DATA_DIR, "codex-instructions");
-  const path = join(directory, `${digest(JSON.stringify([key, nativeThreadId]))}.sha256`);
+  const path = receiptFile(key, nativeThreadId);
   const fingerprint = digest(instructions);
   const volatileFingerprint = digest(volatile);
   let previous: CodexInstructionReceipt | null;
@@ -92,8 +111,9 @@ export async function syncCodexInstructions(
       throw error;
     }
   }
-  const deliverVolatile = !resumed || previous?.volatile !== volatileFingerprint || mentionTurn;
-  const hadVolatile = typeof previous?.volatile === "string" && previous.volatile !== digest("");
+  const unchanged = resumed && previous?.volatile === volatileFingerprint && !mentionTurn;
+  const update = volatileUpdate(volatile, resumed ? previous?.sections ?? null : null, mentionTurn);
+  const volatileNote = unchanged ? "" : volatileUpdateNote(update.say, typeof previous?.volatile === "string" && previous.volatile !== digest(""));
   if (!resumed || previous?.instructions !== fingerprint) {
     // The volatile digest stays pending until the provider accepts the turn, so a rejected one redelivers.
     mkdirSync(directory, { recursive: true });
@@ -103,7 +123,7 @@ export async function syncCodexInstructions(
     ? null
     : () => {
         mkdirSync(directory, { recursive: true });
-        writeFileAtomic(path, JSON.stringify({ instructions: fingerprint, volatile: volatileFingerprint }), { mode: 0o600 });
+        writeFileAtomic(path, JSON.stringify({ instructions: fingerprint, volatile: volatileFingerprint, sections: update.sections }), { mode: 0o600 });
       };
-  return { deliverVolatile, hadVolatile, commitVolatile };
+  return { volatileNote, commitVolatile };
 }

@@ -85,6 +85,7 @@ export interface HandoffView {
   cards?: string[];
   continuation?: { note: string; handoffPath?: string; count: number };
   goalRunId?: string;
+  hostStep?: true;
 }
 
 export interface BeginTurnRequest {
@@ -95,6 +96,8 @@ export interface BeginTurnRequest {
   opener?: HandoffOpener;
   origin?: WorkOrigin;
   goalRunId?: string;
+  /** The host started this turn by itself (a goal's next step, news of a command that ended): see Assignment.hostStep. */
+  hostStep?: boolean;
 }
 
 /** `cap` continues the same node in place (a step cap, a seat it could not get); `cards` parks it on the person. */
@@ -223,6 +226,8 @@ export interface Coordinator {
   /** Nothing can answer what this parked work waits on any more: it ends, and whoever waits on it hears why. */
   releaseParked(id: string, reason: string): void;
   prune(before: number): number;
+  /** A deleted conversation's finished jobs go with it: what was asked and answered in them is its words. */
+  forgetThread(threadId: string): number;
   sharedRequest(node: HandoffView): { id: string; botIds: string[] };
   cancelRoom(groupId: string, threadId?: string, reason?: string, status?: "failed" | "cancelled"): void;
   cancelDirect(threadId: string, reason?: string): void;

@@ -37,6 +37,50 @@ describe("bot patch queue", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it("tells a waiting send that an app access edit did not save, until one saves", async () => {
+    const save = deferredBot();
+    const send = vi.fn<(botId: string, patch: BotUpdatePatch) => Promise<BotAnnouncement>>(() => save.promise);
+    const onError = vi.fn();
+    const queue = createBotPatchQueue({ send, reconcile: async () => bot(), onAuthoritative: vi.fn(), onError });
+    const off = { connectorTools: { gmail: { tools: [] } } };
+
+    queue.enqueue("bot-1", off, bot());
+    const strict = queue.flush("bot-1", true);
+    const plain = queue.flush("bot-1");
+    save.reject(new Error("network down"));
+    await expect(strict).rejects.toThrow("network down");
+    // Other waiters, a bot being deleted say, are told the bot as the server has it, as before.
+    await expect(plain).resolves.toMatchObject({ id: "bot-1" });
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    // The same edit, saved this time: the send goes ahead.
+    send.mockImplementation(async () => bot(off));
+    queue.enqueue("bot-1", off, bot());
+    await expect(queue.flush("bot-1", true)).resolves.toMatchObject(off);
+    // An edit to something else that fails does not hold work back on this ground.
+    send.mockImplementation(async () => { throw new Error("no"); });
+    queue.enqueue("bot-1", { name: "Rio" }, bot());
+    await expect(queue.flush("bot-1", true)).resolves.toMatchObject({ id: "bot-1" });
+  });
+
+  it("sends an edit waiting behind a save at once when the page is left", async () => {
+    const first = deferredBot();
+    const send = vi.fn<(botId: string, patch: BotUpdatePatch, signal: AbortSignal, current: BotAnnouncement, leaving: boolean) => Promise<BotAnnouncement>>(() => first.promise);
+    const queue = createBotPatchQueue({ send, reconcile: async () => bot(), onAuthoritative: vi.fn(), onError: vi.fn() });
+    queue.enqueue("bot-1", { description: "New words" }, bot());
+    await vi.advanceTimersByTimeAsync(400);
+    expect(send).toHaveBeenCalledTimes(1);
+    // The first save has not answered; a second edit waits its pause out; the page goes away.
+    queue.enqueue("bot-1", { name: "Rio" }, bot());
+    queue.flushAll();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]).toEqual(["bot-1", { name: "Rio" }, expect.any(AbortSignal), expect.objectContaining({ id: "bot-1" }), true]);
+    // Nothing is sent twice once the first save answers.
+    first.resolve(bot({ description: "New words" }));
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("starts approval, model and connector grant changes immediately instead of debouncing execution settings", async () => {
     const send = vi.fn(async () => bot());
     const queue = createBotPatchQueue({
@@ -163,7 +207,6 @@ describe("bot patch queue", () => {
           computer: patch.computer ?? undefined,
           connectorTools: patch.connectorTools ?? undefined,
           connectorScopes: patch.connectorScopes ?? undefined,
-          phoneApps: patch.phoneApps ?? undefined,
         });
       },
       reconcile: async () => bot(),

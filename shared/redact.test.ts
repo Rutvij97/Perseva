@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdsCredential, redactSecretsInText } from "./redact.ts";
+import { holdsCredential, partialSecretStart, redactSecretsInText } from "./redact.ts";
 
 describe("a secret-shaped name's value", () => {
   it("is hidden however long the name before the secret word is", () => {
@@ -50,5 +50,32 @@ describe("a secret-shaped name's value", () => {
       redactSecretsInText(text);
       expect(Date.now() - started, text.slice(0, 12)).toBeLessThan(1_500);
     }
+  });
+});
+
+describe("one table of credential shapes", () => {
+  it("masks Perseva's own credentials and connected-app keys, under the short name now or an earlier one", async () => {
+    const { earlierForms } = await import("./earlier-names.ts");
+    const body = "A".repeat(43);
+    for (const own of ["psv", ...earlierForms("psv")]) {
+      for (const secret of [`${own}_sess_${body}`, `${own}_install_${"b".repeat(22)}.${body}`, `${own.slice(0, 2)}d_${body}`]) {
+        expect(redactSecretsInText(`token ${secret} end`), secret).not.toContain(body);
+      }
+    }
+    expect(redactSecretsInText("key ak_abcdefghijklmnop1234 end")).not.toContain("abcdefghijklmnop1234");
+    expect(redactSecretsInText("const psv_sess_cookie = read();")).toBe("const psv_sess_cookie = read();");
+  });
+});
+
+describe("a held value that has only partly arrived", () => {
+  it("is found at the end of the text, by its longest beginning", () => {
+    const forms = ["correct horse battery staple", "horse radish"];
+    expect(partialSecretStart("it is correct horse batt", forms)).toBe("it is ".length);
+    expect(partialSecretStart("a horse", forms)).toBe("a ".length);
+    // One letter is already a beginning; the whole value is not a partial one; text with neither is left whole.
+    expect(partialSecretStart("magic", forms)).toBe("magi".length);
+    expect(partialSecretStart("say horse radish!", forms)).toBe("say horse radish!".length);
+    expect(partialSecretStart("nothing held here.", forms)).toBe("nothing held here.".length);
+    expect(partialSecretStart("", forms)).toBe(0);
   });
 });

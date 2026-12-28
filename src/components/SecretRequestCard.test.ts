@@ -30,10 +30,7 @@ vi.mock("@/state/store", async (original) => ({
 
 import { SecretRequestCard } from "./SecretRequestCard";
 import { VaultChoices } from "./VaultChoices";
-import { setLocale } from "@/lib/i18n";
 import { CREDENTIAL_TARGETS } from "../../shared/credential-request";
-
-afterEach(() => setLocale("en"));
 
 const secretCard = (secret: Record<string, unknown>): Message => ({
   id: "secret-card",
@@ -97,30 +94,6 @@ describe("SecretRequestCard superseded requests", () => {
   });
 });
 
-describe("SecretRequestCard on a page reached through a desktop paired to another computer", () => {
-  const remote = (secret: Record<string, unknown>) => {
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    return view(secret);
-  };
-
-  it("offers the field for a secret the server keeps: a custom one, or a provider key", () => {
-    for (const secret of [
-      { target: "customSecret", label: "Mailbox password", delivery: "ref", placeholder: "", helpUrl: "" },
-      { target: "openaiApiKey", label: "OpenAI API key" },
-    ]) {
-      const html = remote(secret);
-      expect(html, secret.target).toContain('type="password"');
-      expect(html, secret.target).not.toContain("must be saved on the host computer");
-    }
-  });
-
-  it("sends a key the host computer keeps in its own encrypted store to that computer", () => {
-    const html = remote({ target: "boxToken", label: "Boat token" });
-    expect(html).toContain("must be saved on the host computer");
-    expect(html).not.toContain('type="password"');
-  });
-});
-
 describe("SecretRequestCard ask card", () => {
   it("waits as a compact ask card with a masked field", () => {
     const html = view({});
@@ -163,28 +136,6 @@ describe("SecretRequestCard Greenference copy", () => {
     expect(english).toContain("Runs Greenference models with your own key.");
     expect(english).toContain('placeholder="Paste your Greenference API key"');
     expect(english).toContain(escapedText(message.secret!.description));
-    setLocale("pt-br");
-    const portuguese = render();
-    expect(portuguese).toContain('aria-label="Chave de API do Greenference"');
-    expect(portuguese).toContain("Roda modelos do Greenference com sua própria chave. Para preparar o resumo solicitado. Scout pode usar o valor, mas nunca consegue lê-lo.");
-    expect(portuguese).toContain('placeholder="Cole sua chave de API do Greenference"');
-    expect(portuguese).toContain(CREDENTIAL_TARGETS.greenferenceApiKey.helpUrl);
-    expect(message.secret).toMatchObject({ target: "greenferenceApiKey", description: `${CREDENTIAL_TARGETS.greenferenceApiKey.description} Para preparar o resumo solicitado. Scout can use it but never read it back.` });
-    setLocale("en");
-    expect(render()).toBe(english);
-  });
-
-  it.each([
-    { stopped: true },
-    { superseded: true },
-    { provided: true, resumed: true },
-  ])("localizes the Greenference label in settled states %j", (state) => {
-    setLocale("pt-br");
-    const html = view({ target: "greenferenceApiKey", ...CREDENTIAL_TARGETS.greenferenceApiKey, ...state });
-    expect(html).toContain('data-ask-card="settled"');
-    expect(html).toContain('aria-label="Chave de API do Greenference"');
-    expect(html).not.toContain('aria-label="Greenference API key"');
-    expect(html).not.toContain("<input");
   });
 });
 
@@ -197,28 +148,6 @@ describe("SecretRequestCard Gemini copy", () => {
     expect(english).toContain(CREDENTIAL_TARGETS.geminiTtsKey.description);
     expect(english).toContain('placeholder="Paste your Google AI Studio API key"');
     expect(english).toContain(escapedText(message.secret!.description));
-    setLocale("pt-br");
-    const portuguese = render();
-    expect(portuguese).toContain('aria-label="Chave de API de voz do Gemini"');
-    expect(portuguese).toContain("Gera respostas faladas, mensagens de voz e a fala das chamadas com o Gemini. Para preparar o resumo solicitado. Scout pode usar o valor, mas nunca consegue lê-lo.");
-    expect(portuguese).toContain('placeholder="Cole sua chave de API do Google AI Studio"');
-    expect(portuguese).toContain(CREDENTIAL_TARGETS.geminiTtsKey.helpUrl);
-    expect(message.secret).toMatchObject({ target: "geminiTtsKey", description: `${CREDENTIAL_TARGETS.geminiTtsKey.description} Para preparar o resumo solicitado. Scout can use it but never read it back.` });
-    setLocale("en");
-    expect(render()).toBe(english);
-  });
-
-  it.each([
-    { stopped: true },
-    { superseded: true },
-    { provided: true, resumed: true },
-  ])("localizes the Gemini label in settled states %j", (state) => {
-    setLocale("pt-br");
-    const html = view({ target: "geminiTtsKey", ...CREDENTIAL_TARGETS.geminiTtsKey, ...state });
-    expect(html).toContain('data-ask-card="settled"');
-    expect(html).toContain('aria-label="Chave de API de voz do Gemini"');
-    expect(html).not.toContain('aria-label="Gemini speech API key"');
-    expect(html).not.toContain("<input");
   });
 });
 
@@ -294,7 +223,7 @@ describe("where a key typed into a request card is saved", () => {
 
   it("saves a Boat key over the desktop bridge once, even when only the resume is retried", async () => {
     const setCredential = vi.fn().mockResolvedValue({ box: { configured: true } });
-    vi.stubGlobal("window", { ogb: { setCredential } });
+    vi.stubGlobal("window", { psv: { setCredential } });
     fixture.api.mockRejectedValueOnce(new Error("resume failed")).mockResolvedValueOnce({ ok: true });
     await submit("boxToken");
     card("boxToken").find((node) => node.type === "form")!.props.onSubmit!({ preventDefault: () => {} });
@@ -307,7 +236,7 @@ describe("where a key typed into a request card is saved", () => {
   // never the bridge's settings-file store: on My Cloud no bridge exists, and the Cloud's Logins is where bots read it.
   it("saves a 1Password token through Logins, never the settings bridge, then resumes the bot", async () => {
     const setCredential = vi.fn();
-    vi.stubGlobal("window", { ogb: { setCredential } });
+    vi.stubGlobal("window", { psv: { setCredential } });
     fixture.api.mockResolvedValueOnce({ onePassword: { connected: true } }).mockResolvedValueOnce({ ok: true });
     await submit("onePasswordToken", "ops_ZZtestSECRET0123456789");
     expect(setCredential).not.toHaveBeenCalled();
@@ -324,25 +253,16 @@ describe("where a key typed into a request card is saved", () => {
 
   it("saves an Anthropic key in the desktop store as Settings does, keeping Claude sign-ins", async () => {
     const setCredential = vi.fn().mockResolvedValue({ anthropic: { configured: true } });
-    vi.stubGlobal("window", { ogb: { setCredential } });
+    vi.stubGlobal("window", { psv: { setCredential } });
     fixture.api.mockResolvedValueOnce({ ok: true });
     await submit("anthropicApiKey", "sk-ant-ZZtestSECRET0123456789");
     expect(setCredential).toHaveBeenCalledExactlyOnceWith("anthropicApiKey", "sk-ant-ZZtestSECRET0123456789", { everyClaudeBot: false });
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/bots/bot-1/secret-cards/secret-card/provided"]);
   });
 
-  it("sends a provider key typed on a desktop paired to another computer to that computer's server", async () => {
-    const setCredential = vi.fn();
-    vi.stubGlobal("window", { ogb: { setCredential, remoteClient: { active: true } } });
-    fixture.api.mockResolvedValueOnce({ anthropic: { configured: true } }).mockResolvedValueOnce({ ok: true });
-    await submit("anthropicApiKey", "sk-ant-ZZtestSECRET0123456789");
-    expect(setCredential).not.toHaveBeenCalled();
-    expect(fixture.api.mock.calls[0]).toEqual(["/api/config", { method: "PUT", body: JSON.stringify({ anthropic: { key: "sk-ant-ZZtestSECRET0123456789", everyClaudeBot: false } }) }]);
-  });
-
   it("saves the Composio key in the desktop store's slot, as Settings does", async () => {
     const setCredential = vi.fn().mockResolvedValue({ composio: { configured: true } });
-    vi.stubGlobal("window", { ogb: { setCredential } });
+    vi.stubGlobal("window", { psv: { setCredential } });
     fixture.api.mockResolvedValueOnce({ ok: true });
     await submit("composioApiKey", "ak_ZZtestSECRET0123456789");
     expect(setCredential).toHaveBeenCalledExactlyOnceWith("composioApiKey", "ak_ZZtestSECRET0123456789");
@@ -351,7 +271,7 @@ describe("where a key typed into a request card is saved", () => {
   // A custom secret goes only to its own card's save, which resumes the bot: never Settings, the desktop store or an event.
   it("keeps a custom secret behind its card, with no product event naming it", async () => {
     const setCredential = vi.fn();
-    vi.stubGlobal("window", { ogb: { setCredential } });
+    vi.stubGlobal("window", { psv: { setCredential } });
     fixture.api.mockResolvedValueOnce({ provided: true, resumed: true });
     await submit("customSecret", "sk_live_ZZtestSECRET0123456789", { delivery: "ref", helpUrl: "" });
     expect(setCredential).not.toHaveBeenCalled();
@@ -366,27 +286,12 @@ describe("SecretRequestCard custom secrets", () => {
     const message: Message = { ...secretCard({ target: "customSecret", reason: "To create test charges.", description: "Original saved description.", helpUrl: "", delivery, stopped: true }), from: { botId: "bot-1", name: "Scout", color: "green" } };
     const render = () => renderToStaticMarkup(createElement(SecretRequestCard, { botId: "bot-1", threadId: "thread-1", message }));
     expect(render()).toContain('title="Original saved description."');
-    setLocale("pt-br");
-    const html = render();
-    expect(html).toContain("To create test charges.");
-    expect(html).toContain(delivery === "file" ? "Os comandos de Scout podem ler" : "Scout recebe uma referência de uso único");
-    expect(html).not.toContain("Original saved description.");
-    setLocale("en");
-    expect(render()).toContain('title="Original saved description."');
   });
 
   it.each(["file", "ref"] as const)("uses the direct chat's bot name for stopped %s delivery without a group author", (delivery) => {
     const message = secretCard({ target: "customSecret", stopped: true, description: "Saved direct chat description.", delivery });
     const render = () => renderToStaticMarkup(createElement(SecretRequestCard, { botId: "bot-1", botName: "Scout", threadId: "thread-1", message }));
     expect(render()).toContain('title="Saved direct chat description."');
-    setLocale("pt-br");
-    expect(render()).toContain(delivery === "file" ? "Os comandos de Scout podem ler" : "Scout recebe uma referência de uso único");
-    expect(render()).not.toContain("Saved direct chat description.");
-  });
-
-  it("keeps an older card's description when no recorded author is available", () => {
-    setLocale("pt-br");
-    expect(view({ target: "customSecret", stopped: true, description: "Saved legacy description", delivery: "file" })).toContain('title="Saved legacy description"');
   });
 
   it("says what the bot may do with it, in the bot's words and plainly, with no key link", () => {

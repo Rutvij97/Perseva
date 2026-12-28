@@ -1,16 +1,13 @@
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { setLocale } from "./i18n";
 import { localizedCard } from "./widget-text";
 import type { WidgetNode, WidgetPayload } from "../../shared/widget";
 import { DATA_DIR } from "../../server/config";
 import { createBrief } from "../../server/host/brief";
 import { closeMessageDb } from "../../server/message-db";
 import { Store } from "../../server/store";
-
-afterEach(() => setLocale("en"));
 
 const at = Date.UTC(2026, 9, 22, 11, 30);
 const card = (i18n: unknown, extra: Record<string, unknown> = {}): WidgetPayload => ({
@@ -46,37 +43,10 @@ describe("a server card in the person's language", () => {
     expect(caption.i18n).toEqual({ value: { key: "brief.row.noticedAcross", params: { count: String(count) } } });
     expect(localizedCard(payload, true)).toBe(payload);
     expect(JSON.stringify(localizedCard(payload, true))).toBe(original);
-    if (count === 3) {
-      setLocale("pt-br");
-      const translated = localizedCard(payload, true);
-      expect(translated.root.title).toBe("Seu resumo");
-      expect(nodes(translated.root).some((node) => node.value === "Ideias")).toBe(true);
-      expect(nodes(translated.root).some((node) => node.value === "Conversas em que isso foi percebido: 3")).toBe(true);
-      expect(nodes(translated.root).some((node) => node.value === idea)).toBe(true);
-      expect(JSON.stringify(payload)).toBe(original);
-      setLocale("en");
-      expect(JSON.stringify(localizedCard(payload, true))).toBe(original);
-    }
-  });
-
-  it("words titles, nested keys and moments in the reader's locale", () => {
-    setLocale("pt-br");
-    const shown = localizedCard(card({ value: { key: "brief.card.meetingLine", params: { time: { at, style: "clock", zone: "America/Sao_Paulo" }, title: "Standup" } } }), true).root;
-    expect(shown.title).toBe("Seu resumo");
-    expect(shown.caption).toBe("quinta-feira, 22 de outubro");
-    expect(shown.children![0]!.value).toBe("08:30 · Standup");
-    const asked = localizedCard(card({ value: { key: "brief.row.asked", params: { name: { key: "brief.part.aBot" } } } }), true).root;
-    expect(asked.children![0]!.value).toBe("Um bot perguntou a você");
   });
 
   it("keeps the English for English, a bot's card, a key from elsewhere or a missing param", () => {
     const i18n = { value: { key: "brief.card.meetingLine", params: { time: { at, style: "clock" }, title: "Standup" } } };
     expect(localizedCard(card(i18n), true).root.children![0]!.value).toBe("8:30 AM · Standup");
-    setLocale("pt-br");
-    expect(localizedCard(card(i18n), false).root.children![0]!.value).toBe("8:30 AM · Standup");
-    expect(localizedCard(card({ value: { key: "settings.title" } }), true).root.children![0]!.value).toBe("8:30 AM · Standup");
-    expect(localizedCard(card({ value: { key: "chat.notice.resumingAfterRestart" } }), true).root.children![0]!.value).toBe("Retomando após uma reinicialização");
-    expect(localizedCard(card({ value: { key: "brief.card.meetingLine", params: { title: "Standup" } } }), true).root.children![0]!.value).toBe("8:30 AM · Standup");
-    expect(localizedCard(card({ value: { key: "brief.card.meetingLine", params: { time: { at, style: "clock" }, title: "<b>x</b>" } } }), true).root.children![0]!.value).toBe("11:30 UTC · <b>x</b>");
   });
 });

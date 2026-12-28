@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
-import { setLocale } from "@/lib/i18n";
 import type { SetupDetection } from "../../shared/setup-import";
 import { detectSetupWithin, importOutcome, localSetupImport, skillsSummary, toolsSummary, type SetupImportClient } from "./setup-import";
 
@@ -13,8 +12,6 @@ const FOUND: SetupDetection = {
 function client(detect: SetupImportClient["detect"]): SetupImportClient {
   return { detect, apply: vi.fn() };
 }
-
-beforeEach(() => setLocale("en"));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -63,13 +60,13 @@ describe("looking for another AI tool's setup without holding up the welcome flo
   });
 
   it("looks only from the desktop app's own window on its own server", () => {
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: false } } });
+    vi.stubGlobal("window", { psv: { app: { version: "1.0.0", ownPage: true } } });
     expect(localSetupImport(false)).toBe(true);
     expect(localSetupImport(true)).toBe(false);
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
+    // A server page the desktop app opened is not the app's own page, like a browser.
+    vi.stubGlobal("window", { psv: { app: { version: "1.0.0", ownPage: false } } });
     expect(localSetupImport(false)).toBe(false);
-    // A server page the desktop app opened gets a bridge without remoteClient, like a browser.
-    vi.stubGlobal("window", { ogb: {} });
+    vi.stubGlobal("window", { psv: {} });
     expect(localSetupImport(false)).toBe(false);
     vi.stubGlobal("window", {});
     expect(localSetupImport(false)).toBe(false);

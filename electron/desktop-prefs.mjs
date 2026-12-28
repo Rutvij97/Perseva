@@ -1,5 +1,5 @@
 // What this desktop keeps whatever page its window shows, whichever port its own page is served on: the notices someone
-// closed, the app's language, whether the person hid the window's rail of places and whether they turned the window's frame off.
+// closed, whether the person hid the window's rail of places and whether they turned the window's frame off.
 import fs from "node:fs";
 import path from "node:path";
 import nativeText from "./native-text.cjs";
@@ -9,9 +9,6 @@ import { accountFullName } from "./system-name.mjs";
 export { DESKTOP_PORTS } from "./desktop-ports.mjs";
 /** The only notices a page may record, so no page can write anything else into the file. */
 export const DESKTOP_NOTICES = Object.freeze(["grok-move-2026-11"]);
-/** A locale code such as "de" or "pt-br", or "" for following the system. */
-const LANGUAGE = /^(?:[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2})?$/i;
-const isLanguage = value => typeof value === "string" && value.length <= 24 && LANGUAGE.test(value);
 const CHAT_ID = /^[\w-]{1,128}$/;
 
 /** Security: a write that fails (a full disk, a kill mid-write) leaves the last whole record.
@@ -42,7 +39,6 @@ function parse(raw) {
     ? Object.fromEntries(Object.entries(record.quickAsks).flatMap(([server, chat]) => { const parsed = parseChat(chat); return parsed ? [[server, parsed]] : []; }))
     : {};
   return { seen,
-    ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
     ...(typeof record.railHidden === "boolean" ? { railHidden: record.railHidden } : {}),
@@ -50,17 +46,9 @@ function parse(raw) {
     ...(Object.keys(quickAsks).length ? { quickAsks } : {}) };
 }
 
-/** Main's own words in the language this desktop's record keeps, with that record as `prefs`. Electron knows the
- * system's language only once the app is ready. */
+/** Main's own words, with this desktop's record as `prefs`. Electron knows the system's locale only once the app is ready. */
 export function createDesktopText(app, prefs = createDesktopPrefs(jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")))) {
-  return Object.assign(nativeText.createNativeText({ saved: prefs.language(), system: () => (app.isReady() ? app.getLocale() : "") }), { prefs });
-}
-
-export function relabelDesktop({ menu, trays, window, title, badge }) {
-  menu();
-  for (const tray of trays) tray?.relabel();
-  if (window && !window.isDestroyed()) window.setTitle(title());
-  badge();
+  return Object.assign(nativeText.createNativeText({ system: () => (app.isReady() ? app.getLocale() : "") }), { prefs });
 }
 
 /** A record that cannot be written is still kept for this launch. */
@@ -78,13 +66,6 @@ export function createDesktopPrefs({ read, write }) {
     markSeen(id) {
       const saved = current();
       if (DESKTOP_NOTICES.includes(id) && !saved.seen.includes(id)) save({ ...saved, seen: [...saved.seen, id] });
-    },
-    /** null until a language is picked; "" is a pick too: follow the system. */
-    language: () => current().language ?? null,
-    setLanguage(language) {
-      if (!isLanguage(language)) return false;
-      if (current().language !== language) save({ ...current(), language });
-      return true;
     },
     talkShortcut: () => current().talkShortcut ?? true,
     setTalkShortcut(enabled) { save({ ...current(), talkShortcut: enabled === true }); },
@@ -121,11 +102,9 @@ export function createDesktopPrefs({ read, write }) {
  * `page(event)`: "local" for this computer's page, "cloud" for My Cloud's own page as main verifies it, "server" for
  * another saved server open in this desktop's window, null for anything else. `cloudOffered()`: this desktop sells
  * Perseva Cloud, asked once its Cloud sign-in is restored.
- * `languageChanged(language, sender)`: tells this desktop's other pages the language picked on one of them;
- * `onLanguage(language)`: tells main, which draws its menus, tray and dialogs in it. `onShown(language, sender)`: the
- * language a page of the window shows, which main's words follow while nothing is picked. `prefs`: the record main reads too.
+ * `prefs`: the record main reads too.
  */
-export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, cloudOffered, languageChanged = () => {}, onLanguage = () => {}, onShown = () => {}, frame = null, systemName = accountFullName }) {
+export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, cloudOffered, frame = null, systemName = accountFullName }) {
   let prefs = given ?? null;
   const store = () => prefs ??= createDesktopPrefs({ read, write });
   const from = (channel, pages, handler) => (event, ...args) => {
@@ -139,23 +118,6 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
   ipcMain.handle("desktop-notices:seen", from("desktop-notices:seen", ANY, (_, id) => store().markSeen(id)));
   // A first run's default name for the profile: this computer's own page only, never a server's.
   ipcMain.handle("desktop-profile:system-name", from("desktop-profile:system-name", ["local"], () => systemName()));
-  ipcMain.on("desktop-language:read", event => {
-    try { event.returnValue = page(event) ? store().language() : null; } catch { event.returnValue = null; }
-  });
-  const setLanguage = from("desktop-language:set", ANY, (_, language) => {
-    const before = store().language();
-    return store().setLanguage(language) && before !== language;
-  });
-  ipcMain.handle("desktop-language:set", (event, language) => {
-    if (setLanguage(event, language)) {
-      try { languageChanged(language, event.sender); } catch {}
-      try { onLanguage(language); } catch {}
-    }
-    return store().language() === language;
-  });
-  ipcMain.on("desktop-language:shown", (event, language) => {
-    try { if (page(event) && isLanguage(language) && language) onShown(language, event.sender); } catch {}
-  });
   // Every page of this desktop's window reads and sets the frame; a server's page sets it only from the person's click,
   // which the preload checks.
   const frameState = () => ({ on: store().windowFrame(), restart: Boolean(frame?.restarts) && frame.made() !== null && frame.made() !== store().windowFrame() });

@@ -31,7 +31,7 @@ const picked = (choice: string) => ({ ok: true, provider: "jev", latencyMs: 1, a
 const connectCard = (slug: string, status = "required", resumeKey = "resume-key") => listener!({ type: "message", threadId: "t", message: { connector: { slug, status, resumeKey, label: slug, description: "" } } });
 
 beforeEach(() => {
-  dataDir = mkdtempSync(join(tmpdir(), "omb-app-suggestions-"));
+  dataDir = mkdtempSync(join(tmpdir(), "psv-app-suggestions-"));
   services = { gmail: { connected: true } };
   bots = [{ id: "b1", name: "Sales", title: "Sales lead" }];
   offerable = () => true;
@@ -56,7 +56,6 @@ describe("the suggestions a person sees", () => {
     const suggestions = host();
     connectCard("stripe");
     connectCard("gmail", "connected");
-    connectCard("notion", "required", "first-hour-offer:gmail");
     expect(slugs(await suggestions.suggest({ limit: 2 }))).toEqual(["stripe", "googlecalendar"]);
     clock += WANTED_TTL_MS + 1;
     expect(slugs(await suggestions.suggest({ limit: 2 }))).toEqual(["googlecalendar", "googledrive"]);

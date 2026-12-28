@@ -50,7 +50,7 @@ function onlyAppImage() {
 
 async function main() {
   const packaged = onlyAppImage();
-  const workspace = mkdtempSync(path.join(tmpdir(), "omb-update-smoke-"));
+  const workspace = mkdtempSync(path.join(tmpdir(), "psv-update-smoke-"));
   const installDir = path.join(workspace, "opt");
   const applications = path.join(workspace, "applications");
   mkdirSync(installDir);

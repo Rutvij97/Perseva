@@ -1,8 +1,10 @@
+import { mkdirSync, mkdtempSync, existsSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { engineInstallRoots } from "../engine-roots.ts";
-import { BOX_MUTATIONS, CPU_LIST_FILES, argvPaths, bwrapArgs, planBox, taskWorkspaceIds, visibleInBox, type BoxMutation, type BoxSetup } from "./plan.ts";
+import { BOX_MUTATIONS, CPU_LIST_FILES, argvPaths, bwrapArgs, claudeOwnDir, codexOwnDir, planBox, taskWorkspaceIds, visibleInBox, type BoxMutation, type BoxSetup } from "./plan.ts";
 
 const home = "/data";
 const dataDir = "/data/.perseva";
@@ -13,7 +15,7 @@ const setup = (mutate?: BoxMutation[]): BoxSetup => ({
 });
 const cwd = join(dataDir, "task-workspaces", "bot-a", "thread-1");
 const turn = (mutate?: BoxMutation[]) => planBox(setup(mutate), {
-  command: "/usr/local/bin/claude", args: ["-p", "--additional-mcp-config", "@/tmp/omb-copilot-mcp-x/config.json", "--append-system-prompt-file=/tmp/omb-system-y/prompt.txt"],
+  command: "/usr/local/bin/claude", args: ["-p", "--additional-mcp-config", "@/tmp/psv-copilot-mcp-x/config.json", "--append-system-prompt-file=/tmp/psv-system-y/prompt.txt"],
   cwd, env: { PATH: "/usr/bin", HOME: home, CLAUDE_CONFIG_DIR: "/data/.claude" }, rw: [join(dataDir, "perm-abc.sock")],
 });
 
@@ -31,9 +33,12 @@ linuxBox("the box plan", () => {
     expect(visibleInBox(plan, join(dataDir, "perm-abc.sock"))).toBe("rw");
     expect(visibleInBox(plan, "/data/.claude/settings.json")).toBe("rw");
     expect(visibleInBox(plan, join(home, ".ssh", "config")), "the server runs ssh with this file: a bot never writes it").not.toBe("rw");
-    expect(visibleInBox(plan, join(home, ".bashrc"))).toBe("rw");
-    expect(visibleInBox(plan, "/tmp/omb-copilot-mcp-x/config.json")).toBe("ro");
-    expect(visibleInBox(plan, "/tmp/omb-system-y/prompt.txt")).toBe("ro");
+    expect(visibleInBox(plan, join(home, "notes.txt"))).toBe("rw");
+    for (const run of [".bashrc", ".profile", ".zshrc", ".config/containers/containers.conf", ".config/systemd/user/x.service", ".local/share/containers/storage/x", ".local/share/systemd/user/x.service", ".docker/config.json"]) {
+      expect(visibleInBox(plan, join(home, run)), `the server's account runs ${run} outside the box: a bot never writes it`).not.toBe("rw");
+    }
+    expect(visibleInBox(plan, "/tmp/psv-copilot-mcp-x/config.json")).toBe("ro");
+    expect(visibleInBox(plan, "/tmp/psv-system-y/prompt.txt")).toBe("ro");
     expect(visibleInBox(plan, "/app/dist-server/index.js")).toBe("ro");
     expect(visibleInBox(plan, "/usr/local/bin/claude")).toBe("ro");
     for (const hidden of ["messages.db", "config.json", "logins.json", "providers/x", "tools/y", "box/egress.sock",
@@ -60,7 +65,7 @@ linuxBox("the box plan", () => {
   it("writes the bubblewrap argv in mount order, with its own namespaces and the bridged sockets", () => {
     const args = bwrapArgs(turn());
     const text = args.join(" ");
-    for (const flag of ["--unshare-user", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts", "--die-with-parent", "--hostname omb-box", "--seccomp 3", `--chdir ${cwd}`]) expect(text).toContain(flag);
+    for (const flag of ["--unshare-user", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts", "--die-with-parent", "--hostname psv-box", "--seccomp 3", `--chdir ${cwd}`]) expect(text).toContain(flag);
     expect(bwrapArgs(planBox({ ...setup(), seccompFd: undefined }, { command: "/usr/bin/x", args: [], env: {} })).join(" ")).not.toContain("--seccomp");
     expect(text).toContain("--ro-bind /usr /usr");
     expect(text).toContain("--symlink usr/bin /bin");
@@ -71,7 +76,7 @@ linuxBox("the box plan", () => {
     expect(args[order[1]! + 1]).toBe(dataDir);
     expect(order[0]).toBeLessThan(order[1]!);
     expect(order[1]).toBeLessThan(order[2]!);
-    expect(text).toContain(`--dir /run/omb --bind ${dataDir}/box/egress.sock /run/omb/egress.sock --bind ${dataDir}/box/harness.sock /run/omb/harness.sock`);
+    expect(text).toContain(`--dir /run/psv --bind ${dataDir}/box/egress.sock /run/psv/egress.sock --bind ${dataDir}/box/harness.sock /run/psv/harness.sock`);
     expect(text).not.toContain("--new-session");
   });
 
@@ -95,7 +100,7 @@ linuxBox("the box plan", () => {
     const args = bwrapArgs(turn());
     const engines = args.findIndex((arg, i) => arg === "--ro-bind-try" && args[i + 1] === prefix && args[i + 2] === prefix);
     expect(engines).toBeGreaterThan(args.findIndex((arg, i) => arg === "--tmpfs" && args[i + 1] === dataDir));
-    const lastWritable = args.reduce((last, arg, i) => (arg === "--bind" || arg === "--bind-try") && !args[i + 2]!.startsWith("/run/omb/") ? i : last, -1);
+    const lastWritable = args.reduce((last, arg, i) => (arg === "--bind" || arg === "--bind-try") && !args[i + 2]!.startsWith("/run/psv/") ? i : last, -1);
     expect(engines).toBeGreaterThan(lastWritable);
   });
 
@@ -103,9 +108,9 @@ linuxBox("the box plan", () => {
     const own = join(dataDir, "engine-homes", "member-aaaaaaaaaaaaaaaa");
     const team = planBox(setup(), { command: "opencode", args: [], cwd, env: { HOME: own }, home: own });
     expect(visibleInBox(team, join(dataDir, "tools", "npm", "bin", "opencode"))).toBe("ro");
-    const apart = planBox({ ...setup(), dataDir: "/srv/omb", home: "/home/perseva", engineRoots: engineInstallRoots("/srv/omb") }, { command: "opencode", args: [], cwd: "/srv/omb/task-workspaces/b/t", env: {} });
-    expect(visibleInBox(apart, "/srv/omb/tools/npm/bin/opencode")).toBe("ro");
-    expect(visibleInBox(apart, "/srv/omb/messages.db")).toBe("none");
+    const apart = planBox({ ...setup(), dataDir: "/srv/psv", home: "/home/perseva", engineRoots: engineInstallRoots("/srv/psv") }, { command: "opencode", args: [], cwd: "/srv/psv/task-workspaces/b/t", env: {} });
+    expect(visibleInBox(apart, "/srv/psv/tools/npm/bin/opencode")).toBe("ro");
+    expect(visibleInBox(apart, "/srv/psv/messages.db")).toBe("none");
   });
 
   it("TMPDIR never puts the host's /tmp back; another temp folder is put back", () => {
@@ -120,16 +125,16 @@ linuxBox("the box plan", () => {
     const plan = planBox(setup(), { command: "/opt/chrome", args: [], env: {}, net: "shared", rw: ["/data/.perseva/browser/profiles/p1"] });
     expect(plan.net).toBe("shared");
     expect(bwrapArgs(plan).join(" ")).not.toContain("--unshare-net");
-    expect(bwrapArgs(plan).join(" ")).not.toContain("/run/omb");
+    expect(bwrapArgs(plan).join(" ")).not.toContain("/run/psv");
     expect(visibleInBox(plan, "/data/.perseva/browser/profiles/p1/Default")).toBe("rw");
     expect(visibleInBox(plan, "/data/.perseva/messages.db")).toBe("none");
   });
 
-  it("a relay socket goes in at /run/omb/relay.sock only for a box with its own network", () => {
+  it("a relay socket goes in at /run/psv/relay.sock only for a box with its own network", () => {
     const relay = `${dataDir}/box/relay-ab12.sock`;
     const plan = planBox(setup(), { command: "/usr/bin/agy", args: [], cwd, env: { HOME: home }, relay });
-    expect(bwrapArgs(plan).join(" ")).toContain(`--bind ${relay} /run/omb/relay.sock`);
-    expect(visibleInBox(plan, "/run/omb/relay.sock")).toBe("rw");
+    expect(bwrapArgs(plan).join(" ")).toContain(`--bind ${relay} /run/psv/relay.sock`);
+    expect(visibleInBox(plan, "/run/psv/relay.sock")).toBe("rw");
     expect(visibleInBox(plan, relay)).toBe("none");
     expect(visibleInBox(plan, `${dataDir}/box/egress.sock`)).toBe("none");
     const shared = planBox(setup(), { command: "/opt/chrome", args: [], env: {}, net: "shared", relay });
@@ -171,7 +176,7 @@ linuxBox("the box plan", () => {
   it("on a Team Cloud the turn's HOME is its audience's engine home: the server's HOME and every other audience's home are not there", () => {
     const own = join(dataDir, "engine-homes", "member-aaaaaaaaaaaaaaaa"), other = join(dataDir, "engine-homes", "member-bbbbbbbbbbbbbbbb");
     const plan = planBox(setup(), {
-      command: "/usr/local/bin/claude", args: [], cwd, env: { HOME: own, CLAUDE_CONFIG_DIR: `${own}/.claude-work`, CODEX_HOME: `${own}/.omb-folders/CODEX_HOME-abc` },
+      command: "/usr/local/bin/claude", args: [], cwd, env: { HOME: own, CLAUDE_CONFIG_DIR: `${own}/.claude-work`, CODEX_HOME: `${own}/.psv-folders/CODEX_HOME-abc` },
       home: own, shared: [{ source: "/data/.claude/.credentials.json", target: `${own}/.claude/.credentials.json` }, { source: "/data/x", target: "/elsewhere/x" }],
     });
     expect(visibleInBox(plan, `${own}/.claude/projects/p/s.jsonl`)).toBe("rw");
@@ -190,17 +195,17 @@ linuxBox("the box plan", () => {
     expect(at("--tmpfs", dataDir)).toBeLessThan(at("--bind", own));
     expect(at("--bind", own)).toBeLessThan(at("--bind-try", `${own}/.claude/.credentials.json`));
     expect(args.join(" ")).toContain(`--bind-try /data/.claude/.credentials.json ${own}/.claude/.credentials.json`);
-    expect(args.filter((arg) => arg.startsWith(`${own}/.omb-folders`) || arg === `${own}/.claude-work`)).toEqual([]);
+    expect(args.filter((arg) => arg.startsWith(`${own}/.psv-folders`) || arg === `${own}/.claude-work`)).toEqual([]);
     // Without an engine home (a My Cloud, a desktop) the box has the server's HOME as before.
     expect(visibleInBox(turn(), "/data/.claude/projects/p/s.jsonl")).toBe("rw");
   });
 
   it("a data folder outside HOME is simply not there", () => {
-    const plan = planBox({ ...setup(), dataDir: "/srv/omb", home: "/home/perseva" }, { command: "/usr/bin/x", args: [], cwd: "/srv/omb/task-workspaces/b/t", env: {} });
-    expect(visibleInBox(plan, "/srv/omb/messages.db")).toBe("none");
-    expect(visibleInBox(plan, "/srv/omb/task-workspaces/b/t")).toBe("rw");
-    expect(visibleInBox(plan, "/srv/omb/workspaces/b")).toBe("rw");
-    expect(bwrapArgs(plan).join(" ")).not.toContain("--tmpfs /srv/omb");
+    const plan = planBox({ ...setup(), dataDir: "/srv/psv", home: "/home/perseva" }, { command: "/usr/bin/x", args: [], cwd: "/srv/psv/task-workspaces/b/t", env: {} });
+    expect(visibleInBox(plan, "/srv/psv/messages.db")).toBe("none");
+    expect(visibleInBox(plan, "/srv/psv/task-workspaces/b/t")).toBe("rw");
+    expect(visibleInBox(plan, "/srv/psv/workspaces/b")).toBe("rw");
+    expect(bwrapArgs(plan).join(" ")).not.toContain("--tmpfs /srv/psv");
   });
 
   it("hides a data folder kept under /var/lib or /opt, which the box shows read-only", () => {
@@ -215,7 +220,7 @@ linuxBox("the box plan", () => {
   });
 
   it("shows no path on the command line that is in the data folder or holds it, unless the caller named it", () => {
-    for (const { dataDir, home } of [{ dataDir: "/data/.perseva", home: "/data" }, { dataDir: "/srv/omb", home: "/home/perseva" }]) {
+    for (const { dataDir, home } of [{ dataDir: "/data/.perseva", home: "/data" }, { dataDir: "/srv/psv", home: "/home/perseva" }]) {
       const server = ["config.json", "sessions.json", "messages.db", "workspaces/other/MEMORY.md"].map((file) => join(dataDir, file));
       const ask = (args: string[], ro: string[] = []) => planBox({ ...setup(), dataDir, home }, { command: "/bin/sh", args, cwd: join(dataDir, "task-workspaces", "b", "t"), env: {}, botId: "b", ro });
       for (const args of [server, [dataDir], [`--model=${server[0]}`], [`@${server[0]}`], [join(dataDir, "..")], [join(dataDir, "workspaces", "..")], ["/srv", "/var"]]) {
@@ -234,7 +239,7 @@ linuxBox("the box plan", () => {
         expect(visibleInBox(planBox({ ...setup(), dataDir, home }, { command: "ls", args: [all], env: {}, configured: true }), join(all, "other", "MEMORY.md"))).toBe("none");
       }
       expect(visibleInBox(ask(["--token", join(dataDir, "hook-tokens", "t", "token")], [join(dataDir, "hook-tokens", "t")]), join(dataDir, "hook-tokens", "t", "token"))).toBe("ro");
-      expect(visibleInBox(ask(["--mcp-config", "/tmp/omb-mcp-1/mcp.json"]), "/tmp/omb-mcp-1/mcp.json")).toBe("ro");
+      expect(visibleInBox(ask(["--mcp-config", "/tmp/psv-mcp-1/mcp.json"]), "/tmp/psv-mcp-1/mcp.json")).toBe("ro");
       expect(visibleInBox(ask([]), join(dataDir, "bots", "b", "SOUL.md"))).toBe("ro");
     }
   });
@@ -283,5 +288,112 @@ linuxBox("the box plan", () => {
     expect(taskWorkspaceIds(join(dataDir, "task-workspaces"), dataDir)).toBeNull();
     expect(taskWorkspaceIds(join(dataDir, "task-workspaces", "../../etc", "x"), dataDir)).toBeNull();
     expect(argvPaths(["-p", "--mcp-config", "/tmp/a/mcp.json", "--additional-mcp-config", "@/tmp/copilot/mcp.json", "--settings=/tmp/b/s.json", "/", "relative/file", "--model", "x"])).toEqual(["/tmp/a/mcp.json", "/tmp/copilot/mcp.json", "/tmp/b/s.json"]);
+  });
+});
+
+describe("a boxed bot's Claude transcripts", () => {
+  const made = (folder: string) => folder.replace(/[^a-zA-Z0-9]/g, "-");
+
+  it("are its own only: another bot's, and the person's own, are not there to read", () => {
+    const root = mkdtempSync(join(tmpdir(), "psv-box-claude-"));
+    try {
+      const data = join(root, ".perseva"), projects = join(root, ".claude", "projects");
+      const start = join(data, "task-workspaces", "bot-a", "thread-1");
+      const names = { mine: made(join(data, "workspaces", "bot-a")), mineOld: made(join(data, "task-workspaces", "bot-a", "thread-0")), theirs: made(join(data, "workspaces", "bot-b")), alike: made(join(data, "workspaces", "bot-ab")), person: made(join(root, "code")) };
+      for (const name of Object.values(names)) mkdirSync(join(projects, name), { recursive: true });
+      const plan = planBox({ ...setup(), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: start, env: { HOME: root } });
+      expect(existsSync(join(projects, made(start))), "the starting folder's is made first, so what Claude writes there stays").toBe(true);
+      for (const name of [names.mine, names.mineOld, made(start)]) expect(visibleInBox(plan, join(projects, name, "s.jsonl")), name).toBe("rw");
+      for (const name of [names.theirs, names.alike, names.person]) expect(["none", "hidden"], name).toContain(visibleInBox(plan, join(projects, name, "s.jsonl")));
+      expect(visibleInBox(plan, join(root, ".claude", "settings.json"))).toBe("rw");
+      const open = planBox({ ...setup(["bind-otherws"]), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: start, env: { HOME: root } });
+      expect(visibleInBox(open, join(projects, names.theirs, "s.jsonl")), "the test knob shows the check fails without the rule").toBe("rw");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("are kept apart in a folder two bots work in, where Claude would keep both under one name", () => {
+    const root = mkdtempSync(join(tmpdir(), "psv-box-claude-"));
+    try {
+      const data = join(root, ".perseva"), projects = join(root, ".claude", "projects"), shared = join(root, "site");
+      mkdirSync(join(projects, made(shared)), { recursive: true });
+      writeFileSync(join(projects, made(shared), "theirs.jsonl"), "another bot's conversation");
+      const boxed = (botId: string) => planBox({ ...setup(), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: shared, env: { HOME: root }, botId });
+      const a = boxed("bot-a"), b = boxed("bot-b");
+      const line = (plan: ReturnType<typeof planBox>) => plan.mounts.findLast((mount) => "target" in mount && mount.target === join(projects, made(shared)));
+      expect(line(a)).toEqual({ kind: "bind", source: join(claudeOwnDir(data, "bot-a"), "projects", made(shared)), target: join(projects, made(shared)) });
+      expect(line(b)).toEqual({ kind: "bind", source: join(claudeOwnDir(data, "bot-b"), "projects", made(shared)), target: join(projects, made(shared)) });
+      expect(existsSync(join(claudeOwnDir(data, "bot-a"), "projects", made(shared)))).toBe(true);
+      expect(["none", "hidden"]).toContain(visibleInBox(b, join(claudeOwnDir(data, "bot-a"), "projects", made(shared), "s.jsonl")));
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("are left alone where Claude has never run, and for a process that is no bot's", () => {
+    const root = mkdtempSync(join(tmpdir(), "psv-box-claude-"));
+    try {
+      const data = join(root, ".perseva");
+      const none = planBox({ ...setup(), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], cwd: join(data, "task-workspaces", "bot-a", "thread-1"), env: { HOME: root } });
+      expect(none.mounts.some((mount) => mount.kind === "tmpfs" && mount.target.endsWith("projects"))).toBe(false);
+      expect(existsSync(join(root, ".claude"))).toBe(false);
+      mkdirSync(join(root, ".claude", "projects", "x"), { recursive: true });
+      const helper = planBox({ ...setup(), dataDir: data, home: root, engineRoots: [] }, { command: "/usr/local/bin/claude", args: ["-p"], env: { HOME: root } });
+      expect(visibleInBox(helper, join(root, ".claude", "projects", "x", "s.jsonl"))).toBe("rw");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("a boxed bot's Codex stores", () => {
+  const boxed = (root: string, botId = "bot-a", extra: Record<string, string> = {}, knobs?: BoxMutation[]) => {
+    const data = join(root, ".perseva");
+    return planBox({ ...setup(knobs), dataDir: data, home: root, engineRoots: [] },
+      { command: "/usr/local/bin/codex", args: ["app-server"], cwd: join(data, "task-workspaces", botId, "thread-1"), env: { HOME: root, ...extra } });
+  };
+
+  it("are its own: transcripts and databases are kept apart for each bot, and the shared ones read as empty files", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "psv-box-codex-")));
+    try {
+      const codex = join(root, ".codex"), data = join(root, ".perseva");
+      mkdirSync(join(codex, "sessions", "2026", "12", "25"), { recursive: true });
+      for (const name of ["auth.json", "config.toml", "state_5.sqlite", "state_5.sqlite-wal", "logs_2.sqlite", "thread_history_1.sqlite", "history.jsonl"]) writeFileSync(join(codex, name), name);
+      const plan = boxed(root);
+      const own = codexOwnDir(data, "bot-a");
+      const line = (target: string) => plan.mounts.findLast((mount) => "target" in mount && mount.target === target);
+      expect(line(join(codex, "sessions"))).toEqual({ kind: "bind", source: join(own, "sessions"), target: join(codex, "sessions") });
+      for (const name of ["state_5.sqlite", "state_5.sqlite-wal", "logs_2.sqlite", "thread_history_1.sqlite", "history.jsonl"]) expect(line(join(codex, name)), name).toEqual({ kind: "ro", source: join(own, "empty"), target: join(codex, name) });
+      // The sign-in and the settings stay the server's, as they were.
+      expect(visibleInBox(plan, join(codex, "auth.json"))).toBe("rw");
+      expect(line(join(codex, "auth.json"))).toBeUndefined();
+      expect(plan.env).toEqual({ CODEX_SQLITE_HOME: join(own, "sqlite") });
+      expect(visibleInBox(plan, join(own, "sqlite", "state_5.sqlite"))).toBe("rw");
+      // A home that keeps its databases in a folder of their own: the bot's goes over that too.
+      mkdirSync(join(codex, "sqlite"));
+      expect(boxed(root).mounts.findLast((mount) => "target" in mount && mount.target === join(codex, "sqlite"))).toEqual({ kind: "bind", source: join(own, "sqlite"), target: join(codex, "sqlite") });
+      rmSync(join(codex, "sqlite"), { recursive: true });
+      expect(existsSync(join(own, "sessions")) && existsSync(join(own, "empty"))).toBe(true);
+      // Nothing comes after these lines that would show the shared folder again.
+      const last = plan.mounts.findLastIndex((mount) => mount.kind === "bind" && mount.target === root);
+      expect(last).toBeLessThan(plan.mounts.findIndex((mount) => "target" in mount && mount.target === join(codex, "sessions")));
+      // Another bot has other folders, and one bot's are not in the other's box.
+      const other = boxed(root, "bot-b");
+      expect(other.env.CODEX_SQLITE_HOME).toBe(join(codexOwnDir(data, "bot-b"), "sqlite"));
+      expect(["none", "hidden"]).toContain(visibleInBox(other, join(own, "sessions", "x.jsonl")));
+      expect(boxed(root, "bot-a", {}, ["bind-otherws"]).env, "the test knob shows the check fails without the rule").toEqual({});
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("cover a home Codex was pointed at and what its links reach, and nothing where Codex has no home", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "psv-box-codex-")));
+    try {
+      expect(boxed(root).env).toEqual({});
+      expect(existsSync(join(root, ".perseva", "codex-own"))).toBe(false);
+      const shared = join(root, ".codex"), plan = join(root, "plan", "codex");
+      mkdirSync(join(shared, "sessions"), { recursive: true });
+      mkdirSync(plan, { recursive: true });
+      writeFileSync(join(shared, "state_5.sqlite"), "x");
+      symlinkSync(join(shared, "sessions"), join(plan, "sessions"));
+      symlinkSync(join(shared, "state_5.sqlite"), join(plan, "state_5.sqlite"));
+      const made = boxed(root, "bot-a", { CODEX_HOME: plan });
+      const over = made.mounts.filter((mount) => "source" in mount && mount.source.includes("codex-own") && mount.target !== mount.source).map((mount) => (mount as { target: string }).target);
+      expect(over.sort()).toEqual([join(realpathSync(shared), "sessions"), join(realpathSync(shared), "state_5.sqlite")].sort());
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

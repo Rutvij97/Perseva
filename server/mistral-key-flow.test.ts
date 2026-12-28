@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { launchVerificationServer } from "../scripts/control-omb.ts";
+import { launchVerificationServer } from "../scripts/control-psv.ts";
 import { fixtureApi } from "../scripts/testing/preview-fixture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { openSse } from "./testing/sse.ts";
@@ -49,7 +49,7 @@ it("Mistral keys persist, rotate, clear and reach real HTTP turns without leakin
     });
     expect(status.mistral.configured).toBe(true);
     expect(JSON.stringify(status)).not.toContain("fixture-first-key");
-    expect(await api("POST", "/api/keys/test", { provider: "mistral", url: `http://127.0.0.1:${address.port}/v1` }))
+    expect(await api("POST", "/api/keys/test", { provider: "mistral", key: "fixture-first-key", url: `http://127.0.0.1:${address.port}/v1` }))
       .toEqual({ ok: true, check: "models", models: ["fixture-model"] });
     for (const key of ["", "   ", 123]) {
       const response = await fetch(`${fixture.info.url}/api/keys/test`, {

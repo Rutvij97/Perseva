@@ -13,6 +13,7 @@ import { useStoreRef } from "@/state/store-ref";
 import { Select } from "../Select";
 import { suggestedName } from "../WebhookTrigger";
 import { DialogScrim } from "@/components/DialogScrim";
+import { OwnAccessSwitch } from "./OwnAccessSwitch";
 
 const FIELD = "ui-field";
 const LABEL = "mb-1.5 block text-[12px] font-medium text-ink-secondary";
@@ -28,6 +29,7 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
   const [config, setConfig] = useState<Record<string, string>>({});
   const [prompt, setPrompt] = useState(trigger?.prompt ?? "");
   const [name, setName] = useState(trigger?.name ?? "");
+  const [ownAccess, setOwnAccess] = useState(trigger ? trigger.confined !== true : false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -65,11 +67,11 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
     setError("");
     try {
       const saved = trigger
-        ? await appTriggerApi.update(trigger.id, { name: name.trim() || trigger.name, prompt: prompt.trim(), filter: Object.keys(cleanFilter).length ? cleanFilter : null })
+        ? await appTriggerApi.update(trigger.id, { name: name.trim() || trigger.name, prompt: prompt.trim(), filter: Object.keys(cleanFilter).length ? cleanFilter : null, confined: !ownAccess })
         : await appTriggerApi.create({
           botId, app, event: chosen?.event ?? event, prompt: prompt.trim(), name: name.trim() || suggestedName(prompt, bot),
           ...(account ? { account } : {}), ...(Object.keys(cleanFilter).length ? { filter: cleanFilter } : {}),
-          ...(Object.keys(config).length ? { config } : {}),
+          ...(Object.keys(config).length ? { config } : {}), confined: !ownAccess,
         });
       onSaved?.(saved);
       onClose();
@@ -163,6 +165,7 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
             <details className="rounded-xl border border-hairline/45 bg-inset/45 px-4 py-3">
               <summary className="cursor-pointer text-[13px] font-medium text-ink">{t("automations.more")}</summary>
               <label className="mt-4 block"><span className={LABEL}>{t("automations.editor.app.name")}</span><input value={name} onChange={(input) => setName(input.target.value)} placeholder={suggestedName(prompt, bots.find((bot) => bot.id === botId))} className={FIELD} /></label>
+              <div className="mt-4"><OwnAccessSwitch own={ownAccess} onChange={setOwnAccess} /></div>
             </details>
           )}
           {error && <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-3 text-[12px] text-danger">{error}</div>}

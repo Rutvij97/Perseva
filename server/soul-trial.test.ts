@@ -101,9 +101,16 @@ describe("runTrial", () => {
     expect(calls.filter((prompt) => prompt.includes('"reply_1"'))).toHaveLength(1);
   });
 
+  it("asks a helper that is down once, and calls every case down", async () => {
+    let calls = 0;
+    const dead: TrialEngine = { async generateText() { calls += 1; throw new Error("down"); } };
+    expect(await runTrial({ before: "a", after: "b", cases: CASES, engine: dead })).toEqual({ tried: 0, better: 0, worse: 0, down: CASES.length });
+    expect(calls).toBe(1);
+  });
+
   it("leaves out a case whose calls fail or whose verdict cannot be read", async () => {
     let n = 0;
-    const flaky: TrialEngine = { async generateText(prompt) { n += 1; if (n <= 2) throw new Error("down"); return prompt.includes("again exactly as that character") ? "again" : "no verdict here"; } };
+    const flaky: TrialEngine = { async generateText(prompt) { n += 1; if (n === 4) throw new Error("down"); return prompt.includes("again exactly as that character") ? "again" : "no verdict here"; } };
     expect(await runTrial({ before: "a", after: "b", cases: CASES, engine: flaky })).toEqual({ tried: 0, better: 0, worse: 0, down: 1 });
   });
 });
@@ -118,13 +125,13 @@ describe("trialReason", () => {
   });
 });
 
-function world(options: { prefers?: "NEW" | "OLD" | "NONE"; cases?: TrialCase[]; engine?: TrialEngine | null; file?: string; settleMs?: number } = {}) {
+function world(options: { prefers?: "NEW" | "OLD" | "NONE"; cases?: TrialCase[]; engine?: TrialEngine | null; file?: string; settleMs?: number; downRetryMs?: number } = {}) {
   const state = { soul: "old soul", rev: 0, gone: false, busy: false, now: 1_000, locked: false, write: "ok" as "ok" | "pending" | "refuse" | "throw", cases: options.cases ?? CASES, engine: options.engine };
   const written: { text: string; reason: string; end: TrialEnd }[] = [];
   const told: TrialEnd[] = [];
   const file = options.file ?? join(mkdtempSync(join(tmpdir(), "soul-trial-")), "trials.json");
   const make = () => createSoulTrial({
-    file, current: () => state.soul, stamp: () => `${state.soul}#${state.rev}`, allowed: () => !state.locked && !state.gone, busy: () => state.busy, now: () => state.now, random: () => 0.1, settleDelayMs: options.settleMs ?? 60_000, retryMs: 5,
+    file, current: () => state.soul, stamp: () => `${state.soul}#${state.rev}`, allowed: () => !state.locked && !state.gone, busy: () => state.busy, now: () => state.now, random: () => 0.1, settleDelayMs: options.settleMs ?? 60_000, retryMs: 5, downRetryMs: options.downRetryMs ?? 5,
     cases: () => state.cases,
     engine: () => (state.engine === undefined ? engine(options.prefers ?? "NEW") : state.engine),
     refused: (error) => error instanceof Error && error.message === "refused",
@@ -371,6 +378,17 @@ describe("createSoulTrial", () => {
     await wait(80);
     expect(w.written).toHaveLength(1);
     expect(w.trial.waiting("b")).toBe(false);
+    w.trial.stop();
+  });
+
+  it("looks far less often once three runs in a row found the helper down", async () => {
+    let calls = 0;
+    const w = world({ settleMs: 1, downRetryMs: 60_000, engine: { async generateText() { calls += 1; throw new Error("down"); } } });
+    w.trial.begin("b", "t", "new soul", "");
+    w.trial.botSettled("b");
+    await wait(150);
+    expect(calls).toBe(3);
+    expect(w.trial.waiting("b")).toBe(true);
     w.trial.stop();
   });
 

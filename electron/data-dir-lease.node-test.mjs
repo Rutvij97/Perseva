@@ -18,7 +18,7 @@ const LEASE_NAME = "perseva-server.lease";
 const roots = [];
 
 function temporaryDirectory(name = "data") {
-  const root = mkdtempSync(path.join(tmpdir(), "omb-electron-lease-"));
+  const root = mkdtempSync(path.join(tmpdir(), "psv-electron-lease-"));
   roots.push(root);
   const dataDir = path.join(root, name);
   mkdirSync(dataDir, { recursive: true });
@@ -363,7 +363,7 @@ test("a foreign-host reaper fails closed and identifies its preserved recovery r
 });
 
 test("legacy data is moved before lease creation", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "omb-electron-legacy-"));
+  const root = mkdtempSync(path.join(tmpdir(), "psv-electron-legacy-"));
   roots.push(root);
   const legacyDataDir = path.join(root, ".opengrokbot");
   const dataDir = path.join(root, ".perseva");

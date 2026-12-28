@@ -47,7 +47,7 @@ async function start() {
     env: {
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_PORT: String(PORT), OMB_WEBHOOK_PORT: String(PORT + 1),
+      HOME: home, USERPROFILE: home, PSV_PORT: String(PORT), PSV_WEBHOOK_PORT: String(PORT + 1),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -98,7 +98,7 @@ const month = () => new Date().toISOString().slice(0, 7);
 
 posixOnly("admin activity log", () => {
   beforeAll(async () => {
-    home = mkdtempSync(join(tmpdir(), "omb-admin-activity-"));
+    home = mkdtempSync(join(tmpdir(), "psv-admin-activity-"));
     data = join(home, ".perseva");
     mkdirSync(join(data, "decisions"), { recursive: true });
     writeFileSync(join(data, "config.json"), JSON.stringify({ signIn: { admins: [BOSS], members: [ADA] } }));
@@ -241,6 +241,20 @@ posixOnly("admin activity log", () => {
       [BOSS, ["profile.name"]],
       ["This computer", ["decisions.retentionDays"]],
     ].sort());
+  });
+
+  it("refuses a people list built on one that has changed since, so a removal is never undone by a stale page", async () => {
+    const before = (await api("GET", "/api/config", undefined, BOSS)).body.signIn as { admins: string[]; members: string[] };
+    const withoutAda = { admins: before.admins, members: before.members.filter((entry) => entry !== ADA) };
+    expect((await api("PUT", "/api/config", { signIn: withoutAda, expectedSignIn: before }, BOSS)).status).toBe(200);
+    // A page that loaded the list earlier invites someone: its list still holds Ada.
+    const stale = await api("PUT", "/api/config", { signIn: { ...before, members: [...before.members, "dan@example.test"] }, expectedSignIn: before }, BOSS);
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toContain("another window");
+    expect((await api("GET", "/api/config", undefined, BOSS)).body.signIn).toEqual(withoutAda);
+    // Order is not a change, and the fresh list saves.
+    const fresh = { admins: [...withoutAda.admins].reverse(), members: [...withoutAda.members].reverse() };
+    expect((await api("PUT", "/api/config", { signIn: before, expectedSignIn: fresh }, BOSS)).status).toBe(200);
   });
 
   it("records only while the workspace is shared, including the change that ends or starts sharing", async () => {

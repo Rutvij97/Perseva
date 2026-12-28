@@ -7,12 +7,12 @@ import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../shared/workspace-backup-client.
 const source = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
 const origin = "http://127.0.0.1:48992";
 const requestId = "11111111-1111-4111-8111-111111111111";
-function fixture({ remote = false, company = true, remoteClient = false, storage } = {}) {
+function fixture({ remote = false, company = true, storage } = {}) {
   const listeners = new Map(), sent = [], invoked = [], values = new Map();
   const location = { origin: remote ? "https://remote.invalid" : origin };
   let bridge;
   const context = vm.createContext({
-    process: { platform: "fixture", argv: [`--omb-local-origin=${origin}`, ...(company ? ["--omb-company-desktop=1"] : []), ...(remoteClient ? ["--perseva-remote-client"] : [])] },
+    process: { platform: "fixture", argv: [`--psv-local-origin=${origin}`, ...(company ? ["--psv-company-desktop=1"] : [])] },
     location, TextEncoder,
     localStorage: storage ?? { getItem: key => values.get(key) ?? null },
     require: name => {
@@ -50,17 +50,17 @@ test("tools layout persists in the backup client keys", () => {
 
 test("each native request collects fresh allowed state and never credentials or unknown keys", () => {
   const f = fixture();
-  f.values.set("omb-drafts", "first draft"); f.values.set("omb-skin", "dark");
+  f.values.set("psv-drafts", "first draft"); f.values.set("psv-skin", "dark");
   f.values.set("auth-token", "synthetic secret");
   f.collect({ requestId });
-  assert.deepEqual(f.sent[0], ["company-backups:client-state", { requestId, clientState: { "omb-drafts": "first draft", "omb-skin": "dark" } }]);
-  f.values.set("omb-drafts", "newer draft"); f.values.delete("omb-skin");
+  assert.deepEqual(f.sent[0], ["company-backups:client-state", { requestId, clientState: { "psv-drafts": "first draft", "psv-skin": "dark" } }]);
+  f.values.set("psv-drafts", "newer draft"); f.values.delete("psv-skin");
   f.collect({ requestId });
-  assert.deepEqual(f.sent[1][1].clientState, { "omb-drafts": "newer draft" });
+  assert.deepEqual(f.sent[1][1].clientState, { "psv-drafts": "newer draft" });
   assert.equal(JSON.stringify(f.sent).includes("synthetic secret"), false);
 });
 
-for (const options of [{ remote: true }, { company: false }, { remoteClient: true }]) {
+for (const options of [{ remote: true }, { company: false }]) {
   test(`snapshot listener is absent outside the owned local company desktop: ${JSON.stringify(options)}`, () => {
     const f = fixture(options); assert.equal(f.listening, false);
     f.collect({ requestId }); assert.equal(f.sent.length, 0);
@@ -70,7 +70,7 @@ for (const options of [{ remote: true }, { company: false }, { remoteClient: tru
 test("navigation, inaccessible storage and oversized UTF-8 snapshots return only a safe failure", () => {
   const navigated = fixture(); navigated.location.origin = "https://remote.invalid";
   const unreadable = fixture({ storage: { getItem: () => { throw new Error("private path"); } } });
-  const oversized = fixture(); oversized.values.set("omb-drafts", "🐭".repeat(600_000));
+  const oversized = fixture(); oversized.values.set("psv-drafts", "🐭".repeat(600_000));
   for (const f of [navigated, unreadable, oversized]) {
     f.collect({ requestId });
     assert.deepEqual(f.sent, [["company-backups:client-state", { requestId, unavailable: true }]]);

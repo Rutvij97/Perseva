@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import type { PostizStatus } from "../../shared/postiz";
 
 const fixture = vi.hoisted(() => {
@@ -74,14 +73,13 @@ async function mount(initial: PostizStatus) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-  setLocale("en");
   fixture.api.mockReset();
   fixture.config = {};
   refuseKey = null;
   openExternal = vi.fn<(url: string) => Promise<boolean>>(async () => true);
   onConnection = vi.fn<(connected: boolean | null) => void>();
   window.confirm = vi.fn(() => true);
-  (window as unknown as { ogb: unknown }).ogb = { openExternal };
+  (window as unknown as { psv: unknown }).psv = { openExternal };
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -129,7 +127,7 @@ describe("the Postiz card", () => {
     expect(button("Reconnect Postiz")).toBeTruthy();
   });
 
-  it("checks an API key and its address before saving, then saves the address and the key apart", async () => {
+  it("checks an API key and its address before saving, then saves the two in one write", async () => {
     await mount(notConnected);
     await act(async () => button("Use an API key instead")!.click());
     await settle();
@@ -142,8 +140,7 @@ describe("the Postiz card", () => {
     await act(async () => host.querySelector<HTMLButtonElement>('form[data-postiz-key-form] button[type="submit"]')!.click());
     await settle();
     expect(calls).toContainEqual(["POST", "/api/postiz/key-check", { key: "pz-org-key", address: "https://postiz.example.com/api" }]);
-    expect(calls).toContainEqual(["PUT", "/api/config", { postiz: { url: "https://postiz.example.com/api" } }]);
-    expect(calls).toContainEqual(["PUT", "/api/config", { postiz: { key: "pz-org-key" } }]);
+    expect(calls.filter(([method, path]) => method === "PUT" && path === "/api/config")).toEqual([["PUT", "/api/config", { postiz: { url: "https://postiz.example.com/api", key: "pz-org-key" } }]]);
     expect(text()).toContain("Connected to api.postiz.com with an API key");
     expect(text()).not.toContain("pz-org-key");
   });

@@ -10,7 +10,7 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, api: fixture.api, useStore: () => ({ state: store.initialState, dispatch: fixture.dispatch }) };
 });
-const { setLocale } = await import("@/lib/i18n");
+await import("@/lib/i18n");
 const { ReactAction, ReactionChips } = await import("./Reactions");
 
 const ASKED: Message = { id: "m1", at: 1, role: "bot", kind: "text", text: "Shall I send it?" };
@@ -31,7 +31,6 @@ const click = (target: HTMLElement) => act(async () => { target.click(); });
 const patched = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "messagePatched");
 
 beforeEach(() => {
-  setLocale("en");
   vi.clearAllMocks();
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ kind: "loopback" }))));
   host = document.createElement("div");

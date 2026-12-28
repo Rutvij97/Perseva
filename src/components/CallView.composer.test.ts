@@ -38,10 +38,6 @@ vi.mock("@/lib/call", async (importOriginal) => ({
   endCall: fixture.endCall,
   useOnCall: () => fixture.onCall,
 }));
-vi.mock("@/lib/local-voice", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/local-voice")>(),
-  localSystemVoiceActive: () => false,
-}));
 // Stands in for the open state a click would set; SSR cannot click.
 vi.mock("./MenuMotion", async (importOriginal) => ({
   ...await importOriginal<typeof import("./MenuMotion")>(),
@@ -89,7 +85,7 @@ beforeEach(() => {
   fixture.startCall.mockClear();
   fixture.endCall.mockClear();
   fixture.dispatch.mockClear();
-  vi.stubGlobal("window", { ogb: { speechStart: () => {} } });
+  vi.stubGlobal("window", { psv: { speechStart: () => {} } });
 });
 afterEach(() => {
   resetLiveMedia();

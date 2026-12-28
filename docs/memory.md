@@ -113,7 +113,7 @@ through `session_search`, which discloses it. `features.autoRecall: false` in
 off. It keeps the notes in shape without the bot having to decide to:
 
 - **Noticing facts.** When a 1:1 chat has been quiet for two minutes
-  (`memory.captureQuietMs`), or after six turns, one quick model call reads those turns — the person's words and
+  (`memory.captureQuietMs`; a turn the bot is still working on is not quiet), or after six turns, one quick model call reads those turns — the person's words and
   the bot's under different rules — beside `MEMORY.md` and the list of topic
   files, and files what is new. A preference or a fact about the person is
   kept only with the words it rests on, quoted from what was said to the bot
@@ -242,9 +242,9 @@ file, so adding the helper or taking it out again applies without a restart:
 { "helper": { "instanceId": "claude", "model": "claude-haiku-4-5" } }
 ```
 
-or set `OMB_HELPER_INSTANCE` (and, if you want, `OMB_HELPER_MODEL`) in the
+or set `PSV_HELPER_INSTANCE` (and, if you want, `PSV_HELPER_MODEL`) in the
 server's environment before it starts. The environment wins over the file,
-and an empty `OMB_HELPER_INSTANCE` switches a saved helper off. `instanceId` is the id of
+and an empty `PSV_HELPER_INSTANCE` switches a saved helper off. `instanceId` is the id of
 a connected instance as `config.json` and `GET /api/instances` name it, such
 as `claude`, `claudeApi`, `openai` or `openrouter`; it has to be Claude or an
 API model, the engines with a quick text call of their own. `model` is

@@ -56,7 +56,7 @@ function BotDataPanel({ bot, requestedCard }: { bot: Bot; requestedCard?: { id: 
   const previousConnection = useRef(state.connected);
   const requestKey = requestedCard ? JSON.stringify([requestedCard.id, requestedCard.requestId]) : null;
   useEffect(() => {
-    if (requestedCard) setSelection({ cardId: requestedCard.id });
+    if (requestedCard) select({ cardId: requestedCard.id });
   }, [requestedCard?.id, requestedCard?.requestId]);
   useEffect(() => {
     const update = () => setFullscreen(Boolean(panel.current) && document.fullscreenElement === panel.current);
@@ -221,6 +221,9 @@ function BotDataPanel({ bot, requestedCard }: { bot: Bot; requestedCard?: { id: 
   };
 
   const select = (next: typeof selection) => {
+    // Picking a card ends the wait for the one being made: what was typed for that one must not run against this one.
+    creating.current = null;
+    dropPendingRun();
     setSelection(next);
   };
   const empty = sheet && cards.length === 0 && !selection;

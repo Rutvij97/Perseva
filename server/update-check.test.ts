@@ -164,7 +164,7 @@ describe("where a server reads its releases", () => {
   });
 
   it("is the mirror its environment names, with or without a repository", () => {
-    const env = { OMB_RELEASE_API: "http://127.0.0.1:9000", OMB_RELEASE_DOWNLOAD: "http://127.0.0.1:9000/files" };
+    const env = { PSV_RELEASE_API: "http://127.0.0.1:9000", PSV_RELEASE_DOWNLOAD: "http://127.0.0.1:9000/files" };
     expect(serverReleaseSource(install({ name: "perseva" }), env)?.latest).toBe("http://127.0.0.1:9000/releases/latest");
     expect(serverReleaseSource(install({ name: "perseva", repository: "acme/perseva" }), env)?.file("0.2.0", "perseva-0.2.0.tgz")).toBe("http://127.0.0.1:9000/files/v0.2.0/perseva-0.2.0.tgz");
   });

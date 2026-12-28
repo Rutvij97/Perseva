@@ -4,7 +4,7 @@ import { localChoice } from "./local-choice";
 import type { SendKey } from "./send-key";
 
 /** What Enter does while a bot works: steer the message into the running turn, or queue it. On this device only. */
-export const FOLLOW_UP_KEY = "omb-follow-up";
+export const FOLLOW_UP_KEY = "psv-follow-up";
 
 export function parseFollowUpDefault(value: string | null | undefined): FollowUpDefault {
   return value === "queue" || value === "steer" ? value : DEFAULT_FOLLOW_UP;

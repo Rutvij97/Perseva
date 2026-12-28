@@ -17,7 +17,6 @@ import {
 } from "./routine-requests.ts";
 import { RoutineManager, type RoutineInput } from "./routines.ts";
 import type { JsonValue } from "./schema.ts";
-import "./server-line-packs.ts";
 import { setConversationLanguage } from "./server-lines.ts";
 import { directApply, type DirectApplyCheck } from "./direct-apply.ts";
 
@@ -69,7 +68,7 @@ function harness(
   autoApply?: DirectApplyCheck,
 ) {
   const clock = { now: start };
-  const dir = mkdtempSync(join(tmpdir(), "omb-routine-request-"));
+  const dir = mkdtempSync(join(tmpdir(), "psv-routine-request-"));
   tempDirs.push(dir);
   const routines = new RoutineManager({
     file: join(dir, "routines.json"),
@@ -287,14 +286,6 @@ describe("RoutineRequestService", () => {
       .rejects.toThrow("scheduler write failed");
     expect(routines.listRoutines()).toHaveLength(0);
     expect(store.messagesFor("thread-a")[0]?.card).toMatchObject({ dismissed: true, options: [] });
-  });
-
-  it("writes a cron schedule in the conversation person's language", async () => {
-    setConversationLanguage((threadId) => threadId === "thread-a" ? "pt-br" : undefined);
-    const { service, store } = harness();
-    const schedule = { type: "cron" as const, expression: "0 9 * * 6#L", timeZone: "UTC" };
-    await service.propose({ botId: "bot-a", threadId: "thread-a", proposal: createProposal({ schedule }) });
-    expect(store.messagesFor("thread-a")[0]!.card?.subtitle).toContain("Schedule: Todo mês no último sábado às 09:00 UTC · Cron: 0 9 * * 6#L");
   });
 
   it("keeps a monthly cron rule and its own timezone through confirmation, update, pause and resume", async () => {
@@ -1677,7 +1668,7 @@ describe("RoutineRequestService", () => {
 describe("cross-bot routine targeting", () => {
   function targetedHarness(validateTarget?: (proposerBotId: string, target: { botId: string; name: string }) => string | null) {
     const clock = { now: Date.parse("2026-08-28T10:00:00Z") };
-    const dir = mkdtempSync(join(tmpdir(), "omb-routine-target-"));
+    const dir = mkdtempSync(join(tmpdir(), "psv-routine-target-"));
     tempDirs.push(dir);
     const routines = new RoutineManager({
       file: join(dir, "routines.json"),
@@ -1988,6 +1979,21 @@ describe("a bot's own routine changes", () => {
     vi.spyOn(store, "patchMessage").mockImplementation(() => { throw new Error("receipt write failed"); });
     const run = await service.submit({ botId: "bot-a", threadId: "ask-thread", proposal: { action: "run_now", routineId: created.result!.resultId } });
     expect(run).toMatchObject({ state: "applied", appliedBy: "self", result: { settlementPending: true } });
+  });
+
+  it("offers no undo for deleting a routine with an access limit: it would come back without it", async () => {
+    const { service, routines } = own();
+    const submit = (proposal: RoutineProposalInput) => service.submit({ botId: "bot-a", threadId: "ask-thread", proposal });
+    const routineId = (await submit(createProposal())).result!.resultId;
+    routines.update(routineId, { access: "read-and-draft" });
+    // An update's undo puts back only what it changed, so the limit stays through it.
+    const renamed = await submit({ action: "update", routineId, changes: { name: "Renamed" } });
+    expect(undo(service, renamed.requestId)).toMatchObject({ state: "undone", action: "update" });
+    expect(routines.listRoutines()[0]?.access).toBe("read-and-draft");
+
+    const deleted = await submit({ action: "delete", routineId });
+    expect(undo(service, deleted.requestId)).toMatchObject({ state: "invalid", error: "This change can't be undone here." });
+    expect(routines.listRoutines()).toHaveLength(0);
   });
 
   it("undoes run on startup: an update switches it back off, a delete restores it", async () => {

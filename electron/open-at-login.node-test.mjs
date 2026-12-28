@@ -19,7 +19,7 @@ function fakeApp({ openAtLogin = false, isPackaged = true } = {}) {
   };
 }
 
-const temp = async t => { const dir = await mkdtemp(path.join(os.tmpdir(), "omb-open-at-login-")); t.after(() => rm(dir, { recursive: true, force: true })); return dir; };
+const temp = async t => { const dir = await mkdtemp(path.join(os.tmpdir(), "psv-open-at-login-")); t.after(() => rm(dir, { recursive: true, force: true })); return dir; };
 
 test("macOS: the person's own login item opens the window, and lending never takes it away", async t => {
   const dir = await temp(t);
@@ -84,7 +84,7 @@ function windowsApp(entries = []) {
 
 test("Windows: Settings shows on while Windows already starts the app, even from lending's hidden entry", async t => {
   const dir = await temp(t);
-  const app = windowsApp([{ name: "electron.app.Perseva", args: ["--omb-hidden"] }]);
+  const app = windowsApp([{ name: "electron.app.Perseva", args: ["--psv-hidden"] }]);
   const login = createOpenAtLogin({ app, file: path.join(dir, "win.json"), platform: "win32", home: dir, argv: ["Perseva.exe"] });
   const handlers = new Map();
   installOpenAtLogin({ ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, guard: (_channel, handler) => handler, loginItem: login, changed: () => {} });
@@ -95,7 +95,7 @@ test("Windows: Settings shows on while Windows already starts the app, even from
 
 test("Windows: turning it off removes every entry that starts the app, and lending adds none until it is on again", async t => {
   const dir = await temp(t);
-  const app = windowsApp([{ name: "electron.app.Perseva", args: ["--omb-hidden"] }, { name: "Perseva at login" }]);
+  const app = windowsApp([{ name: "electron.app.Perseva", args: ["--psv-hidden"] }, { name: "Perseva at login" }]);
   const login = createOpenAtLogin({ app, file: path.join(dir, "win.json"), platform: "win32", home: dir, argv: ["Perseva.exe"] });
   login.choose(false);
   assert.deepEqual([...app.items.keys()], []);
@@ -103,7 +103,7 @@ test("Windows: turning it off removes every entry that starts the app, and lendi
   assert.equal(login.chosen(), false, "lending keeps to the person's choice");
   login.choose(true);
   login.follow(true);
-  assert.deepEqual([...app.items].sort(), [["Perseva at login", { args: [], enabled: true }], ["electron.app.Perseva", { args: ["--omb-hidden"], enabled: true }]]);
+  assert.deepEqual([...app.items].sort(), [["Perseva at login", { args: [], enabled: true }], ["electron.app.Perseva", { args: ["--psv-hidden"], enabled: true }]]);
 });
 
 test("Linux: the person's autostart entry has no hidden flag and no lending mark, and lending never removes it", async t => {
@@ -113,7 +113,7 @@ test("Linux: the person's autostart entry has no hidden flag and no lending mark
   const login = createOpenAtLogin({ app: fakeApp(), file: path.join(dir, "linux.json"), platform: "linux", home: dir, env: { XDG_CONFIG_HOME: config, APPIMAGE: "/home/me/Perseva.AppImage" } });
   login.choose(true);
   assert.equal(await readFile(entry, "utf8"), autostartEntry("/home/me/Perseva.AppImage", { lending: false }));
-  assert.doesNotMatch(await readFile(entry, "utf8"), /--omb-hidden|X-Perseva-Lending/);
+  assert.doesNotMatch(await readFile(entry, "utf8"), /--psv-hidden|X-Perseva-Lending/);
   assert.equal(login.chosen(), true);
   login.follow(false);
   assert.equal(existsSync(entry), true, "lending stopping leaves it");

@@ -39,7 +39,6 @@ export function PhoneYou({ onLeave }: { onLeave: () => void }) {
     return () => { active = false; };
   }, []);
   const profile = profileForSession(state.config?.profile, session);
-  const remote = window.ogb?.remoteClient?.active === true;
   const bots = state.bots.filter((bot) => !bot.hidden).length;
   /** A page that is no tab: the You page stays under it, so Back returns here. */
   const settings = (section?: "general" | "usage") => dispatch(section ? { type: "toggleAppSettings", open: true, section } : { type: "toggleAppSettings", open: true });
@@ -55,7 +54,7 @@ export function PhoneYou({ onLeave }: { onLeave: () => void }) {
           <Row id="team" icon={UsersRound} label={t("sidebar.place.team")} detail={bots === 1 ? t("canvas.botCountOne") : t("canvas.botCount", { count: bots })}
             onClick={() => { onLeave(); dispatch({ type: "showTeamMap" }); }} />
           <Row id="apps" icon={Puzzle} label={t("sidebar.nav.apps")} detail={t("phone.you.apps")} onClick={() => dispatch({ type: "togglePlugins", open: true })} />
-          {!remote && <Row id="usage" icon={Gauge} label={t("settings.section.usage")} detail={t("phone.you.usage")} onClick={() => settings("usage")} />}
+          <Row id="usage" icon={Gauge} label={t("settings.section.usage")} detail={t("phone.you.usage")} onClick={() => settings("usage")} />
         </div>
         <div className={CARD_SURFACE}>
           <Row id="settings" icon={Settings} label={t("sidebar.menu.settings")} detail={t("phone.you.settings")} onClick={() => settings()} />

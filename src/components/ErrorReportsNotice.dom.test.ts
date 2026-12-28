@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ErrorReportsView } from "@/lib/harness";
-import { setLocale } from "@/lib/i18n";
 
 const server = vi.hoisted(() => ({ view: null as unknown, refuse: false, saved: [] as boolean[], failSave: false }));
 vi.mock("@/lib/harness", async (original) => ({ ...await original<typeof import("@/lib/harness")>(),
@@ -19,7 +18,6 @@ const told = (more: Partial<ErrorReportsView> = {}): ErrorReportsView => ({ send
 let container: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  setLocale("en");
   Object.assign(server, { view: told(), refuse: false, saved: [], failSave: false });
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
 });
@@ -36,7 +34,8 @@ describe("the first word about error reports", () => {
     await show();
     expect(card()?.textContent).toContain("Error reports are on");
     expect(card()?.textContent).toContain("what kind of error it was and where in the app's code");
-    expect(card()?.textContent).toContain("Never a conversation, a file, a name or a key");
+    expect(card()?.textContent).toContain("Never a conversation, a file or a key");
+    expect(card()?.textContent).toContain("typing @devs carries your email address");
     expect(card()?.textContent).toContain("Settings, under Harness");
     expect(button("Keep on")).toBeTruthy();
     expect(button("Switch off")).toBeTruthy();

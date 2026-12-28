@@ -24,6 +24,9 @@ export const TRIAL_SETTLE_TRIES = 6;
 /** A change still waiting after a run (no verdict, a write that failed, a bot that stayed busy) is looked at again. */
 export const TRIAL_RETRY_MS = 60_000;
 export const TRIAL_RETRY_MAX_MS = 10 * 60_000;
+/** After this many runs in a row found the helper down, a change is looked at hourly. */
+export const TRIAL_DOWN_RUNS = 3;
+export const TRIAL_DOWN_RETRY_MS = 60 * 60_000;
 export const SOUL_TRIAL_MARKER = "You are the SOUL TRIAL step";
 
 export interface TrialCase {
@@ -115,13 +118,15 @@ export interface TrialEngine {
 export async function runTrial(input: { before: string; after: string; cases: readonly TrialCase[]; engine: TrialEngine; random?: () => number; signal?: AbortSignal }): Promise<TrialTally & { down: number }> {
   const tally = { tried: 0, better: 0, worse: 0, down: 0 };
   const options = { timeoutMs: TRIAL_CALL_MS, ...(input.signal ? { signal: input.signal } : {}) };
-  for (const one of input.cases) {
+  for (const [index, one] of input.cases.entries()) {
     try {
       // Both sides are said again, each by its own soul, so the judge compares two souls and not a rewrite with an original.
-      const [was, now] = await Promise.allSettled([
-        input.engine.generateText(sayAgainPrompt(input.before, one), options),
-        input.engine.generateText(sayAgainPrompt(input.after, one), options),
-      ]);
+      // The first call of a trial goes alone: a helper that is down costs that one call, not four.
+      const asked = input.engine.generateText(sayAgainPrompt(input.before, one), options);
+      const first = index === 0 ? await asked.then(() => true, () => false) : true;
+      if (input.signal?.aborted) throw new Error("cancelled");
+      if (!first) return { ...tally, down: input.cases.length };
+      const [was, now] = await Promise.allSettled([asked, input.engine.generateText(sayAgainPrompt(input.after, one), options)]);
       if (input.signal?.aborted) throw new Error("cancelled");
       if (was.status === "rejected") { tally.down += 1; continue; }
       const old = was.value, changed = now.status === "fulfilled" ? now.value : "";
@@ -200,6 +205,7 @@ export interface SoulTrialDeps {
   log?: (line: string) => void;
   settleDelayMs?: number;
   retryMs?: number;
+  downRetryMs?: number;
 }
 
 export interface SoulTrial {
@@ -232,7 +238,7 @@ export function createSoulTrial(deps: SoulTrialDeps): SoulTrial {
   const waiting = new Map<string, Waiting>();
   const running = new Map<string, AbortController>();
   const settling = new Map<string, ReturnType<typeof setTimeout>>();
-  const retries = new Map<string, number>();
+  const retries = new Map<string, number>(), downRuns = new Map<string, number>();
   const writing = new Set<string>();
   /** By bot and conversation: a room's other members are not told of this bot's change. */
   const notes = new Map<string, { text: string; offered?: boolean }>();
@@ -275,7 +281,7 @@ export function createSoulTrial(deps: SoulTrialDeps): SoulTrial {
   const remove = (one: Waiting) => {
     if (waiting.get(one.botId) !== one) return;
     waiting.delete(one.botId);
-    retries.delete(one.botId);
+    retries.delete(one.botId); downRuns.delete(one.botId);
     timerOff(one.botId);
     save();
   };
@@ -351,6 +357,7 @@ export function createSoulTrial(deps: SoulTrialDeps): SoulTrial {
     try {
       const { down, ...tally } = await runTrial({ before: one.before, after: one.text, cases, engine, signal: controller.signal, ...(deps.random ? { random: deps.random } : {}) });
       if (stopped || controller.signal.aborted || waiting.get(botId) !== one) return null;
+      if (down === cases.length) downRuns.set(botId, (downRuns.get(botId) ?? 0) + 1); else downRuns.delete(botId);
       // Held back part-way through: nothing was learnt of the change, and it is not counted against it.
       if (tally.tried === 0) return engine.held?.() || down === cases.length ? null : unsettled(one);
       if (!holdsUp(tally)) return drop(one, { state: "dropped", tally });
@@ -385,7 +392,7 @@ export function createSoulTrial(deps: SoulTrialDeps): SoulTrial {
       if (stopped || !waiting.has(botId) || settling.has(botId)) return;
       const tried = retries.get(botId) ?? 0;
       retries.set(botId, tried + 1);
-      schedule(0, Math.min((deps.retryMs ?? TRIAL_RETRY_MS) * 2 ** Math.min(tried, 10), TRIAL_RETRY_MAX_MS));
+      schedule(0, (downRuns.get(botId) ?? 0) >= TRIAL_DOWN_RUNS ? deps.downRetryMs ?? TRIAL_DOWN_RETRY_MS : Math.min((deps.retryMs ?? TRIAL_RETRY_MS) * 2 ** Math.min(tried, 10), TRIAL_RETRY_MAX_MS));
     };
     schedule(0, first);
   };
@@ -403,7 +410,7 @@ export function createSoulTrial(deps: SoulTrialDeps): SoulTrial {
       }
       running.get(botId)?.abort();
       timerOff(botId);
-      retries.delete(botId);
+      retries.delete(botId); downRuns.delete(botId);
       waiting.set(botId, one);
       // A change that could not be put in the file is still held and tried; only a restart before then loses it.
       save();

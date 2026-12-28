@@ -1,11 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 import { ComposerReplyStrip, ReplyQuote } from "./ReplyQuote";
 
-setLocale("en");
 const target = { id: "m1", role: "bot", kind: "text", at: 1, text: "The user answered your questions.\nSecond line", from: { botId: "w", name: "Willow", color: "green" } } as Message;
 
 describe("composer reply strip", () => {

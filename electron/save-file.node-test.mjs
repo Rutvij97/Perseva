@@ -12,7 +12,7 @@ let home;
 let botHome;
 
 before(() => {
-  home = fs.mkdtempSync(path.join(os.tmpdir(), "omb-save-file-"));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), "psv-save-file-"));
   botHome = path.join(home, ".perseva");
   fs.mkdirSync(path.join(botHome, "workspaces", "bot"), { recursive: true });
   fs.writeFileSync(path.join(botHome, "workspaces", "bot", "report.docx"), "docx");
@@ -25,7 +25,7 @@ after(() => {
 
 describe("attachment download destination", () => {
   it("uses Chromium-style suffixes without replacing an existing download", () => {
-    const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "omb-attachment-downloads-"));
+    const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "psv-attachment-downloads-"));
     try {
       assert.equal(
         collisionFreeDownloadPath(downloads, "report.tar.gz"),
@@ -47,7 +47,7 @@ describe("attachment download destination", () => {
   });
 
   it("keeps renderer-supplied directories outside the destination", () => {
-    const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "omb-attachment-basename-"));
+    const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "psv-attachment-basename-"));
     try {
       assert.equal(
         collisionFreeDownloadPath(downloads, "../../outside.txt"),
@@ -253,7 +253,7 @@ describe("openFolder for a folder a chat links to", () => {
 
 describe("openLogsFolder", () => {
   it("opens exactly main's own logs folder, making it first, and says where it is when the system cannot open it", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "omb-logs-folder-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "psv-logs-folder-"));
     try {
       const folder = path.join(root, "Perseva", "logs");
       const opened = [];
@@ -277,7 +277,7 @@ describe("openLogsFolder", () => {
 
 describe("openHtmlCopy (#4406)", () => {
   it("opens a fresh private copy inside our own folder, never a path from the page", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omb-open-html-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "psv-open-html-"));
     try {
       const opened = [];
       assert.equal(await openHtmlCopy("<h1>hi</h1>", "../../evil/report.html", { dir, open: async (file) => { opened.push(file); return ""; } }), true);
@@ -292,7 +292,7 @@ describe("openHtmlCopy (#4406)", () => {
   });
 
   it("refuses what is not a page or is too large, and passes on why the system could not open it", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omb-open-html-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "psv-open-html-"));
     try {
       const open = async () => "";
       await assert.rejects(openHtmlCopy(42, "a.html", { dir, open }), /Nothing to open/);
@@ -304,7 +304,7 @@ describe("openHtmlCopy (#4406)", () => {
   });
 
   it("clears copies older than a day", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omb-open-html-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "psv-open-html-"));
     try {
       const old = path.join(dir, "p-old");
       fs.mkdirSync(old);

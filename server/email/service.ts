@@ -5,10 +5,10 @@ import { EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailC
 import { boxRefusal } from "../bot-box/egress-gate.ts";
 import { resolveTarget } from "../browser/egress/gate.ts";
 import { secretForms } from "../vault-store.ts";
-import { HELD_SECRET_MASK } from "../redact.ts";
+import { HELD_SECRET_MASK, partialSecretStart } from "../redact.ts";
 import { EmailError, LASTING_SENDING_FAULTS, openGuard, pinned, sendingError, sendMessage, SendingError, testMailbox, testSending, type EmailGuard, type SendingFault } from "./client.ts";
 import { discoverMailServers, liveDiscoverDeps, smtpBeside, type DiscoverDeps, type MailCandidates } from "./discover.ts";
-import { EmailStore, MAX_EMAIL_ACCOUNTS, parseEmailAccount, type EmailAccount, type EmailServer } from "./store.ts";
+import { EmailStore, MAX_EMAIL_ACCOUNTS, parseEmailAccount, type EmailAccount, type EmailServer, type MailboxUsers } from "./store.ts";
 
 const ADDRESS = /^[^\s@<>()",;:]{1,200}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/iu;
 const HOST = /^[a-z0-9.-]{1,253}$/iu;
@@ -51,6 +51,7 @@ const view = (account: EmailAccount): EmailAccountView => {
     ...(!account.smtp && account.smtpTried ? { smtpTried: { smtpHost: account.smtpTried.host, smtpPort: account.smtpTried.port, smtpSecurity: security(account.smtpTried) } } : {}),
     ...(account.smtpUsername ? { smtpUsername: account.smtpUsername } : {}),
     connectedAt: new Date(account.connectedAt).toISOString(), ...(account.problem ? { problem: account.problem } : {}), ...(sending ? { sendingProblem: sending } : {}),
+    ...(account.only ? { only: account.only } : {}),
   };
 };
 
@@ -197,10 +198,19 @@ export function createEmailService(deps: EmailServiceDeps) {
     guard,
     status,
     scrub,
+    partial: (text: string) => partialSecretStart(text, store.secretValues().flatMap(secretForms)),
     mounted: () => !deps.refusal && store.list().length > 0,
     slug: EMAIL_SLUG,
     /** Why this mailbox can't send, or nothing while it can. */
     sendingProblem: (address: string): string | undefined => { const account = store.get(address); return account ? sendingProblem(account) : undefined; },
+
+    /** Keeps a mailbox for the named bots and teams, or opens it to every bot again with null. */
+    setUsers(address: string, only: MailboxUsers | null): { ok: true; account: EmailAccountView } | { ok: false; error: string } {
+      if (deps.refusal) return { ok: false, error: deps.refusal };
+      const clean = only && { bots: [...new Set(only.bots)], teams: [...new Set(only.teams.map((team) => team.trim()).filter(Boolean))] };
+      const next = store.setOnly(address, clean);
+      return next ? { ok: true, account: view(next) } : { ok: false, error: `No mailbox ${address} is connected.` };
+    },
 
     /** Connects a mailbox, or says why not. Nothing is saved until a real header has been read back; sending is checked
      * too, and a mailbox that only reads says why it can't send. `reading` hears the incoming server once it took the
@@ -238,7 +248,7 @@ export function createEmailService(deps: EmailServiceDeps) {
       const places = outgoing ?? [...(existing?.smtp ? [existing.smtp] : []), ...found.smtp, ...smtpBeside(signedIn.imap.host)];
       const sending = await findSending(logins, places, { exact: Boolean(request.smtpSecurity), hint: found.provider?.hint });
       const account: EmailAccount = {
-        address, username: signedIn.username, password, imap: signedIn.imap, connectedAt: now(),
+        address, username: signedIn.username, password, imap: signedIn.imap, connectedAt: now(), ...(existing?.only ? { only: existing.only } : {}),
         ...("smtp" in sending
           ? { smtp: sending.smtp, ...ownLogin(sending.login, { username: signedIn.username, password }) }
           : { ...ownLogin({ username: request.smtpUsername?.trim() || signedIn.username, password: smtpPassword }, { username: signedIn.username, password }), sendingProblem: sending.problem, ...(sending.tried ? { smtpTried: sending.tried } : {}) }),

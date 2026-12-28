@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 export function handoffDir(): string {
-  return resolve(process.env.OMB_DATA_DIR || join(homedir(), ".perseva"), "handoffs");
+  return resolve(process.env.PSV_DATA_DIR || join(homedir(), ".perseva"), "handoffs");
 }
 
 export interface HandoffInput {

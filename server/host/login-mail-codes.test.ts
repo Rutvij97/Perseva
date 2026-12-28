@@ -32,7 +32,7 @@ async function setup(over: Partial<LoginMailCodesDeps> = {}) {
   fake = await startFakeConnectedApps();
   const connectCard = vi.fn<LoginMailCodesDeps["connectCard"]>(async () => ({ status: 200, body: { messageIds: ["c1"] } }));
   const deps: LoginMailCodesDeps = {
-    dataDir: mkdtempSync(join(tmpdir(), "omb-mail-codes-")),
+    dataDir: mkdtempSync(join(tmpdir(), "psv-mail-codes-")),
     cfg: () => ({}) as AppConfig,
     composio: {
       configured: () => true,

@@ -110,6 +110,9 @@ describe("workspace backup data boundary", () => {
 
   it("leaves out a settings file that was kept aside unread, which can hold keys as typed", () => {
     expect(excludedWorkspaceAuthPath("config.json.unreadable-1764650000000")).toBe(true);
+    // Saved logins that could not be opened are set aside under such a name too, still sealed and still not for a backup.
+    for (const path of ["logins.json.enc.unreadable-1764650000000", "logins-key.unreadable-1764650000000"]) expect(excludedWorkspaceAuthPath(path)).toBe(true);
+    expect(excludedWorkspaceAuthPath("logins.json.enc.unreadable-notes.txt")).toBe(false);
     expect(excludedWorkspaceAuthPath("workspaces/bot/config.json.unreadable-1764650000000")).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ import { setTeamSide, teamSideView, useTeamSide, type TeamSide } from "@/state/t
 import { markTeamPrivateChatsLineSaid } from "./TeamPrivateChatsLine";
 
 const SIDES = [{ side: "me", label: "teamSide.me", Icon: Lock }, { side: "team", label: "teamSide.team", Icon: Users }] as const;
-const HINT_KEY = (teamId: string) => `omb.team-side-hint.${teamId}`;
+const HINT_KEY = (teamId: string) => `psv.team-side-hint.${teamId}`;
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** What the sidebar lists on the side its switch shows; off a team, everything as ever. */

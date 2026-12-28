@@ -224,7 +224,7 @@ export class SpokenReplyStream {
           }
           if (turn.dirty && !turn.ended) {
             turn.dirty = false;
-            const blocks = await turn.stream.prepare(speakableStreamText(turn.buffer));
+            const blocks = await turn.stream.prepare(speakableStreamText(turn.buffer), true);
             const closed = blocks.slice(0, -1);
             for (const block of closed.slice(turn.spoken.length)) turn.stream.push(block);
             turn.spoken = closed;

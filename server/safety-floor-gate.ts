@@ -1,7 +1,8 @@
 // Applies the safety floor only where the server would allow a command with nobody looking. A card a person answers
 // is never overridden; the floor is one more condition before an automatic allow. Inert on a Windows server, where
-// too many lines need two shells to read. It cannot reach an engine that never asks: Claude Code under
-// bypassPermissions, Codex with approvals off, an ACP agent in its own yolo mode.
+// too many lines need two shells to read. It reads what an engine asks about, and an engine at Full access is told
+// never to ask (Claude Code under bypassPermissions, Codex with approvals off, an ACP agent in its own yolo mode): see
+// engineApprovalMode.
 import { homedir } from "node:os";
 
 import type { RuntimeEvent } from "../shared/runtime-events.ts";
@@ -11,9 +12,9 @@ import type { ProviderAdapter } from "./contracts.ts";
 import { appendDecision } from "./decision-log.ts";
 import { floorReading, type FloorRule } from "./safety-floor.ts";
 
-/** Off by default. config.json `safetyFloor.enabled` or OMB_SAFETY_FLOOR=1 turns it on; the variable cannot turn it off. */
+/** Off by default. config.json `safetyFloor.enabled` or PSV_SAFETY_FLOOR=1 turns it on; the variable cannot turn it off. */
 export function safetyFloorEnabled(cfg: AppConfig, env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.OMB_SAFETY_FLOOR?.trim() === "1" || cfg.safetyFloor?.enabled === true;
+  return env.PSV_SAFETY_FLOOR?.trim() === "1" || cfg.safetyFloor?.enabled === true;
 }
 
 /** Read per request, so a settings save applies to the next one. */
@@ -36,6 +37,13 @@ export function bindSafetyFloor(provider: () => AppConfig, reader: typeof floorR
 /** Whether the floor is in force now; always false on Windows. */
 export function safetyFloorOn(): boolean {
   return host !== "win32" && safetyFloorEnabled(config());
+}
+
+/** The level a turn's engine is started at. With the floor on, a Full access bot's engine is started asking, so every
+ * command comes past the floor; the server still holds the bot at Full and answers each request at once. The price is
+ * one question and answer per tool call, paid only where the floor was switched on. */
+export function engineApprovalMode<M extends string | undefined>(mode: M): M | "ask" {
+  return mode === "full" && safetyFloorOn() ? "ask" : mode;
 }
 
 export interface FloorBlock {

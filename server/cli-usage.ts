@@ -17,7 +17,7 @@ export const HEADLESS_USAGE = `Drive a running workspace (scripts, CI, other age
   perseva token create NAME --out FILE [--expires 90d]    a token for CI that ends on its date (token list, token revoke ID)
   perseva new-bot | new-channel | set-model | edit | mcp
 
-  Server: --url URL (or PERSEVA_URL), --port N (or OMB_PORT), else this computer's.
+  Server: --url URL (or PERSEVA_URL), --port N (or PSV_PORT), else this computer's.
   Token: PERSEVA_TOKEN or --token-file FILE. --json prints one JSON document;
   progress goes to stderr (--quiet drops it). perseva help VERB for the details.`;
 
@@ -32,13 +32,11 @@ export const USAGE = `perseva — your team of AI bots, ready in a few steps
   perseva setup [--data-dir DIR]
   perseva start [the same options as serve]
   perseva serve [--port 8799] [--data-dir DIR] [--label NAME]
-                    [--public-url https://host | --domain HOST | --tunnel | --tailscale] [--lan] [--relay]
+                    [--public-url https://host | --domain HOST | --tailscale] [--lan]
   perseva pair  [--label NAME] [--phone [ios|android]] [--chat-only] [--ttl 24h] [--public-url https://host]
   perseva devices [revoke ID]
   perseva status
   perseva --version
-  perseva login [--email you@example.com] [--relay]
-  perseva logout
   perseva access list | add EMAIL [--chat-only] | remove EMAIL
   perseva service install [the same way-in options as serve] [--port N] [--data-dir DIR] | uninstall
                     [--sentinel]   (the health scan below, every two minutes, instead of the server)
@@ -62,10 +60,6 @@ pair    a new pairing code for the running server, with its link and QR
 devices lists paired devices; "devices revoke ID" signs one out
 status  the running server, the address others reach it at, and whether
         that address answers as this server
-login   signs this machine in to a Perseva account (an emailed code)
-        and reserves its public address for --tunnel; with --relay it
-        reserves none, for serve --relay
-logout  releases that address and signs out
 access  who may sign in with an emailed code at /pair: an address or
         @domain; --chat-only gives chat and approvals without settings.
         Takes effect at once, no restart.
@@ -97,19 +91,10 @@ Ways in (pick one; --lan can join any):
              link uses this machine's MagicDNS name (needs Tailscale signed in
              and HTTPS certificates enabled for the tailnet); the share ends
              when serve stops
---tunnel     serve at a public https://c-… address through a
-             Cloudflare tunnel: no domain, no proxy, no open port. Run
-             \`perseva login\` once on this machine first.
 --domain     serve at https://HOST on your own domain: a pinned Caddy is
              downloaded once and run alongside the server, and gets the
              certificate itself. Point the domain's DNS at this machine and
              open ports 80 and 443.
-
---relay      phones only, and it can join any of the above except --tunnel:
-             the Perseva phone app pairs by QR through Perseva Relay,
-             end-to-end encrypted, with no address, open port or VPN. Run
-             \`perseva login --relay\` once on this machine first. Not on a
-             machine with a tunnel address: the relay stays off there.
 
 --no-open   do not open a browser window
 --no-pair   do not print a pairing code

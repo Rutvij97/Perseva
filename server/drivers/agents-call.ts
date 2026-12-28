@@ -50,9 +50,9 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv): ToolCallContext 
   const profile = catalogProfileFromEnv(env);
   return {
     botId: profile.botId,
-    threadId: env.OMB_THREAD_ID ?? "",
-    depth: Number(env.OMB_TURN_DEPTH ?? "0") || 0,
-    externalRuntime: env.OMB_EXTERNAL_RUNTIME === "1",
+    threadId: env.PSV_THREAD_ID ?? "",
+    depth: Number(env.PSV_TURN_DEPTH ?? "0") || 0,
+    externalRuntime: env.PSV_EXTERNAL_RUNTIME === "1",
     sharedComputers: profile.sharedComputers,
     client: harnessClientFromEnv(env),
   };
@@ -125,13 +125,15 @@ function forgetText(passage: string, r: Json): string {
   const list = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
   const notes = list(r.forgotten);
   const aboutMe = list(r.aboutMe);
-  if (!notes.length && !aboutMe.length) {
-    return `Nothing saved mentions ${JSON.stringify(passage)}: not in your notes, not in About me. Try other words for it once; if nothing matches, tell the person it was not saved.`;
+  const team = list(r.team);
+  if (!notes.length && !aboutMe.length && !team.length) {
+    return `Nothing saved mentions ${JSON.stringify(passage)}: not in your notes, not in About me, not in the department's shared notes. Try other words for it once; if nothing matches, tell the person it was not saved.`;
   }
-  const facts = [...new Set([...notes, ...aboutMe])];
+  const facts = [...new Set([...notes, ...aboutMe, ...team])];
   const shown = facts.slice(0, FORGOTTEN_SHOWN).map((fact) => JSON.stringify(fact)).join(", ");
   const more = facts.length > FORGOTTEN_SHOWN ? ` and ${facts.length - FORGOTTEN_SHOWN} more` : "";
-  return `Forgotten everywhere it was saved${aboutMe.length ? ", About me included, which all their bots read" : ""}: ${shown}${more}. Confirm to the person in one plain line what you forgot.`;
+  const shared = [aboutMe.length ? "About me" : "", team.length ? "the department's shared notes" : ""].filter(Boolean).join(" and ");
+  return `Forgotten everywhere it was saved${shared ? `, ${shared} included, which all their bots read` : ""}: ${shown}${more}. Confirm to the person in one plain line that it is forgotten, without repeating it.`;
 }
 
 export const capResult = (text: string, context: ToolCallContext) => boundedAgentResult(text, (retained, truncated) => {

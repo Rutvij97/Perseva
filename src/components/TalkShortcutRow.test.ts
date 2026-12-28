@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TalkShortcutState } from "../../electron/talk-shortcut.mjs";
-import { setLocale } from "@/lib/i18n";
 import { TalkShortcutRow, talkShortcutKeywords } from "./TalkShortcutRow";
 
 const KEYS: TalkShortcutState["keys"] = [
@@ -23,14 +22,13 @@ const toggle = () => host.querySelector<HTMLButtonElement>('button[aria-label="T
 const click = async (element: HTMLElement) => { await act(async () => { element.click(); }); await settle(); };
 
 beforeEach(() => {
-  setLocale("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   current = { ...base };
   bridge = {
     state: vi.fn(async () => current),
     set: vi.fn(async (change: Partial<TalkShortcutState>) => (current = { ...current, ...change })),
   };
-  (window as unknown as { ogb: unknown }).ogb = { talkShortcut: bridge };
+  (window as unknown as { psv: unknown }).psv = { talkShortcut: bridge };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -38,18 +36,18 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => { root.unmount(); });
   host.remove();
-  delete (window as unknown as { ogb?: unknown }).ogb;
+  delete (window as unknown as { psv?: unknown }).psv;
   vi.unstubAllGlobals();
 });
 
 describe("TalkShortcutRow", () => {
   it("is not shown without the bridge or where Apple speech is unavailable", async () => {
-    (window as unknown as { ogb: unknown }).ogb = {};
+    (window as unknown as { psv: unknown }).psv = {};
     await show();
     expect(host.textContent).toBe("");
     await act(async () => { root.unmount(); });
     root = createRoot(host);
-    (window as unknown as { ogb: unknown }).ogb = { talkShortcut: bridge };
+    (window as unknown as { psv: unknown }).psv = { talkShortcut: bridge };
     current = { ...base, available: false };
     await show();
     expect(host.textContent).toBe("");
@@ -107,10 +105,10 @@ describe("TalkShortcutRow", () => {
   });
 
   it("is found by search only where the row can show: the Mac app's own page", () => {
-    const mac = { platform: "darwin", talkShortcut: bridge } as unknown as Window["ogb"];
+    const mac = { platform: "darwin", talkShortcut: bridge } as unknown as Window["psv"];
     expect(talkShortcutKeywords(mac)).toContain("hold to talk");
-    expect(talkShortcutKeywords({ platform: "win32", talkShortcut: bridge } as unknown as Window["ogb"])).toEqual([]);
-    expect(talkShortcutKeywords({ platform: "darwin" } as unknown as Window["ogb"])).toEqual([]);
+    expect(talkShortcutKeywords({ platform: "win32", talkShortcut: bridge } as unknown as Window["psv"])).toEqual([]);
+    expect(talkShortcutKeywords({ platform: "darwin" } as unknown as Window["psv"])).toEqual([]);
     expect(talkShortcutKeywords(undefined)).toEqual([]);
   });
 

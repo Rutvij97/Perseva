@@ -24,7 +24,6 @@ const EVERY_CHECK = [...SERVER_CHECKS, "windows-cua", "cloudflared-linux-arm64",
 /** What a pull request's change in each area can affect. */
 export const AREA_CHECKS = {
   docs: ["docs-tests"],
-  locales: ["build", "locale-tests"],
   web: ["build", "linux-tests", "ui-smoke"],
   "script-tests": ["linux-tests", "host-tests", "ui-smoke", "browser-identity"],
   server: SERVER_CHECKS,
@@ -40,65 +39,8 @@ export const AREA_CHECKS = {
 };
 
 /** The vitest files a pull request runs on Linux when it runs no full Linux
- * shards, as vitest filters. Locale tests: every test that reads a translation
- * other than English (the renderer's files take about nine minutes in one
- * process), with the Electron node tests, which compare their own copy of some
- * strings with every catalog, and the server's tests of its lines in other
- * languages (they load server/server-line-packs.ts). Docs tests: every test that
- * reads the docs. */
+ * shards, as vitest filters. Docs tests: every test that reads the docs. */
 export const VITEST_SUBSETS = {
-  "locale-tests": {
-    part: "locale tests",
-    files: [
-      "src/",
-      "electron/cua-launch.test.mjs",
-      "electron/cua-watch-restart.test.mjs",
-      "electron/cua-windows-isolation.test.mjs",
-      "electron/menu.test.mjs",
-      "electron/updater.test.mjs",
-      "scripts/generate-locale.test.mjs",
-      "scripts/testing/bot-tools-ui.e2e.test.ts",
-      "scripts/testing/key-readback.e2e.test.ts",
-      "scripts/testing/secret-card-descriptions.test.ts",
-      "server/core-host/portal-page.test.ts",
-      "electron/edition.test.mjs",
-      "server/host/brief-words.test.ts",
-      "server/core-host/card.test.ts",
-      "server/parked-cards.e2e.test.ts",
-      "server/shared-computers.e2e.test.ts",
-      "server/shared-computers.gate.test.ts",
-      "scripts/server-locale-plugin.test.ts",
-      "server/server-lines.test.ts",
-      "server/host/devs-reports.test.ts",
-      "server/automation-reports.test.ts",
-      "server/incidents.test.ts",
-      "server/routine-run-card.test.ts",
-      "server/host/chief-notices-retry.test.ts",
-      "server/connector-card-text.test.ts",
-      "server/host/secret-cards.test.ts",
-      "server/notify.test.ts",
-      "server/room-lines.test.ts",
-      "server/post-to-room.test.ts",
-      "server/teammate-lines.test.ts",
-      "server/chat-notices.test.ts",
-      "server/recall-disclosure.test.ts",
-      "server/routine-cron-text.test.ts",
-      "server/routine-requests.test.ts",
-      "server/cloud-send-arrived.test.ts",
-      "server/own-home.e2e.test.ts",
-      "server/places-elsewhere.e2e.test.ts",
-      "server/two-places.e2e.test.ts",
-      "scripts/ci-workflow.test.ts",
-      "scripts/pre-push-check.test.ts",
-      "server/host/wait-words.test.ts",
-      "server/email/host.test.ts",
-      "server/host/outside-lineage.test.ts",
-      "server/memory-move.test.ts",
-      "server/skill-switch.test.ts",
-    ],
-    shards: 2,
-    nodeTests: true,
-  },
   "docs-tests": {
     part: "docs tests",
     files: ["server/model-providers-docs.test.ts", "src/locales/vocabulary.test.ts"],
@@ -109,9 +51,9 @@ export const VITEST_SUBSETS = {
 
 /** Renderer files that also run outside the renderer: the server imports
  * them, or the macOS app-frame smoke bundles them. ci-scope.test.ts holds this
- * equal to the import graph. The language packs are left out, though the
- * server reads their "server." lines: a change to English runs every Linux test,
- * and one to another language runs every test that reads it (the locale tests). */
+ * equal to the import graph. The app's words (src/locales/en.json) are left
+ * out, though the server reads its "server." lines: a change to them is a
+ * renderer change, and runs every Linux test. */
 export const SRC_OUTSIDE_RENDERER = [
   "src/components/app/app-frame-host.ts",
   "src/lib/citations.ts",
@@ -123,12 +65,11 @@ export const SRC_OUTSIDE_RENDERER = [
 export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 
 // The first matching rule names a path's area; a path no rule names can affect
-// anything. English is the source every test reads, so en.json is web.
+// anything.
 const AREAS = [
   [DOCS, "docs"],
   [/^docs\//, "docs"],
   [/^scripts\/.+\.test\.[cm]?[jt]sx?$/, "script-tests"],
-  [/^src\/locales\/(?:(?!en\.json$)[^/]+\.json|[^/]+\.test\.ts)$/, "locales"],
   [/^(?:src|public)\//, "web"],
   [/^companion\/src\/e2e\/vectors\//, "e2e-vectors"],
   [/^(?:server|shared|enterprise|companion|skills|deploy|cloudflare\/(?:composio-broker|error-reports|testing))\/|^(?:Dockerfile|\.dockerignore|compose\.yaml)$/, "server"],
@@ -261,7 +202,7 @@ export function laneOf(event) {
 // shards stay as short as Linux's, and macOS keeps four: the account runs five macOS jobs at a time.
 export const VITEST_SHARDS = { "macos-latest": 4, "ubuntu-latest": 8, "windows-latest": 8 };
 
-// Test files at once on each platform's runner (OMB_VITEST_WORKERS, vite.config.ts). A Linux shard mostly waits on real
+// Test files at once on each platform's runner (PSV_VITEST_WORKERS, vite.config.ts). A Linux shard mostly waits on real
 // servers and fake engines: its 4 vCPU sat 70% idle one file at a time, and four files take a third of the time. A
 // Windows shard one file at a time took 9 to 14 minutes (Nov 10 2026) and set the length of every run that has one;
 // its runner has 4 vCPU too, so it runs two files at once.
@@ -303,7 +244,7 @@ export function ciOutputs({ checks }, oses) {
   };
 }
 
-/** The outputs for a static job that does the Linux work itself (on a Boat VM, `OMB_CI_LINUX_IN_STATIC`): the Linux
+/** The outputs for a static job that does the Linux work itself (on a Boat VM, `PSV_CI_LINUX_IN_STATIC`): the Linux
  * vitest entries and the Linux packaged server smoke become `linux_lanes`
  * (scripts/ci-linux-lanes.mjs), and the jobs left with nothing to run drop out of the selection. */
 export function moveLinuxIntoStatic(outputs) {
@@ -438,7 +379,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.warn(`CI scope: using main's checks because the push diff or its CI is unavailable: ${error.message}`);
     }
   }
-  const linuxInStatic = process.env.OMB_CI_LINUX_IN_STATIC === "true";
+  const linuxInStatic = process.env.PSV_CI_LINUX_IN_STATIC === "true";
   const outputs = linuxInStatic ? moveLinuxIntoStatic(ciOutputs(scope, vitestOs)) : ciOutputs(scope, vitestOs);
   console.log(`CI scope: ${scope.areas.join(", ")} -> ${outputs.jobs.join(", ") || "static checks only"}`);
   if (linuxInStatic) {

@@ -4,11 +4,10 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import { askToConfirm, ConfirmQuestions } from "./ConfirmQuestions";
 
 let root: Root;
-beforeEach(() => { setLocale("en"); root = createRoot(document.body.appendChild(document.createElement("div"))); });
+beforeEach(() => { root = createRoot(document.body.appendChild(document.createElement("div"))); });
 afterEach(() => { flushSync(() => root.unmount()); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
 const press = (label: string) => flushSync(() => [...document.querySelectorAll("button")].find((item) => item.textContent === label)!.click());

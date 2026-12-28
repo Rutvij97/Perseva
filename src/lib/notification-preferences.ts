@@ -1,9 +1,9 @@
 import { localStore, localSwitch } from "./local-choice";
 
-export const NOTIFICATION_SOUNDS_KEY = "omb-notification-sounds";
-export const NOTIFICATION_FEED_KEY = "omb-notification-feed";
-export const FINISHED_NOTIFICATIONS_KEY = "omb-finished-notifications";
-export const NOTIFICATION_TRAY_PINNED_KEY = "omb-notification-tray-pinned";
+export const NOTIFICATION_SOUNDS_KEY = "psv-notification-sounds";
+export const NOTIFICATION_FEED_KEY = "psv-notification-feed";
+export const FINISHED_NOTIFICATIONS_KEY = "psv-finished-notifications";
+export const NOTIFICATION_TRAY_PINNED_KEY = "psv-notification-tray-pinned";
 
 const sounds = localSwitch(NOTIFICATION_SOUNDS_KEY, true);
 const feed = localSwitch(NOTIFICATION_FEED_KEY, false);

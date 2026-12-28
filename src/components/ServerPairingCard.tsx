@@ -60,6 +60,9 @@ export function ServerPairingCard({ initialSession = null, initialPairingCodes =
   const [now, setNow] = useState(() => Date.now());
   const root = useRef<HTMLDivElement>(null);
   const revealed = useRef(0);
+  // A code grants the level it was made for: one made for another level leaves the screen with the choice.
+  const chosen = useRef(scope);
+  chosen.current = scope;
 
   async function loadDevices() {
     try {
@@ -112,6 +115,7 @@ export function ServerPairingCard({ initialSession = null, initialPairingCodes =
       </div>
     );
   }
+  const chooseScope = (next: typeof scope) => { if (next !== scope) setOffer(null); setScope(next); };
   const expired = offer ? offer.expiresAt <= now : false;
   const listed = devices;
 
@@ -119,9 +123,11 @@ export function ServerPairingCard({ initialSession = null, initialPairingCodes =
     setBusy(true);
     setError(null);
     setCopied("idle");
+    const asked = scope;
     try {
-      const body: PairingOffer = await api("/api/auth/pairing", { method: "POST", body: JSON.stringify({ scopes: scope === "admin" ? ["admin", "client"] : ["client"] }) });
-      setOffer(body);
+      const body: PairingOffer = await api("/api/auth/pairing", { method: "POST", body: JSON.stringify({ scopes: asked === "admin" ? ["admin", "client"] : ["client"] }) });
+      // The choice may have changed while the code was being made: it is shown only beside the level it grants.
+      if (chosen.current === asked) setOffer(body);
       setNow(Date.now());
     } catch (e) {
       setError(t("remote.serverPairing.error", { error: e instanceof Error ? e.message : String(e) }));
@@ -188,7 +194,7 @@ export function ServerPairingCard({ initialSession = null, initialPairingCodes =
           <SettingRow title={t("settings.simple.computer.pair")} subtitle={pairingCodes ? undefined : t("remote.serverPairing.portal")}>
             {pairingCodes ? (
               <div className="flex items-center gap-2">
-                <Select variant="ghost" value={scope} aria-label={t("remote.serverPairing.title")} onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")}>
+                <Select variant="ghost" value={scope} aria-label={t("remote.serverPairing.title")} onChange={(event) => chooseScope(event.target.value === "client" ? "client" : "admin")}>
                   <option value="admin">{t("remote.serverPairing.scope.admin")}</option>
                   <option value="client">{t("remote.serverPairing.scope.client")}</option>
                 </Select>
@@ -227,11 +233,11 @@ export function ServerPairingCard({ initialSession = null, initialPairingCodes =
       {nameRow("mt-3")}
       {pairingCodes ? <div className="mt-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-1.5 text-[13px] text-ink">
-          <input type="radio" name="server-pairing-scope" checked={scope === "admin"} onChange={() => setScope("admin")} />
+          <input type="radio" name="server-pairing-scope" checked={scope === "admin"} onChange={() => chooseScope("admin")} />
           {t("remote.serverPairing.scope.admin")}
         </label>
         <label className="flex items-center gap-1.5 text-[13px] text-ink">
-          <input type="radio" name="server-pairing-scope" checked={scope === "client"} onChange={() => setScope("client")} />
+          <input type="radio" name="server-pairing-scope" checked={scope === "client"} onChange={() => chooseScope("client")} />
           {t("remote.serverPairing.scope.client")}
         </label>
         <button type="button" data-phone-pairing-action={reveal ? "" : undefined} onClick={() => void create()} disabled={busy} className={button}>

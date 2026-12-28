@@ -9,10 +9,10 @@ const flat = (value: unknown) => JSON.stringify(value);
 describe("redactSecrets", () => {
   it("omits private MCP descriptors even when a credential uses an ordinary header name", () => {
     const descriptor = JSON.stringify({ url: "https://example.test/mcp", headers: { "x-tenant": "private-synthetic-value" } });
-    const record = `OMB_REMOTE_MCP_CONFIG_${"0".repeat(64)}`;
-    const logged = redactSecrets({ params: { mcpServers: [{ env: [{ name: "OMB_GATE_UPSTREAM", value: descriptor }] }] }, env: { OMB_REMOTE_MCP_SERVER: descriptor, [record]: JSON.stringify({ OMB_REMOTE_MCP_SERVER: descriptor }) } });
+    const record = `PSV_REMOTE_MCP_CONFIG_${"0".repeat(64)}`;
+    const logged = redactSecrets({ params: { mcpServers: [{ env: [{ name: "PSV_GATE_UPSTREAM", value: descriptor }] }] }, env: { PSV_REMOTE_MCP_SERVER: descriptor, [record]: JSON.stringify({ PSV_REMOTE_MCP_SERVER: descriptor }) } });
     expect(flat(logged)).not.toContain("private-synthetic-value");
-    expect(flat(logged)).toContain("OMB_GATE_UPSTREAM");
+    expect(flat(logged)).toContain("PSV_GATE_UPSTREAM");
     expect(flat(logged)).toContain(record);
   });
   it("masks the tokens in an ACP session/new, keeping the shape", () => {
@@ -28,8 +28,8 @@ describe("redactSecrets", () => {
             command: "/usr/bin/node",
             args: ["/app/agents-proxy.js"],
             env: [
-              { name: "OMB_BOT_ID", value: "bot-123" },
-              { name: "OMB_COMMS_TOKEN", value: "s3cret-comms-token-value" },
+              { name: "PSV_BOT_ID", value: "bot-123" },
+              { name: "PSV_COMMS_TOKEN", value: "s3cret-comms-token-value" },
             ],
           },
           {
@@ -37,8 +37,8 @@ describe("redactSecrets", () => {
             command: "/usr/bin/node",
             args: ["/app/computer-proxy.js"],
             env: [
-              { name: "OGB_BOX_ID", value: "boat-9" },
-              { name: "OGB_BOX_TOKEN", value: "box_live_abcdefghijklmnop" },
+              { name: "PSV_BOX_ID", value: "boat-9" },
+              { name: "PSV_BOX_TOKEN", value: "box_live_abcdefghijklmnop" },
             ],
           },
         ],
@@ -50,8 +50,8 @@ describe("redactSecrets", () => {
     expect(out).not.toContain("s3cret-comms-token-value");
     expect(out).not.toContain("box_live_abcdefghijklmnop");
     expect(out).toContain("session/new");
-    expect(out).toContain("OMB_COMMS_TOKEN");
-    expect(out).toContain("OGB_BOX_TOKEN");
+    expect(out).toContain("PSV_COMMS_TOKEN");
+    expect(out).toContain("PSV_BOX_TOKEN");
     expect(out).toContain("bot-123");
     expect(out).toContain("boat-9");
     expect(out).toContain("/app/agents-proxy.js");
@@ -66,7 +66,7 @@ describe("redactSecrets", () => {
           url: "https://app.composio.dev/tool_router/v3/trs_test/mcp",
           headers: { "x-api-key": "ak_live_supersecret" },
         },
-        computer: { env: { ELECTRON_RUN_AS_NODE: "1", OGB_BOX_TOKEN: "box_live_zzz" } },
+        computer: { env: { ELECTRON_RUN_AS_NODE: "1", PSV_BOX_TOKEN: "box_live_zzz" } },
       },
     };
 
@@ -127,6 +127,16 @@ describe("redactSecrets", () => {
     let deep: Record<string, unknown> = { token: "deep-secret" };
     for (let i = 0; i < 20; i++) deep = { nested: deep };
     expect(() => redactSecrets(deep)).not.toThrow();
+    // Past the depth it reads, nothing is passed on as it was.
+    expect(JSON.stringify(redactSecrets(deep))).not.toContain("deep-secret");
+    expect(JSON.stringify(redactSecrets(deep))).toContain("[too deep]");
+  });
+
+  it("masks the other fields of a name and value pair too", () => {
+    const [pair] = redactSecrets([{ name: "login", value: "bob", password: "hunter2-not-a-shape", note: "kept" }]) as Array<Record<string, unknown>>;
+    expect(pair).toMatchObject({ name: "login", value: "bob", note: "kept" });
+    expect(String(pair!.password)).toContain("redacted");
+    expect((redactSecrets([{ name: "password", value: "hunter2-not-a-shape" }]) as Array<Record<string, unknown>>)[0]!.value).toContain("redacted");
   });
 });
 
@@ -162,6 +172,8 @@ describe("redactSecretsInText", () => {
       [`stripe restricted ${"rk_" + "live_"}${alpha}`, /rk_live_[a-z]/],
       [`webhook secret ${"whsec" + "_"}${alpha}`, /whsec_[a-z]/],
       [`automation address http://127.0.0.1:8800/hooks/wh_abc/${"whsec" + "_"}${alpha}-_x`, /whsec_[a-z]/],
+      [`sign-in link https://perseva.example.com/#signin=${"psv" + "_pair_"}${alpha}`, /pair_[a-z]/],
+      [`stream ticket ${"psv" + "_tick_"}${alpha}`, /tick_[a-z]/],
     ];
     for (const [input, leak] of cases) {
       const out = redactSecretsInText(input);
@@ -243,7 +255,7 @@ describe("redactSecretsInText", () => {
 
   it("masks an assignment to any name ending in KEY, whatever the value looks like", () => {
     expect(redactSecretsInText(`OPENAI_API_KEY=sk-${"a".repeat(20)} pnpm test`)).toBe("OPENAI_API_KEY=«redacted 23 chars» pnpm test");
-    expect(redactSecretsInText("X_KEY=value pnpm control:omb doctor")).toBe("X_KEY=«redacted 5 chars» pnpm control:omb doctor");
+    expect(redactSecretsInText("X_KEY=value pnpm control:psv doctor")).toBe("X_KEY=«redacted 5 chars» pnpm control:psv doctor");
     expect(redactSecretsInText("export xai-key='abc.def'")).toBe("export xai-key='«redacted 7 chars»'");
   });
 
@@ -292,7 +304,7 @@ describe("redactSecretsInText", () => {
   it("is idempotent for structurally identified credentials", () => {
     const input = {
       apiKey: "abcdefgh12345678",
-      env: [{ name: "OMB_COMMS_TOKEN", value: "abcdefghijklmnop" }],
+      env: [{ name: "PSV_COMMS_TOKEN", value: "abcdefghijklmnop" }],
     };
     const once = redactSecrets(input);
 

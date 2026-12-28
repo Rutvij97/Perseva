@@ -1,6 +1,7 @@
 // When a direct turn's end is news. A turn that hands work to teammates, or that a queued follow-up continues, is not
 // the end of the job: its "done" is held, and the job's real end notifies instead. For a hand-off that is the review
 // answer once the teammates' results are in. A review nobody held a "done" for (an incident review) stays quiet.
+// A goal's steps are one job too: the step after which the goal rests (done, paused, or waiting on the person) notifies.
 
 export type DoneVerdict = "notify" | "hold" | "quiet";
 
@@ -10,10 +11,12 @@ export interface DoneNoticeDeps {
   /** The person queued a message that starts as soon as this turn ends; a queued report or teammate's ask does not
    * count, since its turn may be quiet and the person would then hear nothing. */
   queuedFollowUp(botId: string, threadId: string): boolean;
+  /** The conversation's goal goes on by itself after this turn: another step is due, or it waits on a job or a teammate. */
+  goalContinues?(threadId: string): boolean;
 }
 
 export function createDoneNotice(deps: DoneNoticeDeps) {
-  const owed = new Set<string>();
+  const owed = new Set<string>(), goalOwed = new Set<string>();
   return {
     /** Called where a direct turn's "done" would be sent; `review` is the answer after teammates report. */
     atTurnEnd(turn: { botId: string; threadId: string; review: boolean; ok: boolean; routine: boolean }): DoneVerdict {
@@ -25,11 +28,19 @@ export function createDoneNotice(deps: DoneNoticeDeps) {
         return "hold";
       }
       if (turn.review) return owed.delete(turn.threadId) && turn.ok ? "notify" : "quiet";
+      if (turn.ok && deps.goalContinues?.(turn.threadId)) {
+        goalOwed.add(turn.threadId);
+        return "hold";
+      }
+      goalOwed.delete(turn.threadId);
       return deps.queuedFollowUp(turn.botId, turn.threadId) ? "hold" : "notify";
     },
+    /** A goal came to rest with no turn ending (a step that could not start): true when its held "done" is now due. */
+    goalRested: (threadId: string): boolean => goalOwed.delete(threadId),
     /** A new person turn replaces whatever the last job owed: a hand-off that was stopped never pings later. */
     personTurnStarted(threadId: string): void {
       owed.delete(threadId);
+      goalOwed.delete(threadId);
     },
     owes: (threadId: string): boolean => owed.has(threadId),
   };

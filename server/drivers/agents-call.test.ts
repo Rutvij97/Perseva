@@ -341,7 +341,7 @@ describe("memory_update", () => {
 
     const forgot = await callTool("memory_update", { action: "forget", old_text: "short answers" }, ctx);
     expect(forgot.isError).toBeFalsy();
-    expect(forgot.text).toBe('Forgotten everywhere it was saved, About me included, which all their bots read: "The person prefers short answers", "The person wants short answers at work". Confirm to the person in one plain line what you forgot.');
+    expect(forgot.text).toBe('Forgotten everywhere it was saved, About me included, which all their bots read: "The person prefers short answers", "The person wants short answers at work". Confirm to the person in one plain line that it is forgotten, without repeating it.');
     expect(forgot.text).not.toMatch(/MEMORY\.md|memory\/|\.md\b/);
     expect(readMemoryFile(bot).text).not.toContain("short answers");
     expect(readMemoryFile(bot).text).toContain("The person is in India (IST)");
@@ -352,7 +352,7 @@ describe("memory_update", () => {
     expect(profile.aboutMe).toBe("I live in Pune.");
     expect(isForgotten("The person likes short answers")).toBe(true);
 
-    expect((await callTool("memory_update", { action: "forget", old_text: "short answers" }, ctx)).text).toMatch(/^Nothing saved mentions "short answers": not in your notes, not in About me\./);
+    expect((await callTool("memory_update", { action: "forget", old_text: "short answers" }, ctx)).text).toMatch(/^Nothing saved mentions "short answers": not in your notes, not in About me, not in the department's shared notes\./);
     expect(await callTool("memory_update", { action: "forget", old_text: "ab" }, ctx)).toMatchObject({ isError: true });
     expect(await callTool("memory_update", { action: "forget" }, ctx)).toMatchObject({ isError: true });
 

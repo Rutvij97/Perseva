@@ -2,7 +2,6 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 
 vi.mock("@/components/EngineLibrary", () => ({ engineReady: () => true }));
 const { otherDialogOpen, useOtherDialogOpen } = await import("./notice-dialogs");
@@ -19,7 +18,7 @@ const mount = async (element: ReturnType<typeof createElement>) => {
 };
 const showPopup = () => mount(createElement(GrokMovePopup, { onDone: done }));
 
-beforeEach(() => { setLocale("en"); roots = []; done.mockClear(); });
+beforeEach(() => { roots = []; done.mockClear(); });
 afterEach(async () => { for (const root of roots) await act(async () => root.unmount()); document.body.replaceChildren(); vi.useRealTimers(); });
 
 it("knows when another dialog is open, and notices it opening and closing", async () => {

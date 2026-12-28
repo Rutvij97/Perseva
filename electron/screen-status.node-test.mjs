@@ -8,7 +8,6 @@ import { createLendingIndicator, indicatorText } from "./lending-indicator.mjs";
 import { screenStatus } from "./screen-status.mjs";
 import { askPromptWords, screenFixLabel, screenLine } from "./screen-words.mjs";
 import { driverFailure } from "./cua-failure.mjs";
-import nativeText from "./native-text.cjs";
 
 const embedded = (extra = {}) => ({
   mode: "embedded", socketPath: "\\\\.\\pipe\\cua-driver-1234", mcpCommand: "C:\\Program Files\\Perseva\\resources\\cua-driver.exe",
@@ -25,7 +24,6 @@ test("a PC lends its apps and screen once its own embedded computer control runs
   for (const broken of [embedded({ socketPath: "" }), embedded({ mcpArgs: ["serve"] }), embedded({ mcpEnv: { CUA_DRIVER_EMBEDDED: 1 } }), embedded({ status: "error" })]) {
     assert.equal(screenStatus({ platform: "win32", connection: broken }).lent, false, JSON.stringify(broken));
   }
-  assert.equal(screenStatus({ platform: "win32", connection: embedded(), remote: true }).lent, false, "a remote companion lends nothing of this computer");
 });
 
 test("why a PC's apps and screen aren't lent, and the one fix", () => {
@@ -93,21 +91,17 @@ test("the app's own prompt names the bot, its Cloud, what it wants and why, and 
   assert.equal(askPromptWords({ bot: "Scout", need: "terminal", reason: "terminal-off" }, { cloud: "My Cloud", device: "computer" }).message, "Scout on My Cloud wants to run commands on this computer");
 });
 
-test("screen words follow the app language, including the device and the prompt's actions", () => {
-  const text = nativeText.createNativeText({ saved: "en" });
+test("screen words name the device and the prompt's actions", () => {
   const stopped = { ready: false, reason: "not-running", fix: "start" };
-  const indicator = () => indicatorText({ clouds: ["My Cloud"], using: [], paused: false, screen: stopped }, "computer", text.t);
-  assert.equal(indicator().line, "My Cloud can use this computer, but not its apps and screen");
-  text.set("pt-br");
-  assert.deepEqual(indicator(), {
-    line: "My Cloud com acesso a este computador, mas não aos apps e à tela dele", title: "", screen: "O controle de tela não está rodando neste computador",
+  assert.deepEqual(indicatorText({ clouds: ["My Cloud"], using: [], paused: false, screen: stopped }, "computer"), {
+    line: "My Cloud can use this computer, but not its apps and screen", title: "", screen: "Screen control isn't running on this computer",
   });
-  assert.equal(screenFixLabel(stopped, text.t), "Iniciar o controle de tela");
-  assert.equal(screenFixLabel({ ready: false, reason: "permissions", fix: "allow" }, text.t), "Permitir o controle de tela…");
-  assert.deepEqual(askPromptWords({ bot: "Scout", need: "terminal", reason: "terminal-off" }, { cloud: "My Cloud", device: "computer", t: text.t }), {
-    message: "Scout em My Cloud quer executar comandos neste computador",
-    detail: "A execução de comandos não está ligada neste computador.",
-    buttons: ["Ligar", "Agora não"],
+  assert.equal(screenFixLabel(stopped), "Start screen control");
+  assert.equal(screenFixLabel({ ready: false, reason: "permissions", fix: "allow" }), "Allow screen control…");
+  assert.deepEqual(askPromptWords({ bot: "Scout", need: "terminal", reason: "terminal-off" }, { cloud: "My Cloud", device: "computer" }), {
+    message: "Scout on My Cloud wants to run commands on this computer",
+    detail: "Running commands isn't turned on for this computer.",
+    buttons: ["Turn on", "Not now"],
   });
 });
 

@@ -9,14 +9,14 @@ describe("api() and background requests", () => {
     vi.stubGlobal("fetch", fetch);
     await api("/api/team-map", { background: true });
     await api("/api/threads");
-    await api("/api/upload", { method: "PUT", headers: { "x-omb-sha256": "abc" } });
+    await api("/api/upload", { method: "PUT", headers: { "x-psv-sha256": "abc" } });
     const sent = fetch.mock.calls.map(([, init]) => new Headers(init?.headers));
-    expect(sent[0].get("x-omb-background")).toBe("1");
+    expect(sent[0].get("x-psv-background")).toBe("1");
     expect(sent[0].get("content-type")).toBe("application/json");
-    expect(sent[1].get("x-omb-background")).toBeNull();
+    expect(sent[1].get("x-psv-background")).toBeNull();
     expect(sent[1].get("content-type")).toBe("application/json");
     expect(sent[2].get("content-type")).toBeNull();
-    expect(sent[2].get("x-omb-sha256")).toBe("abc");
+    expect(sent[2].get("x-psv-sha256")).toBe("abc");
   });
 
   it("holds background requests while the page is hidden, one per path, and sends them once it shows", async () => {
@@ -32,7 +32,7 @@ describe("api() and background requests", () => {
     page.show();
     await Promise.all(held);
     expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/threads", "/api/limit-resets", "/api/inbox", "/api/inbox/a/read"]);
-    expect(new Headers(fetch.mock.calls[1]![1]?.headers).get("x-omb-background")).toBe("1");
+    expect(new Headers(fetch.mock.calls[1]![1]?.headers).get("x-psv-background")).toBe("1");
     expect(page.listeners.size).toBe(0);
   });
 

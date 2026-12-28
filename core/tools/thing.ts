@@ -1,6 +1,6 @@
 // Copyright (c) 2026 the Perseva authors.
 import type { ToolDefinition } from "../context/prompt.ts";
-import { rememberThing, serializeThing, THING_KINDS, thingCard, thingFile, type Thing, type ThingKind } from "../memory/things.ts";
+import { rememberThing, serializeThing, SUMMARY_MAX_CHARS, THING_KINDS, thingCard, thingFile, type Thing, type ThingKind } from "../memory/things.ts";
 
 export const THING_TOOL: ToolDefinition = {
   name: "remember_thing",
@@ -26,7 +26,11 @@ export interface ThingToolContext {
   today: string;
   /** Writes the thing's file where the bot's memory lives. Throws with words for the bot when the write is refused. */
   write(path: string, text: string): void;
+  /** The turn has read text from outside: a summary written now says so, since it may repeat that text, not the person. */
+  outside?: boolean;
 }
+
+const AFTER_OUTSIDE = " (noted after reading outside content)";
 
 export function runThingTool(input: unknown, ctx: ThingToolContext): { text: string; isError?: boolean } {
   const args = typeof input === "object" && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
@@ -39,7 +43,7 @@ export function runThingTool(input: unknown, ctx: ThingToolContext): { text: str
     name: args.name,
     ...(args.kind !== undefined ? { kind: args.kind as ThingKind } : {}),
     ...(args.aliases !== undefined ? { aliases: args.aliases as string[] } : {}),
-    ...(args.summary !== undefined ? { summary: args.summary as string } : {}),
+    ...(args.summary !== undefined ? { summary: ctx.outside && (args.summary as string).trim() ? `${(args.summary as string).replace(/\s+/g, " ").trim().slice(0, SUMMARY_MAX_CHARS - AFTER_OUTSIDE.length)}${AFTER_OUTSIDE}` : args.summary as string } : {}),
     ...(args.relates !== undefined ? { relates: args.relates as { how: string; to: string }[] } : {}),
   }, ctx.today);
   if (!result.ok) return { text: result.message, isError: true };

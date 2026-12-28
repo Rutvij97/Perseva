@@ -64,7 +64,7 @@ describe.skipIf(process.platform === "win32")("a keyed MCP server and a gateway 
   it("gives the engine only the broker's address for each, with no header", () => {
     for (const name of ["mi-boda-hq", "orders"]) {
       const server = mounted[name] as RemoteMcpSpec;
-      expect(server.url, name).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${broker.port}/b/omb_t0_[a-f0-9]{48}/mcp-${name}$`));
+      expect(server.url, name).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${broker.port}/b/psv_t0_[a-f0-9]{48}/mcp-${name}$`));
       expect(server.headers, name).toEqual({});
     }
     const listed = JSON.stringify(mounted);

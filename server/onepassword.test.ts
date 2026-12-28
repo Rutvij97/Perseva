@@ -18,14 +18,15 @@ const NOTE = "fake-note-text-456";
 const ACME_SECRET = "fake-acme-client-secret-789";
 
 function setup(options: { token?: string | null; fail?: () => Error | null; now?: () => number; grants?: Record<string, LoginBots> } = {}) {
+  const vaults: Parameters<typeof fakeOnePasswordSdk>[0]["vaults"] = {};
   const { sdk, calls } = fakeOnePasswordSdk({
     token: TOKEN,
     fail: options.fail,
-    vaults: {
+    vaults: Object.assign(vaults, {
       v2: { title: "Finance", items: [
         { id: "f1", title: "Bank", urls: ["https://bank.example.net/login"], username: "treasurer", password: "fake-bank-pass" },
       ] },
-      v1: { title: "Shared with OMB", items: [
+      v1: { title: "Shared with PSV", items: [
         { id: "i1", title: "Example", urls: ["https://accounts.example.com/login", "accounts.example.com"], username: "alice@example.com", password: VAULT_PASSWORD, totp: KEY },
         { id: "i2", title: "Two sites", urls: ["https://crm.example.org", "https://www.crm.example.org/"], username: "team", password: "fake-crm-pass" },
         { id: "i3", title: "No website", urls: [], username: "x", password: "fake-x-pass" },
@@ -38,12 +39,12 @@ function setup(options: { token?: string | null; fail?: () => Error | null; now?
           fields: [{ id: "s1", title: "client_secret", fieldType: "Concealed", value: ACME_SECRET }] },
         { id: "i9", title: "A card", category: "CreditCard", urls: [], fields: [{ id: "n", title: "number", fieldType: "Concealed", value: "4111" }] },
       ] },
-    },
+    }),
   });
   let token: string | null = options.token === undefined ? TOKEN : options.token;
   const grants = options.grants ?? {};
   const source = new OnePasswordLogins({ token: () => token, grants: () => grants, connect: (value) => sdkOnePasswordClient(sdk, value, "9.9.9"), now: options.now });
-  return { source, calls, setToken: (value: string | null) => { token = value; } };
+  return { source, calls, vaults, setToken: (value: string | null) => { token = value; } };
 }
 
 let page: FakeLoginPage | null = null;
@@ -74,7 +75,7 @@ describe("1Password logins", () => {
     const { source, calls } = setup();
     expect(await source.refresh()).toEqual({ connected: true, items: 3, vaults: [
       { id: "v2", title: "Finance", items: 1, bots: "all" },
-      { id: "v1", title: "Shared with OMB", items: 2, bots: "all" },
+      { id: "v1", title: "Shared with PSV", items: 2, bots: "all" },
     ] });
     expect(calls).toEqual(["createClient Perseva", "vaults.list", "items.list v2", "items.getAll v2 f1", "items.list v1", "items.getAll v1 i1,i2,i4,i5,i6,i7,i8"]);
     const rows = source.list();
@@ -100,12 +101,22 @@ describe("1Password logins", () => {
     expect(calls).toEqual(["items.getAll v1 i1"]);
   });
 
+  it("gives no password for a website the owner has since taken off the item, before the list is read again", async () => {
+    const { source, vaults } = setup();
+    await source.refresh();
+    const [candidate] = linkedCandidates(source, "example.com", "pepper");
+    vaults.v1!.items.find((item) => item.id === "i1")!.urls = ["https://login.example.org"];
+    await expect(candidate!.secrets()).rejects.toThrow(/no longer in 1Password/);
+    vaults.v1!.items.find((item) => item.id === "i1")!.urls = ["https://accounts.example.com/login", "https://more.example.org"];
+    expect(await candidate!.secrets()).toMatchObject({ password: VAULT_PASSWORD });
+  });
+
   it("hides a vault narrowed to other bots from every bot it is not for", async () => {
     const { source } = setup({ grants: { v2: ["quill"], v1: [] } });
     await source.refresh();
     expect(source.status().vaults).toEqual([
       { id: "v2", title: "Finance", items: 1, bots: ["quill"] },
-      { id: "v1", title: "Shared with OMB", items: 2, bots: [] },
+      { id: "v1", title: "Shared with PSV", items: 2, bots: [] },
     ]);
     expect(linkedCandidates(source, "bank.example.net", "pepper")).toEqual([]);
     expect(linkedCandidates(source, "accounts.example.com", "pepper")).toEqual([]);

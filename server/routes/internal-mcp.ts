@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { relative } from "node:path";
 
 import type { McpChangeRequest } from "../../shared/mcp-request.ts";
+import { canonicalJson } from "../../shared/package-format.ts";
 import type { WireMessage as Message } from "../../shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { audienceWithin } from "../bot-visibility.ts";
@@ -50,6 +51,8 @@ export interface InternalMcpDeps {
   guestDriven(): boolean;
   /** The bot's tool selection reaches this server; never widened here. */
   canUse(name: string): boolean;
+  /** The key only this server holds, which a card's `targetHash` is made with (server/mcp-card-key.ts). */
+  cardKey(): string;
   config: McpConfig;
   cfg(): AppConfig;
   authState(name: string, url: string): McpAuthState;
@@ -59,7 +62,7 @@ export interface InternalMcpDeps {
   addRefusal?(): string | undefined;
   signOut(name: string, url: string): Promise<void>;
   /** `server`: the name the redeemed keys are for. A ref kept in the Vault comes back as a `vault:<id>` pointer, never its value. */
-  redeem(body: Record<string, unknown>, server: string): { ok: true; value: Record<string, unknown>; commit(): void } | { ok: false; error: string };
+  redeem(body: Record<string, unknown>, server: string): { ok: true; value: Record<string, unknown>; commit(): void; hold(): () => void } | { ok: false; error: string };
   addToBotList(name: string): void;
   botAdd(current: Record<string, unknown>, body: unknown): BotMcpServerAdd;
   /** The add path's folder rules for a command server the bot changes. */
@@ -177,6 +180,8 @@ async function act(deps: Ctx, body: unknown, signal: AbortSignal): Promise<Outco
   if (action === "sign_in") return signIn(deps, name, server, owner);
   if (action === "test") {
     if (owner === "theirs" && !may.ok) return { status: 403, error: may.error };
+    // Testing starts the server as this bot, with its saved sign-in: only a server the bot is given.
+    if (!forThisBot(deps, name)) return { status: 403, error: `${name} is not one of your servers, so it is not started for you. The person can change that in your settings.` };
     return test(deps, name, server, signal);
   }
 
@@ -205,7 +210,7 @@ function list(deps: Deps): Outcome {
     return [botListing(name, server, {
       owner,
       authState: isRemoteMcpServer(server) ? deps.authState(name, server.url) : "none",
-      forThisBot: (!deps.sender.mcpServers || deps.sender.mcpServers.includes(name)) && deps.canUse(name),
+      forThisBot: forThisBot(deps, name),
       managedBy: deps.managedBy(name, server),
     })];
   });
@@ -221,7 +226,10 @@ async function add(deps: Deps, name: string, fields: Record<string, unknown>, si
   if (!redeemed.ok) return { status: 400, error: redeemed.error };
   const added = deps.botAdd(deps.cfg().mcpServers ?? {}, redeemed.value);
   if (!added.ok) return { status: added.status, error: added.error };
-  const placed = deps.place ? await deps.place(added.server, computer) : { ok: true as const, server: added.server };
+  // Placing can wait on another computer. Its one-use keys are held meanwhile, so a second add sent with the same ones
+  // is refused, not given the same key to place in another server.
+  const release = redeemed.hold();
+  const placed = await Promise.resolve(deps.place ? deps.place(added.server, computer) : { ok: true as const, server: added.server }).finally(release);
   if (!placed.ok) return { status: 409, error: placed.error };
   const server = placed.server;
   const saved = deps.config.add(name, server);
@@ -234,8 +242,13 @@ async function add(deps: Deps, name: string, fields: Record<string, unknown>, si
   const open = deps.fullAccess() || (isRemoteMcpServer(server) && !server.runsOn && await publicMcpUrl(server.url, deps.lookupHost));
   if (!open) {
     say(deps, { action: "add", name }, ["server.mcp.added", { name }], ["server.mcp.switchedOff"]);
-    const card = deps.requestApproval({ action: "enable", name, subtitle: turnOnText(deps, server), targetHash: targetHash(server) });
+    const card = deps.requestApproval({ action: "enable", name, subtitle: turnOnText(deps, server), targetHash: targetHash(deps, server) });
     return { status: 201, text: `Saved MCP server ${name} switched off.${where} ${card.text}` };
+  }
+  // The address check took a moment: what is turned on is the entry that was checked, not one saved over it meanwhile.
+  const now = parseStoredMcpServer(name, deps.cfg().mcpServers?.[name]);
+  if (!now.ok || targetHash(deps, now.server) !== targetHash(deps, server)) {
+    return { status: 409, error: `${name} was changed while its address was being checked, so it was left as it is now. Call mcp_server with action list to see it.` };
   }
   const on = deps.config.setEnabled(name, true);
   if ("error" in on) {
@@ -320,6 +333,7 @@ function disable(deps: Deps, name: string): Outcome {
 async function restart(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal): Promise<Outcome> {
   if (isRemoteMcpServer(server)) return { status: 400, error: `${name} is reached by its address, so it has no process to restart. Call mcp_server with action test to check it.` };
   if (!server.enabled) return { status: 403, error: `${name} is off. Call mcp_server with action enable ${deps.fullAccess() ? "first" : "to ask the person to turn it on"}.` };
+  if (!forThisBot(deps, name)) return { status: 403, error: `${name} is not one of your servers, so it is not started for you. The person can change that in your settings.` };
   const restarted = deps.config.restart(name);
   if ("error" in restarted) return refused(restarted);
   const outcome = await probe(deps, name, server, signal);
@@ -371,7 +385,7 @@ export async function applyMcpChange(deps: Deps, request: Pick<McpChangeRequest,
   const servers = deps.cfg().mcpServers ?? {};
   if (!Object.hasOwn(servers, name)) return { state: "failed", text: `${name} no longer exists.`, note: serverLine(language, "server.mcp.card.gone", { name }) };
   const parsed = parseStoredMcpServer(name, servers[name]);
-  if (parsed.ok && targetHash(parsed.server) !== request.targetHash) {
+  if (parsed.ok && targetHash(deps, parsed.server) !== request.targetHash) {
     return { state: "failed", text: `${name} changed since you were asked, so nothing was applied.`, note: serverLine(language, "server.mcp.card.changedSince", { name }) };
   }
   if (fields && !deps.redeem(trimmedRefs(fields), name).ok) return { state: "expired", text: MCP_KEY_EXPIRED, note: serverLine(language, "server.mcp.card.keyExpired") };
@@ -382,7 +396,14 @@ export async function applyMcpChange(deps: Deps, request: Pick<McpChangeRequest,
 }
 
 /** What a card's answer must still find: a different address or command is a different server. */
-const targetHash = (server: StoredMcpServer) => createHash("sha256").update(botServerTarget(server)).digest("hex");
+/** Whether the server is one this bot is given: in its own list when it has one, and not left out of its tools. */
+const forThisBot = (deps: Deps, name: string): boolean => (!deps.sender.mcpServers || deps.sender.mcpServers.includes(name)) && deps.canUse(name);
+
+/** What a card's yes is for: everything that makes the saved server what it is (what it runs or reaches, with which
+ * keys, where and for whom), but not how it is set to behave here. The address or command as a card shows it leaves out
+ * the query, headers, env and masked arguments, and a change to any of those is a server nobody was asked about. */
+const targetHash = (deps: Pick<Deps, "cardKey">, { enabled: _enabled, resultBudget: _budget, apps: _apps, ...server }: StoredMcpServer) =>
+  createHmac("sha256", deps.cardKey()).update(canonicalJson(server)).digest("hex");
 
 function propose(deps: Deps, action: McpCardAction, name: string, server: StoredMcpServer, fields: Record<string, unknown>): Outcome {
   if (action === "update") {
@@ -396,18 +417,18 @@ function propose(deps: Deps, action: McpCardAction, name: string, server: Stored
     const subtitle = [...lines, ...keys.map((key) => serverLine(language, "server.mcp.card.newKey", { key })),
       ...(clientSecret ? [serverLine(language, "server.mcp.card.newClientSecret")] : []),
       ...(planned.dropped.length ? [serverLine(language, "server.mcp.card.cleared", { items: planned.dropped.join(", ") })] : [])].join("\n");
-    return ask(deps, { action, name, subtitle, targetHash: targetHash(server), fields });
+    return ask(deps, { action, name, subtitle, targetHash: targetHash(deps, server), fields });
   }
   const refusal = deps.policyRefusal(name, server);
   if (refusal) return { status: 403, error: refusal };
   if (action === "remove") {
     const others = deps.usedBy(name);
     const language = deps.language();
-    return ask(deps, { action, name, targetHash: targetHash(server), subtitle: others.length
+    return ask(deps, { action, name, targetHash: targetHash(deps, server), subtitle: others.length
       ? serverLine(language, "server.mcp.card.usedBy", { names: others.join(", ") }) : serverLine(language, "server.mcp.card.usedByNone") });
   }
   if (server.enabled && (!deps.sender.mcpServers || deps.sender.mcpServers.includes(name))) return { status: 200, text: `${name} is already on.` };
-  return ask(deps, { action, name, subtitle: turnOnText(deps, server), targetHash: targetHash(server) });
+  return ask(deps, { action, name, subtitle: turnOnText(deps, server), targetHash: targetHash(deps, server) });
 }
 
 function ask(deps: Deps, proposal: Parameters<Deps["requestApproval"]>[0]): Outcome {

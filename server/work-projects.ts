@@ -253,12 +253,14 @@ export function createWorkProjects(options: { dataDir: string; now?: () => numbe
      * bots, so none is left without a place now that group chats live in projects. Done here, in one step and one
      * save, so two pages opening at once cannot make two. A group chat whose project was deleted is left alone. How
      * many were made. */
-    adopt(groups: ReadonlyArray<{ id: string; name: string; memberIds: readonly string[]; dm?: boolean }>, botExists: (botId: string) => boolean): number {
+    adopt(rooms: ReadonlyArray<{ id: string; name: string; memberIds: readonly string[]; dm?: boolean }>, botExists: (botId: string) => boolean): number {
       if (damaged) return 0;
       const known = new Set(projects.map((one) => one.huddleGroupId).filter(Boolean));
       const made: WorkProject[] = [];
-      for (const group of groups) {
+      for (const group of rooms) {
         if (group.dm || known.has(group.id) || group.id.length > 200) continue;
+        // One a living project let go keeps that project's history: it is nobody else's, as create and setHuddle hold too.
+        if ((groups?.threads(group.id) ?? []).some((threadId) => everFenced.has(threadId))) continue;
         known.add(group.id);
         const at = now(), name = group.name.replace(/\s+/g, " ").trim().slice(0, WORK_PROJECT_NAME_MAX_CHARS).trim() || "Group chat";
         const project: WorkProject = { id: newId(), name, description: "", instructions: "", botIds: [...new Set(group.memberIds)].filter(botExists).slice(0, 200), notes: {}, threads: [], createdAt: at, updatedAt: at, huddleGroupId: group.id };
@@ -298,6 +300,14 @@ export function createWorkProjects(options: { dataDir: string; now?: () => numbe
     },
     /** The project a conversation belongs to. This, and never a bot's membership, decides what a turn is given. */
     ofThread: (threadId: string | undefined): WorkProject | undefined => { const project = holding(threadId); return project?.deletedAt === undefined ? project : undefined; },
+    /** Every bot that works in the browser this conversation uses, when it is one its project's bots share: the
+     * project's bots and each bot with a conversation there. None when the conversation works in a browser of its own. */
+    sharers(threadId: string | undefined): string[] {
+      const project = threadId ? holding(threadId) : undefined;
+      const own = project?.threads.find((thread) => thread.threadId === threadId);
+      if (!project || (own && own.shared !== true)) return [];
+      return [...new Set([...project.botIds, ...project.threads.map((thread) => thread.botId)])];
+    },
     /** Whose browsers and computers a conversation works in: its project's (a deleted project's too: what it signed in to
      * stays with it), in the ones the project's bots share for a Huddle or a conversation moved there. A conversation
      * fenced for a project nobody can name works alone. Null outside every project: the bot's own, as always. */

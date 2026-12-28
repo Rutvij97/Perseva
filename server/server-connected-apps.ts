@@ -173,19 +173,19 @@ export function startConnectedApps(options: ConnectedAppsOptions): ConnectedApps
 
 let running: ConnectedApps | null = null;
 /** The connected-apps service a server registers with: the built server uses the same one as the desktop app; from
- * source (development, tests) only an explicit OMB_COMPOSIO_BROKER_URL. "" for none. */
-export const connectedAppsBrokerUrl = (): string => managedComposioBrokerUrl(process.env.OMB_COMPOSIO_BROKER_URL, !import.meta.url.endsWith(".ts"));
+ * source (development, tests) only an explicit PSV_COMPOSIO_BROKER_URL. "" for none. */
+export const connectedAppsBrokerUrl = (): string => managedComposioBrokerUrl(process.env.PSV_COMPOSIO_BROKER_URL, !import.meta.url.endsWith(".ts"));
 
 /** `server`: this is a server that runs by itself. Inside the desktop app the app registers and hands its access over. */
 export function startServerConnectedApps(input: { server: boolean; dataDir: string; apply: ConnectedAppsOptions["apply"]; ownKey?: () => boolean }): void {
   if (!input.server || running) return;
   // A server handed its access in its environment already has an installation: registering another would replace it.
-  if (process.env.OMB_COMPOSIO_BROKER_TOKEN?.trim()) return;
+  if (process.env.PSV_COMPOSIO_BROKER_TOKEN?.trim()) return;
   if (managedComposioBrokerOff()) {
-    console.log("connected apps: the service is switched off (OMB_COMPOSIO_BROKER)");
+    console.log("connected apps: the service is switched off (PSV_COMPOSIO_BROKER)");
     return;
   }
-  const configured = process.env.OMB_COMPOSIO_BROKER_URL;
+  const configured = process.env.PSV_COMPOSIO_BROKER_URL;
   const brokerUrl = connectedAppsBrokerUrl();
   if (!brokerUrl) {
     if (configured?.trim()) console.warn("connected apps: the service's URL was rejected: HTTPS or a loopback HTTP URL is required");

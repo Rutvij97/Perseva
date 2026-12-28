@@ -12,14 +12,14 @@ describe("perseva service", () => {
   const err: string[] = [];
   const io = { log: (l: string) => out.push(l), error: (l: string) => err.push(l) };
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "omb-service-"));
+    dir = mkdtempSync(join(tmpdir(), "psv-service-"));
     out.length = 0;
     err.length = 0;
   });
   afterEach(() => removeTempDir(dir));
 
   it("repeats the serve options the person gave, --public-url and --lan included", () => {
-    expect(serviceServeArgs({ port: 8799, dataDir: "/d", domain: "a.example.com", tunnel: true, label: "x" })).toEqual(["--port", "8799", "--data-dir", "/d", "--domain", "a.example.com", "--label", "x"]);
+    expect(serviceServeArgs({ port: 8799, dataDir: "/d", domain: "a.example.com", tailscale: true, label: "x" })).toEqual(["--port", "8799", "--data-dir", "/d", "--domain", "a.example.com", "--label", "x"]);
     expect(serviceServeArgs({ port: 1, dataDir: "/d", tailscale: true })).toEqual(["--port", "1", "--data-dir", "/d", "--tailscale"]);
     expect(serviceServeArgs({ port: 1, dataDir: "/d", publicUrl: "https://perseva.example.com", lan: true })).toEqual(["--port", "1", "--data-dir", "/d", "--public-url", "https://perseva.example.com", "--lan"]);
   });
@@ -54,13 +54,13 @@ describe("perseva service", () => {
     expect(pinned).toContain(`ExecStart=/usr/bin/node ${/[\s"\\]/.test(script) ? `"${script.replace(/[\\"]/g, "\\$&")}"` : script} serve`);
     expect(pinned).toContain("--public-url https://perseva.example.com");
     expect(pinned).not.toContain("--no-pair");
-    expect(pinned).toContain('Environment="OMB_CLI_PREFIX=npx perseva"');
+    expect(pinned).toContain('Environment="PSV_CLI_PREFIX=npx perseva"');
     expect(installs).toEqual([join(dir, "x", "app", "latest"), join(dir, "x", "app", "latest")]);
   });
 
   it("writes a launchd agent on macOS and explains uninstall on both", () => {
-    expect(runServiceCommand({ action: "install", dataDir: dir, port: 8799, tunnel: true, script: "/opt/homebrew/lib/node_modules/perseva/cli.js", node: "/opt/homebrew/bin/node", platform: "darwin", home: "/Users/perseva" }, io)).toBe(0);
-    expect(readFileSync(join(dir, "com.perseva.serve.plist"), "utf8")).toContain("<string>--tunnel</string>");
+    expect(runServiceCommand({ action: "install", dataDir: dir, port: 8799, tailscale: true, script: "/opt/homebrew/lib/node_modules/perseva/cli.js", node: "/opt/homebrew/bin/node", platform: "darwin", home: "/Users/perseva" }, io)).toBe(0);
+    expect(readFileSync(join(dir, "com.perseva.serve.plist"), "utf8")).toContain("<string>--tailscale</string>");
     expect(out.join("\n")).toContain("launchctl bootstrap");
     out.length = 0;
     expect(runServiceCommand({ action: "uninstall", dataDir: dir, port: 8799, script: "/x", node: "/n", platform: "linux" }, io)).toBe(0);

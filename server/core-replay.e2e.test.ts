@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb, verificationServerEnvironment } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv, verificationServerEnvironment } from "../scripts/control-psv.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 const MISSED = 16;
@@ -39,7 +39,7 @@ async function world() {
     };
     return {
       api,
-      control: (args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>,
+      control: (args: string[]) => runControlPsv([...args, "--url", url]) as Promise<any>,
       /** What the engine was sent as the turn's message, for the turn whose text holds this. */
       sent: (holds: string): string => {
         const lines = existsSync(prompts) ? readFileSync(prompts, "utf8").trim().split("\n") : [];

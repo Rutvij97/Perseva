@@ -34,7 +34,6 @@ describe("what a row waits on the person for", () => {
     ["a dismissed connection", connector({ dismissed: true })],
     ["a superseded connection", connector({ superseded: true })],
     ["a stopped connection", connector({ stopped: true })],
-    ["the first hour's offer to connect", connector({ resumeKey: "first-hour-1" })],
     ["an answered question", options({ answered: "answer" })],
     ["a dismissed question", options({ dismissed: true })],
     ["an expired proposal", options({ skillRequest: {}, expired: true })],

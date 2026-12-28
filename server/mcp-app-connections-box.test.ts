@@ -33,7 +33,7 @@ describe.skipIf(process.platform === "win32")("an app's connection to a command 
 
   it("starts the command in the bot box where turns are boxed: as its bot, or with no bot's folder", async () => {
     ensureDirs();
-    const scratch = mkdtempSync(join(tmpdir(), "omb-app-box-"));
+    const scratch = mkdtempSync(join(tmpdir(), "psv-app-box-"));
     dirs.push(scratch);
     const fakeBwrap = join(scratch, "fake-bwrap.sh");
     writeFileSync(fakeBwrap, MARKING_BWRAP);
@@ -73,7 +73,7 @@ describe.skipIf(process.platform === "win32")("an app's connection to a command 
   // engine folder in the data folder in its environment, is not a grant.
   it("shows a configured server none of the data folder its command line or environment names", async () => {
     ensureDirs();
-    const scratch = mkdtempSync(join(tmpdir(), "omb-app-named-"));
+    const scratch = mkdtempSync(join(tmpdir(), "psv-app-named-"));
     dirs.push(scratch);
     const fakeBwrap = join(scratch, "fake-bwrap.sh");
     writeFileSync(fakeBwrap, MARKING_BWRAP);
@@ -99,7 +99,7 @@ describe.skipIf(process.platform === "win32")("an app's connection to a command 
   }, 60_000);
 
   it("with the box off, starts it as it did", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "omb-app-nobox-"));
+    const scratch = mkdtempSync(join(tmpdir(), "psv-app-nobox-"));
     dirs.push(scratch);
     const marker = join(scratch, "started.txt");
     const connections = new AppConnections({ asBot: () => ({ id: "bot-a", cwd: join(scratch, "missing") }) });

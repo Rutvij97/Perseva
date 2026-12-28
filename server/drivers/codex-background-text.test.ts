@@ -120,7 +120,7 @@ describe("runCodexBackgroundRoute", () => {
 
 describe("codexBackgroundProviderArgs", () => {
   let home: string;
-  beforeEach(() => { home = mkdtempSync(join(tmpdir(), "omb-codex-provider-test-")); });
+  beforeEach(() => { home = mkdtempSync(join(tmpdir(), "psv-codex-provider-test-")); });
   afterEach(async () => { await removeTempDir(home); });
 
   const argsFor = (toml: string, model = "mygw::glm-5", file = "config.toml") => {
@@ -235,7 +235,7 @@ describe("Codex generateMemoryText (fake CLI)", () => {
 
   beforeEach(() => {
     chmodSync(FAKE_CLI, 0o755);
-    scratch = mkdtempSync(join(tmpdir(), "omb-codex-bg-test-"));
+    scratch = mkdtempSync(join(tmpdir(), "psv-codex-bg-test-"));
     log = join(scratch, "exec.jsonl");
     mkdirSync(join(scratch, ".codex"), { recursive: true });
   });
@@ -272,7 +272,7 @@ describe("Codex generateMemoryText (fake CLI)", () => {
     const folder = call!.argv[call!.argv.indexOf("--cd") + 1]!;
     expect(realpathSync.native(dirname(folder))).toBe(realpathSync.native(dirname(call!.cwd)));
     expect(basename(folder)).toBe(basename(call!.cwd));
-    expect(basename(folder)).toMatch(/^omb-codex-background-/);
+    expect(basename(folder)).toMatch(/^psv-codex-background-/);
     expect(call!.cwd).not.toBe(scratch);
     expect(existsSync(call!.cwd)).toBe(false);
     expect(call!.env.CODEX_HOME).toBe(join(scratch, ".codex"));

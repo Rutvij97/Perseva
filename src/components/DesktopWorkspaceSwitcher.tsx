@@ -18,7 +18,7 @@ export type WorkspacePlace = ReturnType<typeof useWorkspacePlace>;
  * here.
  */
 export function useWorkspacePlace() {
-  const bridge = window.ogb?.workspaces;
+  const bridge = window.psv?.workspaces;
   const [current, setCurrent] = useState<{ local: boolean; name: string; localPath?: string; origin?: string; color?: string; home?: boolean; profileName?: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");

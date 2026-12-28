@@ -235,10 +235,12 @@ export function PeopleSection({ simple = false, startOpen = false }: { simple?: 
     setBusy(true);
     setError(null);
     try {
-      await api("/api/config", { method: "PUT", body: JSON.stringify({ signIn: next }) });
+      // With the list this page was built from: if someone changed it since, the server refuses and the fresh list shows.
+      await api("/api/config", { method: "PUT", body: JSON.stringify({ signIn: next, expectedSignIn: lists }) });
       await load();
       return true;
     } catch (cause) {
+      await load();
       setError(cause instanceof Error ? cause.message : String(cause));
       return false;
     } finally {

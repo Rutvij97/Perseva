@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { HELD_SECRET_MASK } from "../shared/redact.ts";
+import { HELD_SECRET_MASK, partialSecretStart } from "../shared/redact.ts";
 import { LOGIN_FIELD_MAX, LOGIN_HOSTS_MAX, loginMatchesHost, loginSite, loginUsableBy, type LoginBots, type LoginPlace, type LoginSummary } from "../shared/logins.ts";
 import { SECRET_VALUE_MAX_BYTES, VAULT_SECRET_NAME_MAX, vaultNameKey, type VaultSecret } from "../shared/vault.ts";
 import { writeFileAtomic } from "./atomic.ts";
@@ -522,6 +522,11 @@ export class HeldSecrets {
       this.builtFilled = this.filledVersion;
     }
     return this.forms;
+  }
+
+  /** Where a held value that has only partly arrived begins at the end of `text`. */
+  partial(text: string): number {
+    return partialSecretStart(text, this.currentForms());
   }
 
   scrub(text: string): string {

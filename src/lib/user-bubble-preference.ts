@@ -1,6 +1,6 @@
 import { localSwitch } from "./local-choice";
 
-export const USER_BUBBLE_COLOR_KEY = "omb-color-user-bubbles";
+export const USER_BUBBLE_COLOR_KEY = "psv-color-user-bubbles";
 
 const choice = localSwitch(USER_BUBBLE_COLOR_KEY, true);
 

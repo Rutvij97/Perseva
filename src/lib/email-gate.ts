@@ -1,5 +1,5 @@
 // Whether the product-updates email question of the first run was answered here, so it is asked once.
-const GATE_KEY = "omb-email-gate";
+const GATE_KEY = "psv-email-gate";
 
 export function emailGateDone(): boolean {
   // With storage blocked the getter itself throws, and an answer could not be kept: the question is not asked.

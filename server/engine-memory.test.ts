@@ -138,12 +138,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe("where the gate runs", () => {
   it("runs on a Linux server installed as a service, nowhere else unless asked, and never off Linux", () => {
-    expect(engineMemoryGate({ OMB_INSTALL: "service" }, "linux")).toBe(true);
+    expect(engineMemoryGate({ PSV_INSTALL: "service" }, "linux")).toBe(true);
     expect(engineMemoryGate({}, "linux"), "a server started by hand from a checkout").toBe(false);
-    expect(engineMemoryGate({ OMB_ENGINE_MEMORY: "on" }, "linux")).toBe(true);
-    expect(engineMemoryGate({ OMB_INSTALL: "service", OMB_ENGINE_MEMORY: "off" }, "linux"), "the owner said no").toBe(false);
-    expect(engineMemoryGate({ OMB_INSTALL: "service", OMB_ENGINE_MEMORY: "maybe" }, "linux"), "a word it does not know changes nothing").toBe(true);
-    expect(engineMemoryGate({ OMB_INSTALL: "service", OMB_ENGINE_MEMORY: "on" }, "darwin"), "there is no /proc to read").toBe(false);
+    expect(engineMemoryGate({ PSV_ENGINE_MEMORY: "on" }, "linux")).toBe(true);
+    expect(engineMemoryGate({ PSV_INSTALL: "service", PSV_ENGINE_MEMORY: "off" }, "linux"), "the owner said no").toBe(false);
+    expect(engineMemoryGate({ PSV_INSTALL: "service", PSV_ENGINE_MEMORY: "maybe" }, "linux"), "a word it does not know changes nothing").toBe(true);
+    expect(engineMemoryGate({ PSV_INSTALL: "service", PSV_ENGINE_MEMORY: "on" }, "darwin"), "there is no /proc to read").toBe(false);
   });
 });
 

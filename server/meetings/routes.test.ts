@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { OutboundHoldBot } from "../outbound-hold.ts";
 import { PASS } from "../routes/table.ts";
-import type { MeetingRecord, Meetings } from "./manager.ts";
+import { MeetingError, type MeetingRecord, type Meetings } from "./manager.ts";
 import { createMeetingRoutes, type MeetingRouteDeps } from "./routes.ts";
 
 const bot = { id: "b1", name: "Ada", color: "blue" } as unknown as OutboundHoldBot;
@@ -19,6 +19,7 @@ function record(over: Partial<MeetingRecord> = {}): MeetingRecord {
 
 function fakeMeetings(current: MeetingRecord) {
   return {
+    owned: vi.fn((_id: string, _botId: string, threadId?: string) => { if (threadId !== undefined && threadId !== current.threadId) throw new MeetingError("There is no meeting with that meeting_id for you. Use the id join_meeting gave."); return current; }),
     join: vi.fn(() => ({ record: current, already: false })),
     status: vi.fn(() => ({ record: current, minutes: 12, lines: [{ speaker: "Alice", text: "Launch on the 20th.", start: 61_000, end: 62_000 }], page: 1, pages: 1, total: 1 })),
     chat: vi.fn(async () => ({ ok: true })),
@@ -36,13 +37,13 @@ function setup(current: MeetingRecord, over: Partial<MeetingRouteDeps> = {}) {
   const postNotes = vi.fn(async () => "notes-1");
   const routes = createMeetingRoutes({
     meetings: () => meetings, computerOwner: () => "b1", personName: () => "Milind", sendsFreely: () => false,
-    outbound: () => ({ hold, beforeDispatch }), markOutside, folder: () => mkdtempSync(join(tmpdir(), "omb-meeting-folder-")), postNotes,
+    outbound: () => ({ hold, beforeDispatch }), markOutside, folder: () => mkdtempSync(join(tmpdir(), "psv-meeting-folder-")), postNotes,
     createRoutine: () => "Set up the routine.", dateLine: () => "Saturday, November 7, 2026", ...over,
   });
-  const call = async (action: string, body: Record<string, unknown>) => {
+  const call = async (action: string, body: Record<string, unknown>, active: () => boolean = () => true) => {
     let out: { status: number; body: any } | undefined;
     const handled = await routes.internal({
-      method: "POST", path: `/api/internal/meetings/${action}`, res: {} as ServerResponse, readBody: async () => body, bot, threadId: "t1", active: () => true,
+      method: "POST", path: `/api/internal/meetings/${action}`, res: {} as ServerResponse, readBody: async () => body, bot, threadId: "t1", active,
       json: ((_res: ServerResponse, status: number, value: unknown) => { out = { status, body: value }; }) as never,
     });
     return handled === PASS ? "pass" : out!;
@@ -51,6 +52,21 @@ function setup(current: MeetingRecord, over: Partial<MeetingRouteDeps> = {}) {
 }
 
 describe("meeting routes", () => {
+  it("answer for a meeting only in the conversation that joined it, and post nothing for a stopped turn", async () => {
+    const elsewhere = setup(record({ threadId: "another-chat" }));
+    for (const [action, body] of [["status", {}], ["chat", { text: "hello" }], ["leave", {}]] as const) {
+      expect(await elsewhere.call(action, { meeting_id: "m-1", ...body })).toMatchObject({ status: 404 });
+    }
+    expect(elsewhere.meetings.chat).not.toHaveBeenCalled();
+    expect(elsewhere.meetings.leave).not.toHaveBeenCalled();
+
+    const stopped = setup(record());
+    let live = true;
+    stopped.hold.mockImplementationOnce(async () => { live = false; return { ok: true as const, approved: true }; });
+    expect(await stopped.call("chat", { meeting_id: "m-1", text: "We launch on the 20th." }, () => live)).toMatchObject({ status: 409 });
+    expect(stopped.meetings.chat).not.toHaveBeenCalled();
+  });
+
   it("posts in the meeting chat only after the sending rule lets it", async () => {
     const allowed = setup(record());
     expect(await allowed.call("chat", { meeting_id: "m-1", text: "We launch on the 20th." })).toEqual({ status: 200, body: { text: "Posted in the meeting chat." } });

@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, it } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer, runControlPsv } from "../scripts/control-psv.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 const SAID = "Compare the Halvorsen invoice with ledger-2031.xlsx";
@@ -28,7 +28,7 @@ it("a turn that fails is counted, sent once to the receiver with nothing of the 
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
     headers: { ...Object.fromEntries(new Headers(init.headers)), "x-perseva-desktop-owner": owner } });
-  const fixture = await launchVerificationServer({ ...process.env, OMB_TEST_DESKTOP_OWNER_TOKEN: owner, OMB_ERROR_REPORT_URL: inbox.url,
+  const fixture = await launchVerificationServer({ ...process.env, PSV_TEST_DESKTOP_OWNER_TOKEN: owner, PSV_ERROR_REPORT_URL: inbox.url,
     FAKE_CLAUDE_MODE: "api-error", FAKE_CLAUDE_API_ERROR: ENGINE_SAID });
   try {
     const api = async (method: string, path: string, body?: unknown) => {
@@ -39,7 +39,7 @@ it("a turn that fails is counted, sent once to the receiver with nothing of the 
     const errors = async () => (await api("GET", "/api/harness/errors")).body;
     expect(await errors()).toEqual({ sending: true, chose: false, hasReceiver: true, reports: [] });
 
-    const bot = ((await runControlOmb(["new-bot", "--name", "Scout", "--url", fixture.info.url])) as { bot: { id: string; activeTaskId: string } }).bot;
+    const bot = ((await runControlPsv(["new-bot", "--name", "Scout", "--url", fixture.info.url])) as { bot: { id: string; activeTaskId: string } }).bot;
     const threadId = bot.activeTaskId;
     const counted = async (): Promise<number> => (await errors()).reports.reduce((sum: number, one: { count: number }) => sum + one.count, 0);
     const busy = async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((entry: { id: string }) => entry.id === bot.id)?.busy === true;
@@ -94,7 +94,7 @@ it("a failure the page or the desktop shell saw is kept beside the server's and 
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
     headers: { ...Object.fromEntries(new Headers(init.headers)), "x-perseva-desktop-owner": owner } });
-  const fixture = await launchVerificationServer({ ...process.env, OMB_TEST_DESKTOP_OWNER_TOKEN: owner, OMB_ERROR_REPORT_URL: inbox.url });
+  const fixture = await launchVerificationServer({ ...process.env, PSV_TEST_DESKTOP_OWNER_TOKEN: owner, PSV_ERROR_REPORT_URL: inbox.url });
   try {
     const api = async (method: string, path: string, body?: unknown) => {
       const response = await fetch(fixture.info.url + path, { method, headers: { "content-type": "application/json", origin: fixture.info.url },

@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 const botId = "desktop-link-test";
 const boxId = "bx_23456789";
-const machineName = `ogb-${botId.slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, "")}-${createHash("sha256").update(botId).digest("hex").slice(0, 6)}`;
+const machineName = `psv-${botId.slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, "")}-${createHash("sha256").update(botId).digest("hex").slice(0, 6)}`;
 const asked: string[] = [];
 let api: Server;
 let boat: typeof import("./boat.ts");
@@ -24,7 +24,7 @@ beforeAll(async () => {
     // The desktop link never comes: neither the VNC path nor the fallback answers.
   });
   await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
-  vi.stubEnv("OMB_BOAT_API", `http://127.0.0.1:${(api.address() as { port: number }).port}/api/v1`);
+  vi.stubEnv("PSV_BOAT_API", `http://127.0.0.1:${(api.address() as { port: number }).port}/api/v1`);
   boat = await import("./boat.ts");
 });
 

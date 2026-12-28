@@ -1,30 +1,28 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
-import { setLocale, t } from "@/lib/i18n";
+import { describe, expect, it } from "vitest";
+import { t } from "@/lib/i18n";
 import type { ConfigStatus } from "@/state/store";
 import { WORKSPACE_CREDENTIAL_ENV } from "../../../server/credential-env.ts";
 import { CREDENTIAL_TARGETS, credentialConfigPatch, desktopCredentialSlot, isConfigCredentialTarget } from "../../../shared/credential-request";
 import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyMatches, looksLikeOtherKey, savedState, type KeyId } from "./key-catalog";
 
 const NOT_A_PERSONS_KEY: Record<string, string> = {
-  OMB_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
-  OMB_HOSTED_MODEL_TOKEN: "a hosted install's model token",
-  OMB_HOSTED_MODELS: "a hosted install's model list",
-  OMB_COMPOSIO_BROKER_TOKEN: "Perseva Cloud's connected-apps broker",
-  OMB_CLOUD_BOAT_TOKEN: "Perseva Cloud's included computers",
-  OMB_CLOUD_VOICE_TOKEN: "Perseva Cloud's included voice",
-  OMB_CLOUD_DECIDER_TOKEN: "Perseva Cloud's included decisions",
-  OMB_CLOUD_AI_TOKEN: "Perseva Cloud's included AI",
-  OMB_CLOUD_X_TOKEN: "Perseva Cloud's included X research",
-  OMB_CLOUD_CONNECTED_APPS_GRANT: "Perseva Cloud's connected apps",
-  OMB_BROWSER_CONNECTION: "the app's own browser, not a credential",
-  OMB_USER_DATA: "the app's own data folder, not a credential",
-  OMB_BOAT_API: "the Boat address, not a credential",
+  PSV_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
+  PSV_HOSTED_MODEL_TOKEN: "a hosted install's model token",
+  PSV_HOSTED_MODELS: "a hosted install's model list",
+  PSV_COMPOSIO_BROKER_TOKEN: "Perseva Cloud's connected-apps broker",
+  PSV_CLOUD_BOAT_TOKEN: "Perseva Cloud's included computers",
+  PSV_CLOUD_VOICE_TOKEN: "Perseva Cloud's included voice",
+  PSV_CLOUD_DECIDER_TOKEN: "Perseva Cloud's included decisions",
+  PSV_CLOUD_AI_TOKEN: "Perseva Cloud's included AI",
+  PSV_CLOUD_X_TOKEN: "Perseva Cloud's included X research",
+  PSV_CLOUD_CONNECTED_APPS_GRANT: "Perseva Cloud's connected apps",
+  PSV_BROWSER_CONNECTION: "the app's own browser, not a credential",
+  PSV_USER_DATA: "the app's own data folder, not a credential",
+  PSV_BOAT_API: "the Boat address, not a credential",
 };
 
 const electron = (file: string) => readFileSync(new URL(`../../../electron/${file}`, import.meta.url), "utf8");
-
-beforeEach(() => setLocale("en"));
 
 describe("every credential has one home on the keys page", () => {
   it("files each workspace credential under exactly one row, in one section", () => {

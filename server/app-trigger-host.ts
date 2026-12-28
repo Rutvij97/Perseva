@@ -30,6 +30,9 @@ export interface AppTriggerHostDeps {
   connectionMode: () => "managed" | "self-hosted" | "unavailable";
   access: () => BrokerAccess | null;
   connectedApps: () => Promise<Connected>;
+  /** The apps kept for other bots (server/kept-apps.ts): their events are not this bot's either. */
+  /** True when the app is kept for other bots, or the record of who may use it cannot be read. */
+  kept?: (bot: Bot, app: string) => boolean;
   routines: () => RoutineManager;
   webhooks: WebhookManager;
   /** Where webhook addresses start: this computer's receiver, or the workspace's public address. */
@@ -69,15 +72,17 @@ export function createAppTriggerHost(deps: AppTriggerHostDeps) {
     if (managedComposioBrokerOff()) return { available: false as const, reason: "off" as const };
     return mode === "managed" && deps.access() ? { available: true as const } : { available: false as const, reason: "unavailable" as const };
   };
+  const mayWatch = (bot: Bot, app: string): boolean => botMayWatchApp(bot, app) && !deps.kept?.(bot, app.toLowerCase());
   const manager = new AppTriggerManager({
     file: deps.file,
     broker,
     service,
     connectedApps: deps.connectedApps,
     botState: deps.botState,
+    mayWatch: (botId, app) => { const bot = deps.store.bot(botId); return !bot || mayWatch(bot, app); },
     runs: {
       enqueue: (input) => deps.routines().enqueueWebhook(input),
-      merge: (triggerId, eventId, merge) => deps.routines().mergeIntoQueuedRun(triggerId, eventId, merge),
+      merge: (triggerId, eventId, merge, confined) => deps.routines().mergeIntoQueuedRun(triggerId, eventId, merge, confined),
       receipt: (triggerId, eventId) => deps.routines().webhookRunReceipt(triggerId, eventId),
       pending: (triggerId) => deps.routines().activeWebhookRunCount(triggerId),
       cancelQueued: (triggerId, message) => deps.routines().cancelQueuedWebhook(triggerId, message),
@@ -96,7 +101,7 @@ export function createAppTriggerHost(deps: AppTriggerHostDeps) {
     const connected = await deps.connectedApps();
     const result = await appEventCatalog({ broker, connected, bot, app, search });
     const wanted = app?.trim().toLowerCase();
-    if (wanted && !result.apps.length && connected[wanted]?.connected && !botMayWatchApp(bot, wanted)) {
+    if (wanted && !result.apps.length && connected[wanted]?.connected && !mayWatch(bot, wanted)) {
       return { ...result, unavailable: `${bot.name} has not been given access to ${appLabel(wanted)}. Ask the person to allow it under the bot's Access settings.` };
     }
     return result;
@@ -126,13 +131,14 @@ export function createAppTriggerHost(deps: AppTriggerHostDeps) {
         const bot = deps.store.bot(typeof body.botId === "string" ? body.botId : "");
         if (!bot) return json(res, 404, { error: "no such bot" });
         const app = typeof body.app === "string" ? body.app.trim().toLowerCase() : "";
-        if (!botMayWatchApp(bot, app)) return json(res, 403, { error: `${bot.name} has not been given access to ${appLabel(app)}. Allow it in the bot's Access settings first.` });
+        if (!mayWatch(bot, app)) return json(res, 403, { error: `${bot.name} has not been given access to ${appLabel(app)}. Allow it in the bot's Access settings first.` });
         const trigger = await manager.create({
           botId: bot.id, name: String(body.name ?? ""), prompt: String(body.prompt ?? ""), app, event: String(body.event ?? ""),
           ...(typeof body.account === "string" ? { account: body.account } : {}),
           ...(body.filter && typeof body.filter === "object" ? { filter: body.filter as never } : {}),
           ...(body.config && typeof body.config === "object" ? { config: body.config as Record<string, unknown> } : {}),
           ...(body.runOn === "cloud" ? { runOn: "cloud" as const } : {}),
+          ...(typeof body.confined === "boolean" ? { confined: body.confined } : {}),
         });
         return json(res, 201, { trigger });
       }
@@ -152,6 +158,7 @@ export function createAppTriggerHost(deps: AppTriggerHostDeps) {
           ...(body.filter === null || (body.filter && typeof body.filter === "object") ? { filter: body.filter as never } : {}),
           ...(body.config && typeof body.config === "object" ? { config: body.config as Record<string, unknown> } : {}),
           ...(typeof body.enabled === "boolean" ? { enabled: body.enabled } : {}),
+          ...(typeof body.confined === "boolean" ? { confined: body.confined } : {}),
         };
         const trigger = await manager.update(id, patch);
         return trigger ? json(res, 200, { trigger }) : json(res, 404, { error: "no such automation" });
@@ -203,7 +210,7 @@ export function createAppTriggerHost(deps: AppTriggerHostDeps) {
     const owner = deps.store.bot(input.forBot?.botId ?? input.from.id);
     const app = input.operation.action === "create" && input.operation.trigger && typeof input.operation.trigger === "object"
       ? String((input.operation.trigger as { app?: unknown }).app ?? "").toLowerCase() : "";
-    if (owner && app && !botMayWatchApp(owner, app)) {
+    if (owner && app && !mayWatch(owner, app)) {
       return json(res, 403, { error: `${owner.name} has not been given access to ${appLabel(app)}. Ask the person to allow it under the bot's Access settings; do not retry until they have.` });
     }
     try {
@@ -223,6 +230,7 @@ export function createAppTriggerHost(deps: AppTriggerHostDeps) {
     submit,
     undo: (args: { botId: string; threadId: string; requestId: string }) => requests.undo(args),
     isApp: (id: string) => manager.get(id) !== null,
+    startRefusal: (id: string) => manager.startRefusal(id),
     start: () => manager.start(),
     stop: () => manager.stop(),
     /** Access to the service changed (the desktop handed its token over, or a Cloud registered). */

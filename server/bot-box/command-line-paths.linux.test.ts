@@ -9,12 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BotBox } from "./box.ts";
 import { detectBox } from "./detect.ts";
 
-const ENV = { PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin", OMB_BOT_BOX: "1" };
+const ENV = { PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin", PSV_BOT_BOX: "1" };
 const detection = detectBox({ env: ENV });
 const CANARY = "PERSEVA-COMMAND-LINE-CANARY";
 
 describe.skipIf(detection.box !== "bwrap")(`paths on a boxed command line (${detection.box === "bwrap" ? "bubblewrap works here" : `skipped: ${detection.reason}`})`, () => {
-  const root = mkdtempSync(join(tmpdir(), "omb-argv-real-"));
+  const root = mkdtempSync(join(tmpdir(), "psv-argv-real-"));
   const home = join(root, "home"), dataDir = join(home, ".perseva"), cwd = join(dataDir, "task-workspaces", "bot-1", "thread-1");
   const settings = join(dataDir, "config.json"), handed = join(dataDir, "hook-tokens", "t", "token"), outside = join(root, "turn", "mcp.json");
   const box = new BotBox();

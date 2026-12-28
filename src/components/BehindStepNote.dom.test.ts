@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import type { Action } from "@/state/store";
 
 const server = vi.hoisted(() => ({ calls: [] as Array<{ path: string; init: RequestInit }>, settle: [] as Array<{ resolve(body: unknown): void; reject(error: Error): void }> }));
@@ -14,7 +13,6 @@ import { BehindStepNote } from "./BehindStepNote";
 let container: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  setLocale("en");
   server.calls.length = 0; server.settle.length = 0;
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
 });
@@ -53,11 +51,5 @@ describe("the note under a message a working bot has not read yet", () => {
     await act(async () => server.settle[0]!.reject(new Error("You can only change conversations you started.")));
     expect(told).toEqual([{ type: "error", message: "You can only change conversations you started." }]);
     expect(button().disabled).toBe(false);
-  });
-
-  it("reads in the person's language", async () => {
-    setLocale("de");
-    await show(() => {});
-    expect(container.textContent).toBe("Wird nach dem laufenden Schritt gelesenSchritt stoppen und antworten");
   });
 });

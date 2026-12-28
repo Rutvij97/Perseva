@@ -1,7 +1,7 @@
 // A page's files, read from inside the bot's own folders only: the path is resolved and every file re-checked with
 // realpath containment, symlinks out of the folder are skipped, and hidden files and folders (.git, .env) never go.
 // Everything left out is named to the bot, except the secret folder, which a page never mentions.
-import { constants } from "node:fs";
+import { type BigIntStats, constants } from "node:fs";
 import { type FileHandle, lstat, open, readdir, readlink, realpath, stat } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { PAGE_FILE_EXTENSIONS, PAGE_MAX_BYTES, PAGE_MAX_FILES } from "../../shared/published-page.ts";
@@ -118,19 +118,38 @@ export async function stillReadable(folder: string, roots: readonly string[] | n
 /** Where the open `handle` really is, as the kernel names it (Linux): no folder swapped around the open can fake it. */
 const openedPath = (handle: FileHandle) => readlink(`/proc/self/fd/${handle.fd}`).catch(() => null);
 
-/** The file at `real`, read only when the file opened is inside `root`. On Linux the kernel names the opened file, so a
- * folder on the way swapped for a link before, during or after the open cannot hand over a file from elsewhere; other
- * systems check that the path still resolves inside `root` to the same file. Null when it moved. */
-async function readContained(real: string, root: string): Promise<Buffer | null> {
-  const handle = await open(real, "r");
+/** `real` opened once, and used only when what was opened is one plain file inside `root` with no second name (a hard
+ * link may be one that lives in another bot's folder). Its kind, size and identity all come from that open, so nothing
+ * put there after an earlier check is what gets used: a link to another bot's file, a larger file, or a pipe that would
+ * hold the read. On Linux the kernel names the opened file, so a folder on the way swapped for a link before, during or
+ * after the open cannot hand over a file from elsewhere; other systems check that the path still resolves inside `root`
+ * to the same file. Null when it is not such a file. */
+async function openContained<T>(real: string, root: string, use: (handle: FileHandle, info: BigIntStats) => T | Promise<T>): Promise<T | null> {
+  const handle = await open(real, constants.O_RDONLY | constants.O_NONBLOCK).catch(() => null);
+  if (!handle) return null;
   try {
-    // As readBotFile: a second name for the file may be one that lives in another bot's folder.
-    if ((await handle.stat()).nlink > 1) return null;
-    return (await openedInside(handle, real, root)) ? await handle.readFile() : null;
+    const info = await handle.stat({ bigint: true });
+    return info.isFile() && info.nlink === 1n && (await openedInside(handle, real, root)) ? await use(handle, info) : null;
   } finally {
     await handle.close();
   }
 }
+
+/** The first `size` bytes of the open file, fewer when it has shrunk since: never more than was allowed for. */
+async function readUpTo(handle: FileHandle, size: number): Promise<Buffer> {
+  const data = Buffer.alloc(size);
+  let got = 0;
+  while (got < data.length) {
+    const { bytesRead } = await handle.read(data, got, data.length - got, got);
+    if (!bytesRead) break;
+    got += bytesRead;
+  }
+  return data.subarray(0, got);
+}
+
+/** The file at `real` inside `root`: "large" when it is over `maxBytes`, null when it moved. */
+const readContained = (real: string, root: string, maxBytes: number): Promise<Buffer | "large" | null> =>
+  openContained<Buffer | "large">(real, root, (handle, info) => info.size > BigInt(maxBytes) ? "large" : readUpTo(handle, Number(info.size)));
 
 async function openedInside(handle: FileHandle, real: string, root: string): Promise<boolean> {
   const inside = (path: string | null): path is string => path !== null && containedBy(root, path) && !inSecretFolder(path);
@@ -160,14 +179,7 @@ export async function readBotFile(requested: string, folders: BotFolders, maxByt
     // A second name for the file (a hard link) may be one that lives in another bot's folder.
     if (!info.isFile() || info.nlink > 1 || !(await openedInside(handle, target, root))) return "moved";
     if (info.size > maxBytes(target)) return { target, data: null };
-    const data = Buffer.alloc(info.size);
-    let got = 0;
-    while (got < data.length) {
-      const { bytesRead } = await handle.read(data, got, data.length - got, got);
-      if (!bytesRead) break;
-      got += bytesRead;
-    }
-    return { target, data: data.subarray(0, got) };
+    return { target, data: await readUpTo(handle, info.size) };
   } finally {
     await handle.close();
   }
@@ -180,7 +192,8 @@ export async function readPageBundle(requested: string, roots: readonly string[]
   if (info.isFile()) {
     if (!isHtml(target)) throw new PageBundleError("A single file must be an .html page. For anything else, publish a folder with an index.html.");
     if (info.size > limits.bytes) throw new PageBundleError(`The page is ${info.size} bytes; a page can be at most ${limits.bytes}.`, 413);
-    const data = await readContained(target, root);
+    const data = await readContained(target, root, limits.bytes);
+    if (data === "large") throw new PageBundleError(`The page grew past ${limits.bytes} bytes, the most a page can be, while it was being read. Publish it again.`, 413);
     if (!data) throw new PageBundleError("The page moved while it was being read. Publish it again.");
     return { source: target, files: [{ path: "index.html", data }], bytes: data.byteLength, skipped: [] };
   }
@@ -208,16 +221,18 @@ export async function readPageBundle(requested: string, roots: readonly string[]
       if (!pageName(name)) { skipped.push({ path, why: "name" }); continue; }
       if (isVideo(name)) {
         if (files.length + Object.keys(videos).length >= limits.files) throw new PageBundleError(`The folder has more than ${limits.files} files a page can hold. Publish a smaller folder.`, 413);
-        const identity = await stat(real, { bigint: true });
-        if (identity.nlink > 1n) { skipped.push({ path, why: "link" }); continue; }
+        // Its identity is that of the file opened and found inside the bot's folders, not of whatever the path names next.
+        const identity = await openContained(real, root, (_handle, opened) => opened);
+        if (!identity) { skipped.push({ path, why: "link" }); continue; }
         videos[path] = { file: real, bytes: Number(identity.size), dev: String(identity.dev), ino: String(identity.ino), mtimeNs: String(identity.mtimeNs) };
         continue;
       }
       if (files.length >= limits.files) throw new PageBundleError(`The folder has more than ${limits.files} files a page can hold. Publish a smaller folder.`, 413);
-      bytes += entry.size;
-      if (bytes > limits.bytes) throw new PageBundleError(`The folder's files come to more than ${limits.bytes} bytes, a page's limit. Make the images smaller or leave some out.`, 413);
-      const data = await readContained(real, root);
+      // What is left of the page's allowance is all that is read, whatever size the file was a moment ago.
+      const data = entry.size > limits.bytes - bytes ? "large" : await readContained(real, root, limits.bytes - bytes);
+      if (data === "large") throw new PageBundleError(`The folder's files come to more than ${limits.bytes} bytes, a page's limit. Make the images smaller or leave some out.`, 413);
       if (!data) { skipped.push({ path, why: "link" }); continue; }
+      bytes += data.byteLength;
       files.push({ path, data });
     }
   };

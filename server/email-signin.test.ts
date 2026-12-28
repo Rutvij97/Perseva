@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
-import { startControlPlaneStub, type ControlPlaneStub } from "./testing/control-plane-stub.ts";
+import { startSignInMailbox, type SignInMailbox } from "./testing/sign-in-mailbox.ts";
 import { openSse } from "./testing/sse.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
@@ -18,7 +18,7 @@ const HOST = "agentada.test";
 
 let home: string;
 let child: ChildProcess;
-let stub: ControlPlaneStub;
+let mail: SignInMailbox;
 let stderr = "";
 
 interface Reply {
@@ -42,6 +42,8 @@ function call(path: string, init: { method?: string; body?: unknown; headers?: R
           "x-forwarded-for": init.from ?? "203.0.113.7",
           "x-forwarded-proto": "https",
           ...(payload ? { "content-type": "application/json" } : {}),
+          // A signed-in page's own requests say so, as a browser does.
+          ...(init.headers?.cookie ? { "sec-fetch-site": "same-origin" } : {}),
           ...init.headers,
         },
       },
@@ -72,7 +74,7 @@ const cookieOf = (reply: Reply): string => {
 
 async function signIn(email: string): Promise<string> {
   expect((await call("/api/auth/email/start", { body: { email } })).status).toBe(200);
-  const reply = await call("/api/auth/email/verify", { body: { email, code: stub.otp } });
+  const reply = await call("/api/auth/email/verify", { body: { email, code: mail.code(email) } });
   expect(reply.status).toBe(200);
   return cookieOf(reply);
 }
@@ -86,8 +88,8 @@ async function openEvents(cookie: string) {
 }
 
 beforeAll(async () => {
-  stub = await startControlPlaneStub();
-  home = mkdtempSync(join(tmpdir(), "omb-email-signin-"));
+  mail = await startSignInMailbox();
+  home = mkdtempSync(join(tmpdir(), "psv-email-signin-"));
   const staticDir = join(home, "static");
   mkdirSync(join(home, ".perseva"), { recursive: true });
   mkdirSync(join(staticDir, "assets"), { recursive: true });
@@ -103,14 +105,15 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
-      OMB_WEBHOOK_PORT: String(PORT + 1),
-      OMB_STATIC_DIR: staticDir,
-      OMB_PUBLIC_URL: `https://${HOST}`,
-      OMB_ENVIRONMENT_LABEL: "agentada",
-      OMB_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
-      OMB_CONTROL_PLANE_URL: stub.url,
-      OMB_SSE_HEARTBEAT_MS: "50",
+      PSV_PORT: String(PORT),
+      PSV_WEBHOOK_PORT: String(PORT + 1),
+      PSV_STATIC_DIR: staticDir,
+      PSV_PUBLIC_URL: `https://${HOST}`,
+      PSV_ENVIRONMENT_LABEL: "agentada",
+      PSV_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
+      PSV_SIGNIN_SMTP_URL: mail.url,
+      PSV_SIGNIN_SMTP_FROM: "signin@agentada.test",
+      PSV_SSE_HEARTBEAT_MS: "50",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -129,7 +132,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await waitForExit(child, { signal: "SIGTERM" });
-  await stub.close();
+  await mail.close();
   await removeTempDir(home);
 });
 
@@ -154,24 +157,24 @@ describe("sign in with your email on a hosted server", () => {
     const stranger = await call("/api/auth/email/start", { body: { email: "stranger@example.test" } });
     expect(stranger.status).toBe(403);
     expect(stranger.body.error).toMatch(/not on this server's sign-in list/);
-    expect(stub.calls).not.toContain("POST /api/auth/email-otp/send-verification-otp");
+    expect(mail.messages).toHaveLength(0);
   });
 
   it("emails a code to a welcome address, then turns the code into an admin cookie session that shows its email", async () => {
     const started = await call("/api/auth/email/start", { body: { email: "her@example.test" } });
     expect(started.status).toBe(200);
-    expect(stub.calls).toContain("POST /api/auth/email-otp/send-verification-otp");
+    expect(mail.sentTo("her@example.test")).toBe(1);
 
     const wrong = await call("/api/auth/email/verify", { body: { email: "her@example.test", code: "00000000", label: "Her iPad" } });
     expect(wrong.status).toBe(401);
     expect(cookieOf(wrong)).toBe("");
 
-    const right = await call("/api/auth/email/verify", { body: { email: "her@example.test", code: stub.otp, label: "Her iPad" } });
+    const right = await call("/api/auth/email/verify", { body: { email: "her@example.test", code: mail.code("her@example.test"), label: "Her iPad" } });
     expect(right.status).toBe(200);
     expect(right.body.session).toMatchObject({ label: "Her iPad", scopes: ["admin", "client"], email: "her@example.test" });
     expect(right.body.environment.environmentId).toBeTruthy();
     const cookie = cookieOf(right);
-    expect(cookie).toMatch(/^omb_session_/);
+    expect(cookie).toMatch(/^psv_session_/);
     expect(String(right.headers["set-cookie"])).toMatch(/HttpOnly/);
 
     const me = await call("/api/auth/session", { headers: { cookie, origin: `https://${HOST}` } });
@@ -187,7 +190,7 @@ describe("sign in with your email on a hosted server", () => {
 
   it("a member address gets a chat-only session; a domain entry welcomes the whole company", async () => {
     await call("/api/auth/email/start", { body: { email: "staff@example.test" } });
-    const member = await call("/api/auth/email/verify", { body: { email: "staff@example.test", code: stub.otp, label: "Staff phone" } });
+    const member = await call("/api/auth/email/verify", { body: { email: "staff@example.test", code: mail.code("staff@example.test"), label: "Staff phone" } });
     expect(member.status).toBe(200);
     expect(member.body.session.scopes).toEqual(["client"]);
     const cookie = cookieOf(member);
@@ -197,7 +200,7 @@ describe("sign in with your email on a hosted server", () => {
     expect(config.status).toBe(403);
 
     await call("/api/auth/email/start", { body: { email: "anyone@agentada.test" } });
-    const colleague = await call("/api/auth/email/verify", { body: { email: "anyone@agentada.test", code: stub.otp } });
+    const colleague = await call("/api/auth/email/verify", { body: { email: "anyone@agentada.test", code: mail.code("anyone@agentada.test") } });
     expect(colleague.status).toBe(200);
     expect(colleague.body.session.scopes).toEqual(["admin", "client"]);
     // no label and no browser user agent in this test client: the generic fallback
@@ -212,8 +215,19 @@ describe("sign in with your email on a hosted server", () => {
       if (last === 429) break;
     }
     expect(last).toBe(429);
-    const other = await call("/api/auth/email/verify", { body: { email: "her@example.test", code: stub.otp }, from: "198.51.100.43" });
+    expect((await call("/api/auth/email/start", { body: { email: "her@example.test" }, from: "198.51.100.43" })).status).toBe(200);
+    const other = await call("/api/auth/email/verify", { body: { email: "her@example.test", code: mail.code("her@example.test") }, from: "198.51.100.43" });
     expect(other.status).toBe(200);
+  });
+
+  it("keeps an emailed-code session to the browser it was given to: no bearer token, and changes only from the server's own page", async () => {
+    const cookie = await signIn("her@example.test");
+    const token = decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1));
+    expect((await call("/api/bots", { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+    expect((await call("/api/bots", { headers: { cookie } })).status).toBe(200);
+    // A request that does not say it comes from this page changes nothing.
+    expect((await call("/api/auth/stream-ticket", { body: {}, headers: { cookie, "sec-fetch-site": "cross-site" } })).status).toBe(403);
+    expect((await call("/api/auth/stream-ticket", { body: {}, headers: { cookie } })).status).toBe(200);
   });
 
   it("revokes demoted email devices and live streams before the next frame, without changing paired devices", async () => {

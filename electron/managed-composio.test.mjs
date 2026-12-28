@@ -69,16 +69,16 @@ describe("managed Composio desktop registration", () => {
     expect(
       managedComposioChildEnvironment("http://broker.example", credentials, {
         PATH: "/usr/bin",
-        OMB_COMPOSIO_BROKER_URL: "http://attacker.example",
-        OMB_COMPOSIO_BROKER_TOKEN: "attacker-controlled",
+        PSV_COMPOSIO_BROKER_URL: "http://attacker.example",
+        PSV_COMPOSIO_BROKER_TOKEN: "attacker-controlled",
       }),
     ).toEqual({ PATH: "/usr/bin" });
     expect(
       managedComposioChildEnvironment("http://[::1]:8787", credentials, { PATH: "/usr/bin" }),
     ).toEqual({
       PATH: "/usr/bin",
-      OMB_COMPOSIO_BROKER_URL: "http://[::1]:8787",
-      OMB_COMPOSIO_BROKER_TOKEN: TOKEN,
+      PSV_COMPOSIO_BROKER_URL: "http://[::1]:8787",
+      PSV_COMPOSIO_BROKER_TOKEN: TOKEN,
     });
   });
 
@@ -196,15 +196,15 @@ describe("keeping the desktop app off the managed service", () => {
     expect(ownComposioKey({ composioApiKey: "ak_owner" })).toBe(true);
   });
 
-  it("OMB_COMPOSIO_BROKER=off stops registration, check-in and the token handed to the server, with or without a key", async () => {
-    vi.stubEnv("OMB_COMPOSIO_BROKER", " Off ");
+  it("PSV_COMPOSIO_BROKER=off stops registration, check-in and the token handed to the server, with or without a key", async () => {
+    vi.stubEnv("PSV_COMPOSIO_BROKER", " Off ");
     vi.stubEnv("COMPOSIO_API_KEY", "");
     expect(managedComposioBrokerUrl(undefined, true)).toBe("");
     expect(managedComposioBrokerUrl("https://broker.example", true)).toBe("");
     expect(managedComposioAccess("https://broker.example", { composioBrokerToken: TOKEN })).toBeNull();
     expect(managedComposioChildEnvironment("https://broker.example", { composioBrokerToken: TOKEN }, {
-      PATH: "/usr/bin", OMB_COMPOSIO_BROKER: "off", OMB_COMPOSIO_BROKER_URL: "https://broker.example", OMB_COMPOSIO_BROKER_TOKEN: TOKEN,
-    })).toEqual({ PATH: "/usr/bin", OMB_COMPOSIO_BROKER: "off" });
+      PATH: "/usr/bin", PSV_COMPOSIO_BROKER: "off", PSV_COMPOSIO_BROKER_URL: "https://broker.example", PSV_COMPOSIO_BROKER_TOKEN: TOKEN,
+    })).toEqual({ PATH: "/usr/bin", PSV_COMPOSIO_BROKER: "off" });
 
     expect(await launch({ composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
     expect(await launch({})).not.toHaveBeenCalled();
@@ -213,7 +213,7 @@ describe("keeping the desktop app off the managed service", () => {
   });
 
   it("any other value of the switch leaves the service on", () => {
-    vi.stubEnv("OMB_COMPOSIO_BROKER", "on");
+    vi.stubEnv("PSV_COMPOSIO_BROKER", "on");
     expect(managedComposioBrokerUrl("https://broker.example", true)).toBe("https://broker.example");
     expect(managedComposioBrokerUrl(undefined, true)).toBe(DEFAULT_MANAGED_COMPOSIO_BROKER_URL);
     expect(managedComposioBrokerUrl(undefined, false)).toBe("");

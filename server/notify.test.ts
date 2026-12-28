@@ -1,8 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { buildNotification, buildSpendNotification, summarize, unaskedBotThread } from "./notify.ts";
-import { conversationLanguage, setConversationLanguage } from "./server-lines.ts";
-import "./server-line-packs.ts";
 
 const bot = { id: "bot-1", name: "Scout", threadId: "thread-1" };
 
@@ -141,28 +139,13 @@ describe("buildSpendNotification", () => {
 });
 
 describe("a notification's title", () => {
-  afterEach(() => setConversationLanguage(() => undefined));
-
-  it("uses Brazilian Portuguese once on the server and leaves other conversations in English", () => {
-    setConversationLanguage((threadId) => threadId === "thread-1" ? "pt-BR" : undefined);
-    expect(buildNotification("question", bot, "thread-1", "Which file?", { group: { id: "g1", name: "Launch" } })?.title)
-      .toBe("Scout em Launch tem uma pergunta");
-    expect(buildNotification("routine-failed", bot, "thread-1", "Signed out.")?.title).toBe("A rotina de Scout falhou");
-    expect(buildNotification("sign-in", bot, "thread-1", "", { site: "github.com" })?.title).toBe("Scout precisa que você faça login em github.com");
-    expect(buildNotification("done", bot, "thread-1", "Done.")?.title).toBe("Scout terminou");
+  it("says who it is from and what it is for", () => {
+    expect(buildNotification("question", bot, "thread-1", "Which file?", { group: { id: "g1", name: "Launch" } })?.title).toBe("Scout in Launch has a question");
     expect(buildNotification("question", bot, "other", "Which file?")?.title).toBe("Scout has a question");
-  });
-
-  it("is in the language of the conversation's person", () => {
-    setConversationLanguage((threadId) => (threadId === "beaver-main" ? "de" : undefined));
-    const bot = { id: "beaver", name: "Biber", threadId: "beaver-main" };
-    expect(conversationLanguage("beaver-main")).toBe("de");
-    expect(buildNotification("routine-failed", bot, "beaver-main", "Nightly report: signed out")?.title).toBe("Routine von Biber ist fehlgeschlagen");
-    expect(buildNotification("question", bot, "beaver-main", "Send it?", { group: { id: "launch", name: "Launch" } })?.title).toBe("Biber in Launch hat eine Frage");
-    expect(buildNotification("sign-in", bot, "beaver-main", "", { site: "github.com" })?.title).toBe("Biber braucht deine Anmeldung bei github.com");
-    expect(buildNotification("sign-in", bot, "beaver-main", "")?.title).toBe("Biber braucht deine Anmeldung bei einer Website");
-    expect(buildNotification("done", bot, "beaver-main", "Done.")?.title).toBe("Biber ist fertig");
-    expect(buildNotification("routine-failed", bot, "other", "x")?.title).toBe("Biber's routine failed");
+    expect(buildNotification("routine-failed", bot, "thread-1", "Signed out.")?.title).toBe("Scout's routine failed");
+    expect(buildNotification("sign-in", bot, "thread-1", "", { site: "github.com" })?.title).toBe("Scout needs you to sign in to github.com");
+    expect(buildNotification("sign-in", bot, "thread-1", "")?.title).toBe("Scout needs you to sign in to a website");
+    expect(buildNotification("done", bot, "thread-1", "Done.")?.title).toBe("Scout finished");
   });
 });
 

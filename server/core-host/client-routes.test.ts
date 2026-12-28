@@ -104,7 +104,7 @@ describe("the portal", () => {
 
   it("inside the app, reads the session from its own header and never from the app's", async () => {
     const { portal, seen } = setup();
-    expect(await route(portal.routes, "GET", "/api/portal/shares", { headers: { [PORTAL_SESSION_HEADER]: "s-1", "x-omb-session": "the-owner's", authorization: "Bearer the-owner's" } })).toEqual({ status: 200, body: { ok: true } });
+    expect(await route(portal.routes, "GET", "/api/portal/shares", { headers: { [PORTAL_SESSION_HEADER]: "s-1", "x-psv-session": "the-owner's", authorization: "Bearer the-owner's" } })).toEqual({ status: 200, body: { ok: true } });
     expect(seen).toEqual([{ method: "GET", path: "/shares", token: "s-1", body: null }]);
     expect(await route(portal.routes, "GET", "/api/portals")).toBe(PASS);
     expect(await route(portal.routes, "GET", "/api/clients")).toBe(PASS);

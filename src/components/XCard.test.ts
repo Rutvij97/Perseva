@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
 import type { XConnectorStatus } from "../../shared/x-connector";
 
 const fixture = vi.hoisted(() => {
@@ -79,11 +78,10 @@ async function click(label: string) {
 }
 
 beforeEach(() => {
-  setLocale("en");
   fixture.api.mockReset();
   fixture.dispatch.mockReset();
   onConnection = vi.fn<(connected: boolean | null) => void>();
-  (window as unknown as { ogb?: unknown }).ogb = undefined;
+  (window as unknown as { psv?: unknown }).psv = undefined;
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -139,7 +137,7 @@ describe("the X card in Apps", () => {
 
   it("saves a pasted key into the desktop's encrypted store when the app has one", async () => {
     const setCredential = vi.fn(async (_name: string, value: string) => { server.own = Boolean(value); return configStatus(); });
-    (window as unknown as { ogb: unknown }).ogb = { setCredential };
+    (window as unknown as { psv: unknown }).psv = { setCredential };
     await mount({});
     await type(KEY);
     await submit();
@@ -178,12 +176,5 @@ describe("the X card in Apps", () => {
     expect(card().dataset.xState).toBe("none");
     expect(field()).not.toBeNull();
     expect(onConnection).toHaveBeenLastCalledWith(false);
-  });
-
-  it("speaks the app's language", async () => {
-    setLocale("de");
-    await mount({ included: true, usage: USAGE });
-    expect(text()).toContain("In deinem Tarif enthalten");
-    expect(text()).toContain("312 von 5.000 X-Aufrufen in diesem Monat.");
   });
 });

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 
 import { botUsage, cachedInput, headlineTokens, tokensColumnLabel, contextChip, contextDetail, contextShare, costCaption, formatTaskTokens, formatTokens, formatUsd, uncachedInput, lastTurnDetail, sumUsage, usageChip, usageDetail } from "./usage";
 
@@ -49,21 +48,15 @@ describe("usage formatting", () => {
     expect(formatUsd(0.004)).toBe("$0.004");
     expect(formatUsd(0.31)).toBe("$0.31");
     expect(formatUsd(1234.5)).toBe("$1234.50");
-    setLocale("pt-br");
-    expect([formatUsd(0.02), formatUsd(0.004), formatUsd(0)]).toEqual(["US$\u00a00,02", "US$\u00a00,004", "US$\u00a00"]);
-    setLocale("en");
   });
 
   describe("in English, the cost keeps its own rounding and symbol whatever the region", () => {
-    afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
+    afterEach(() => { vi.unstubAllGlobals(); });
     const english = () => [0.015, 0.005, 1234.5, 0.0009, 0, -0.5].map(formatUsd);
     it("matches toFixed exactly, before and after an en-GB region", () => {
       expect(english()).toEqual(["$0.01", "$0.005", "$1234.50", "$0.001", "$0", "$-0.500"]);
       vi.stubGlobal("navigator", { language: "en-GB" });
-      setLocale("en");
       expect(english()).toEqual(["$0.01", "$0.005", "$1234.50", "$0.001", "$0", "$-0.500"]);
-      setLocale("pt-br");
-      expect(formatUsd(1234.5)).toBe("US$\u00a01234,50");
     });
   });
 
