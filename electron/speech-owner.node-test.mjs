@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { once } from "node:events";
-import { closeSync, constants, existsSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync } from "node:fs";
+import { closeSync, constants, existsSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -159,6 +159,16 @@ test("stop and finish retain their markers while the owner lifeline stays open",
   await command("stop");
   assert.equal(readFileSync(flag("--stop-file"), "utf8"), "stop");
   assert.throws(read, { code: "EAGAIN" });
+});
+
+test("a stop that cannot be written closes the lifeline, so the helper stops listening anyway", options, async t => {
+  const { message, command } = await owner(t);
+  const read = readLifeline(t, message);
+  assert.throws(read, { code: "EAGAIN" });
+  // Nothing can be written where a folder stands: the same failure a full disk gives.
+  mkdirSync(message.args[message.args.indexOf("--stop-file") + 1]);
+  assert.equal((await command("stop")).busy, false);
+  assert.equal(read(), 0);
 });
 
 for (const failure of ["throw", "create-throw"]) {

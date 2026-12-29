@@ -189,7 +189,7 @@ test("startup delivers a pending organisation action before default navigation a
   const startup = main.slice(main.indexOf("  let restoredOrganizationEntry = false;"), main.indexOf("  // Reconcile incomplete setup"));
   assert.ok(startup.indexOf("await deliverOrganizationEntry()") < startup.indexOf("await showStartPlace()"));
   // A launch from the login item lending added opens no window: lending runs out of sight until the person opens it.
-  assert.match(startup, /if \(!hiddenStart && !restoredOrganizationEntry && !deliveredOrganizationEntry && !deliveredCloudEntry\) await showStartPlace\(\);/);
+  assert.match(startup, /if \(!hiddenStart && !restoredOrganizationEntry && !deliveredOrganizationEntry\) await showStartPlace\(\);/);
 });
 
 test("concurrent links share one confirmation and stale confirmations cannot change a new selection", async () => {

@@ -5,7 +5,6 @@ export const LAST_BOT_SECTION_KEY = "perseva.lastBotSection.v1";
 export const BOT_SETTINGS_SECTION_IDS: readonly BotSettingsSection[] = [
   "overview",
   "identity",
-  "slack",
   "soul",
   "skills",
   "memory",

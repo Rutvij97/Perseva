@@ -311,7 +311,7 @@ describe("memory_update", () => {
       api: async () => ({}),
       apiResponse: async (_path, init) => {
         const body = JSON.parse(String(init?.body));
-        const prefer = allowed ? { person: "Ada", save: (text: string) => aboutMe.learn({ botId: bot, botName: "Scout" }, [text]) } : null;
+        const prefer = allowed ? { person: "Ada", save: (text: string) => aboutMe.learnOrFull({ botId: bot, botName: "Scout" }, [text]) } : null;
         const result = botMemoryUpdate(bot, body, { source: 'chat "Turn"', aboutMe, prefer });
         return { ok: result.ok, status: result.ok ? 200 : 400, body: result };
       },
@@ -325,6 +325,12 @@ describe("memory_update", () => {
       .toBe("Already in Ada's About me, or they removed it before: nothing to save or pass on.");
     expect(await callTool("memory_update", { action: "prefer" }, ctx)).toMatchObject({ isError: true });
     expect(await callTool("memory_update", { action: "prefer", text: "x".repeat(301) }, ctx)).toMatchObject({ isError: true, text: expect.stringContaining("at most 300 characters") });
+    // No room left: said plainly, never as "already there".
+    const before = profile.aboutMe;
+    profile.aboutMe = `${before}\n${"x".repeat(24_000 - before.length - 1)}`;
+    expect(await callTool("memory_update", { action: "prefer", text: "Prefers trains to flights" }, ctx)).toMatchObject({ isError: true, text: expect.stringContaining("About me is full") });
+    expect(profile.aboutMe).not.toContain("trains");
+    profile.aboutMe = before;
     allowed = false;
     expect(await callTool("memory_update", { action: "prefer", text: "Replies in German" }, ctx))
       .toMatchObject({ isError: true, text: "Only work one person began with their own words can save their preference: ask them to say it in their own chat with you." });

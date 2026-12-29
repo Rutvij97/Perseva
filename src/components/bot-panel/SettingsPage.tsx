@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AppWindow, AudioLines, Bell, ChevronRight, ExternalLink, Eye, FileText, MessageSquareText, ShieldCheck, Slack, Tag } from "lucide-react";
+import { AppWindow, AudioLines, Bell, ChevronRight, Eye, FileText, MessageSquareText, ShieldCheck, Tag } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -23,7 +23,6 @@ import { PackageProvenance } from "../bot-settings/PackageProvenance";
 import { REPLY_STYLE_LABELS } from "../bot-settings/ReplyStyleField";
 import { useChoosesVisibility, visibilityLabel } from "../bot-settings/VisibilitySection";
 import { useBotApps } from "../bot-settings/useBotApps";
-import { useSlackManagementUrl } from "../bot-settings/useSlackManagement";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { useThreadApproval } from "../thread-approval";
 import { BackupAis } from "./BackupAis";
@@ -55,7 +54,6 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
   const { servers: allServers } = useMcpServers();
   const approval = useThreadApproval(currentTaskBot(bot));
   const storedCallMode = useCallMode();
-  const slackUrl = useSlackManagementUrl(bot.id);
   const choosesVisibility = useChoosesVisibility();
   const [jobDraft, setJobDraft] = useState<string | null>(null);
   const { patch, approvalMode, engine } = derived;
@@ -274,13 +272,6 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
             className="min-w-0 flex-1 bg-transparent text-right text-[13px] text-ink-secondary outline-none placeholder:text-ink-tertiary focus:text-ink"
           />
         </label>
-        {slackUrl && (
-          <a data-panel-row="slack" href={slackUrl} target="_blank" rel="noopener noreferrer" className={cn(rowCls, "hover:bg-ink/[0.03]")}>
-            <RowIcon icon={Slack} />
-            <RowText title={t("botPanel.page.slack")} hint={t("botSlack.manage")} />
-            <ExternalLink size={14} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
-          </a>
-        )}
         {choosesVisibility && (
           <NavRow
             data-panel-page="visibility"

@@ -12,7 +12,7 @@ type Turn = { threadId: string; generation: string };
 export interface PersonPreferenceDeps<T extends Turn> {
   /** A Team Cloud, where each person has an About me of their own. */
   team: boolean;
-  aboutMe: Pick<AboutMe, "learn">;
+  aboutMe: Pick<AboutMe, "learnOrFull">;
   /** On a Team Cloud: the person this turn acts for, or null. */
   requester(threadId: string, generation: string): string | null;
   /** Off a team: whether a person's own message began this turn's work, directly or handed on. */
@@ -30,9 +30,9 @@ export function createPersonPreference<T extends Turn>(deps: PersonPreferenceDep
         const name = deps.personName(person);
         // Their own layer of this bot, which is how About me finds the person it belongs to.
         const layer = layerId(bot.id, memberAudience(person));
-        return { ...(name ? { person: name } : {}), save: (text) => deps.aboutMe.learn({ botId: layer, botName: bot.name }, [text]) };
+        return { ...(name ? { person: name } : {}), save: (text) => deps.aboutMe.learnOrFull({ botId: layer, botName: bot.name }, [text]) };
       }
-      return deps.userStarted(turn) ? { save: (text) => deps.aboutMe.learn({ botId: bot.id, botName: bot.name }, [text]) } : null;
+      return deps.userStarted(turn) ? { save: (text) => deps.aboutMe.learnOrFull({ botId: bot.id, botName: bot.name }, [text]) } : null;
     },
   };
 }

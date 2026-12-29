@@ -95,9 +95,9 @@ function botPages(query: string, context: GoToContext): Scored[] {
   const named = words.length > 1 ? visible.filter((bot) => words.some((word) => bot.name.toLowerCase().startsWith(word))) : [];
   const rest = named.length ? words.filter((word) => !named.some((bot) => bot.name.toLowerCase().startsWith(word))).join(" ") : query;
   if (!rest) return [];
-  // Only a page that opens as itself: who can see a bot and its Slack are offered by the bot's own page when they
-  // apply, and the simple bot page has no place of its own for a few (they would all open its first tab).
-  const lands = (id: (typeof BOT_SECTIONS)[number]["id"]) => { if (id === "visibility" || id === "slack") return false; const target = sectionTarget(id); return context.advanced || target.tab !== "details" || Boolean(target.page ?? target.anchor); };
+  // Only a page that opens as itself: who can see a bot is offered by the bot's own page when it
+  // applies, and the simple bot page has no place of its own for a few (they would all open its first tab).
+  const lands = (id: (typeof BOT_SECTIONS)[number]["id"]) => { if (id === "visibility") return false; const target = sectionTarget(id); return context.advanced || target.tab !== "details" || Boolean(target.page ?? target.anchor); };
   const pages = BOT_SECTIONS.filter((entry) => entry.labelKey && entry.id !== "overview" && lands(entry.id))
     .map((entry) => ({ entry, name: t(entry.labelKey!), score: score(rest, t(entry.labelKey!), entry.keywords) }))
     .filter((page) => page.score > 0).sort((a, b) => b.score - a.score);

@@ -30,4 +30,3 @@ export declare function installCloudBuy(options: {
   clipboard: { writeText(text: string): void };
   look: { current(): { name: string; color: CloudColor }; save(name: string, color: string): { name: string; color: CloudColor } };
 }): { sheetOpen(): boolean };
-export declare function cloudLinkOpensSheet(state: import("./cloud-account.mjs").CloudAccountState | null | undefined): boolean;

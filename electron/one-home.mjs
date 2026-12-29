@@ -774,7 +774,8 @@ export function createOneHome(deps) {
     }
     const after = read();
     // Not one already past: a copy that waits for another computer asks again on its own clock (queued).
-    if (after?.phase === "copy" && after.retryAt > now()) later(after.retryAt - now());
+    // A freeze still to lift keeps its own short wait: the move's next try may be hours away, and this computer stays stopped until then.
+    if (after?.phase === "copy" && after.retryAt > now()) later(after.thaw ? Math.min(MINUTE, after.retryAt - now()) : after.retryAt - now());
   }
 
   /** Goes on from where the journal is: at launch, on account changes and when a wait is over. One run at a time. */

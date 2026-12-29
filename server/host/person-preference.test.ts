@@ -9,7 +9,7 @@ const scout = { id: "scout", name: "Scout" };
 function make(team: boolean, requester: string | null) {
   const learn = vi.fn((_from: { botId: string; botName: string }, _texts: readonly string[]) => 1);
   const preference = createPersonPreference<Turn>({
-    team, aboutMe: { learn }, requester: () => requester, userStarted: (turn) => turn.origin === "user",
+    team, aboutMe: { learnOrFull: learn }, requester: () => requester, userStarted: (turn) => turn.origin === "user",
     personName: (person) => (person === ADA ? "Ada" : undefined),
   });
   return { preference, learn };

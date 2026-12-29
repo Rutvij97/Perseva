@@ -32,24 +32,31 @@ export type AboutMe = ReturnType<typeof createAboutMe>;
 
 export function createAboutMe(deps: AboutMeDeps) {
   const learnPlan = (from: { botId: string; botName: string }, texts: readonly string[]) => {
-    let facts: ReturnType<typeof planLearned> = [];
+    let facts: ReturnType<typeof planLearned> = [], full = false;
     const plan: Plan = (current) => {
       facts = planLearned(from, texts, current, deps.today());
       const next = appendAboutMe(current, facts.map((fact) => fact.line));
+      full = facts.length > 0 && next === null;
       return facts.length && next !== null ? { next, count: facts.length } : null;
     };
-    return { plan, facts: () => facts };
+    return { plan, facts: () => facts, full: () => full };
+  };
+  /** How many lines were added, or "full": there was something new and no room left for it. */
+  const learnOrFull = (from: { botId: string; botName: string }, texts: readonly string[]): number | "full" => {
+    const { plan, facts, full } = learnPlan(from, texts);
+    if (deps.person) return deps.person(from.botId, plan) || (full() ? "full" : 0);
+    const planned = plan(deps.read());
+    if (!planned) return full() ? "full" : 0;
+    deps.write(planned.next);
+    commitLearned(facts());
+    deps.changed();
+    return planned.count;
   };
   return {
+    learnOrFull,
     learn(from: { botId: string; botName: string }, texts: readonly string[]): number {
-      const { plan, facts } = learnPlan(from, texts);
-      if (deps.person) return deps.person(from.botId, plan);
-      const planned = plan(deps.read());
-      if (!planned) return 0;
-      deps.write(planned.next);
-      commitLearned(facts());
-      deps.changed();
-      return planned.count;
+      const added = learnOrFull(from, texts);
+      return added === "full" ? 0 : added;
     },
     /** The facts removed from the About me of the person whose conversation `layer` is. */
     forget(layer: string, mentions: (text: string) => boolean): string[] {

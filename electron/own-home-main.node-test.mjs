@@ -29,7 +29,7 @@ function servers(answers) {
   return { fetch, asked };
 }
 
-function install({ answers, cloudJournal = null, journal = null, choice = null, now = () => 1_000 }) {
+function install({ answers, cloudJournal = null, journal = null, choice = null, now = () => 1_000, extra = {} }) {
   const { fetch, asked } = servers(answers);
   const changes = [];
   const own = installOwnHome({
@@ -43,6 +43,7 @@ function install({ answers, cloudJournal = null, journal = null, choice = null, 
     cloudJournal: () => cloudJournal,
     onChange: () => changes.push(1),
     now,
+    ...extra,
   });
   return { own, asked, changes };
 }
@@ -107,6 +108,27 @@ test("starting asks the server once more, and keeps this computer's bots here wh
   assert.ok(asked.every((ask) => ask.origin === garage.origin && ask.headers.origin === garage.origin), "only that server, same-origin, with the window's sign-in");
   assert.equal(own.active(), true, "no move to My Cloud starts now");
   await assert.rejects(own.start("g"), /already moving/u);
+  own.close();
+});
+
+test("a move stays with the workspace it began in: while another one is open, nothing of it reaches that one's server", async () => {
+  const reached = [];
+  let open = "/data/first";
+  const { own } = install({ answers: { [garage.origin]: { own: true } }, extra: { source: () => open,
+    localRequest: async (route, init) => { reached.push(`${open} ${init?.method ?? "GET"} ${route}`); return new Response("", { status: 503 }); } } });
+  await own.start("g");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(own.chosen().dataDir, "/data/first");
+  assert.ok(reached.length > 0 && reached.every((line) => line.startsWith("/data/first ")), reached.join());
+  reached.length = 0;
+  open = "/data/second";
+  await own.retry();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(reached, []);
+  open = "/data/first";
+  await own.retry();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(reached.length > 0);
   own.close();
 });
 

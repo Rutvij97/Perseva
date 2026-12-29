@@ -291,6 +291,16 @@ export function createSharedCua(connection, { platform = process.platform, t } =
   };
 }
 
+async function undoPartialWrite(file, target, stat, before) {
+  if (before) {
+    for (let offset = 0; offset < before.length;) offset += (await file.write(before, offset, before.length - offset, offset)).bytesWritten || before.length;
+    await file.truncate(before.length);
+    return file.sync();
+  }
+  const named = await fs.lstat(target, { bigint: true });
+  if (named.ino === stat.ino && named.dev === stat.dev && !named.isSymbolicLink()) await fs.unlink(target);
+}
+
 export async function executeSharedOperation(grant, operation, signal, cua, lentMcp) {
   signal.throwIfAborted();
   if (grant.enabled !== true) throw new Error("Computer sharing is off");
@@ -351,7 +361,7 @@ export async function executeSharedOperation(grant, operation, signal, cua, lent
   let opening = constants.O_RDONLY;
   if (write) opening = operation.expected_sha256 ? constants.O_RDWR : constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
   else if (edit) opening = constants.O_RDWR;
-  else if (append) opening = constants.O_RDWR | constants.O_CREAT;
+  else if (append) opening = constants.O_RDWR | constants.O_CREAT | constants.O_APPEND;
   const flags = opening | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
   const file = await fs.open(target, flags, 0o600);
   try {
@@ -386,18 +396,24 @@ export async function executeSharedOperation(grant, operation, signal, cua, lent
       return text({ deleted: true });
     }
     if (edit) data = editedText(current, operation.old_text, operation.new_text);
-    // An append writes only its own bytes, after what is there.
-    const at = append ? current.length : 0;
-    if (data && at + data.length > READ_LIMIT) throw new Error("A file changed here is limited to 2 MiB");
+    if (data && (append ? current.length : 0) + data.length > READ_LIMIT) throw new Error("A file changed here is limited to 2 MiB");
     if (data) {
       signal.throwIfAborted();
-      for (let offset = 0; offset < data.length;) {
-        signal.throwIfAborted();
-        const { bytesWritten } = await file.write(data, offset, data.length - offset, at + offset);
-        if (!bytesWritten) throw new Error("File write did not make progress; inspect before retrying");
-        offset += bytesWritten;
+      try {
+        for (let offset = 0; offset < data.length;) {
+          signal.throwIfAborted();
+          // An append goes wherever the file ends now (the system places it), so lines another program added meanwhile stay.
+          const { bytesWritten } = await file.write(data, offset, data.length - offset, append ? null : offset);
+          if (!bytesWritten) throw new Error("File write did not make progress; inspect before retrying");
+          offset += bytesWritten;
+        }
+        if (!append) await file.truncate(data.length);
+        await file.sync();
+      } catch (error) {
+        // A write cut short leaves no mix of old and new: what was there is put back, and a file made here is taken away.
+        if (!append) await undoPartialWrite(file, target, stat, operation.expected_sha256 || edit ? current : null).catch(() => {});
+        throw error;
       }
-      await file.truncate(at + data.length); await file.sync();
       const whole = append ? Buffer.concat([current, data]) : data;
       return text({ written: true, bytes: whole.length, sha256: hash(whole) });
     }

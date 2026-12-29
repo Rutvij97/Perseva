@@ -44,7 +44,6 @@ const fixture = vi.hoisted(() => {
     apps: { phase: "ready", apps: [], connectedSlugs: [] } as BotApps,
     places: {} as Record<string, [boolean, boolean, string]>,
     mcp: { servers: null as McpServerSummary[] | null, error: false },
-    slackUrl: null as string | null,
   };
 });
 vi.mock("react", async (original) => ({
@@ -77,7 +76,6 @@ vi.mock("@/lib/memory", async (importOriginal) => ({
 }));
 // The server renderer cannot portal; the dialog's props are what these tests read.
 vi.mock("./ConfirmDialog", () => ({ ConfirmDialog: () => null }));
-vi.mock("./bot-settings/useSlackManagement", () => ({ useSlackManagementUrl: () => fixture.slackUrl }));
 vi.mock("./bot-settings/useBotSettingsDerived", () => ({ useBotSettingsDerived: () => fixture.derived }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./DesktopCapabilities")>()),
@@ -249,7 +247,6 @@ beforeEach(() => {
   fixture.advanced = false;
   fixture.setAdvanced = vi.fn();
   fixture.ownerOrAdmin = false;
-  fixture.slackUrl = null;
   fresh();
   fixture.index = 0;
   fixture.dispatch = vi.fn();
@@ -379,7 +376,7 @@ describe("the bot panel in Simple mode", () => {
   });
 
   it.each([
-    ["overview", "details", undefined], ["identity", "details", undefined], ["slack", "details", undefined],
+    ["overview", "details", undefined], ["identity", "details", undefined],
     ["soul", "details", "settings"], ["skills", "library", "skills"], ["memory", "library", "memory"],
     ["routines", "details", "routines"], ["access", "computer", undefined], ["model", "details", undefined],
     ["permissions", "details", "settings"], ["voice", "details", undefined], ["visibility", "details", undefined],
@@ -694,7 +691,7 @@ describe("the Bot settings page", () => {
     expect(switches(rendered.html)).toBe(2);
     expect(rendered.html).toContain('aria-label="Let apps talk to this bot"');
     expect(rendered.html.match(/pl-\[38px\]/g)).toHaveLength(5);
-    for (const gone of ['data-panel-row="always-allow"', 'data-panel-row="slack"', 'data-panel-page="visibility"']) expect(rendered.html, gone).not.toContain(gone);
+    for (const gone of ['data-panel-row="always-allow"', 'data-panel-page="visibility"']) expect(rendered.html, gone).not.toContain(gone);
   });
 
   it("lists what the bot may do without asking under Before it acts, each with a button that takes it off", () => {
@@ -752,14 +749,6 @@ describe("the Bot settings page", () => {
     fixture.storeState = { ...fixture.storeState, config: {} };
     fixture.ownerOrAdmin = false;
     expect(has(settingsPage(makeBot()), "data-panel-page", "visibility")).toBe(false);
-  });
-
-  it("links to the bot's own Slack app once it has one", () => {
-    fixture.slackUrl = "https://admin.example.test/bots/scout/slack";
-    const html = settingsPage(makeBot()).html;
-    expect(html).toMatch(/data-panel-row="slack" href="https:\/\/admin\.example\.test\/bots\/scout\/slack" target="_blank" rel="noopener noreferrer"/);
-    expect(html).toContain(">Slack<");
-    expect(html.indexOf('data-panel-row="slack"')).toBeGreaterThan(html.indexOf('data-panel-row="job"'));
   });
 
   it("shows the first line of the instructions, or how to start, and edits them in place with Done", () => {

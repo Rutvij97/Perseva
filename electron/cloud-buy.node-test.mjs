@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
-import { CLOUD_COLORS, CLOUD_COLOR_HEX, cleanCloudColor, cleanCloudName, cloudLinkOpensSheet, colorDotIcons, colorDotPng, createCloudLook, lookFile } from "./cloud-buy.mjs";
+import { CLOUD_COLORS, CLOUD_COLOR_HEX, cleanCloudColor, cleanCloudName, colorDotIcons, colorDotPng, createCloudLook, lookFile } from "./cloud-buy.mjs";
 import environments from "./environments.cjs";
 
 const origin = "https://psv-u-1a2b3c4d5e6f.fly.dev";
@@ -77,15 +77,5 @@ test("the name and colour chosen while setting up are kept for that account unti
   assert.equal(lookFile(() => "/user/broken.json", fs).read(), null);
   files.set("/user/forged.json", JSON.stringify({ accountId: "acct-1", name: "<img>", color: "javascript:" }));
   assert.equal(lookFile(() => "/user/forged.json", fs).read(), null);
-});
-
-test("perseva://cloud shows the sheet while a purchase from here is under way, whether or not its checkout is still watched", () => {
-  assert.equal(cloudLinkOpensSheet({ status: "connected", checkout: { plan: "pro", startedAt: 1 } }), true);
-  assert.equal(cloudLinkOpensSheet({ status: "connected", purchase: { state: "confirming" } }), true);
-  assert.equal(cloudLinkOpensSheet({ status: "connected", machine: { status: "provisioning" } }), true);
-  assert.equal(cloudLinkOpensSheet({ status: "connecting", checkout: { plan: "pro", startedAt: 1, signIn: true } }), true);
-  assert.equal(cloudLinkOpensSheet({ status: "connected", checkout: { plan: "pro", startedAt: 1, done: true }, machine: { status: "ready", origin } }), false,
-    "a purchase that is over: Settings, which opens the Cloud");
-  for (const state of [null, undefined, { status: "signed-out" }, { status: "connected", machine: { status: "ready", origin } }]) assert.equal(cloudLinkOpensSheet(state), false, JSON.stringify(state));
 });
 

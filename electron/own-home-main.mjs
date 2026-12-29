@@ -105,10 +105,16 @@ function jsonStore(store) {
  * `handoff`: this computer's server's private port, which hands a moving secret to main alone. `cloudJournal()`: the move
  * to My Cloud's journal: while it is under way or done, no server of the person's own is chosen.
  */
-export function installOwnHome({ localRequest, fetch: fetchImpl, environments, handoff, journal: journalStore, choice: choiceStore, sendState, cloudJournal, lend, phone, openHome, lastInput,
+export function installOwnHome({ localRequest: runningServer, source = () => null, fetch: fetchImpl, environments, handoff, journal: journalStore, choice: choiceStore, sendState, cloudJournal, lend, phone, openHome, lastInput,
   version, onChange = () => {}, now = Date.now, log = () => {}, t = nativeText.englishText.t }) {
   const journal = jsonStore(journalStore), choice = jsonStore(choiceStore);
   const chosen = () => parseChoice(choice.read());
+  // The move is of the workspace it began in. While another of this computer's workspaces is open, nothing of the move
+  // reaches that one's server: each step fails and is tried again once the first is open.
+  const localRequest = (route, init) => {
+    const began = chosen()?.dataDir, open = source();
+    return typeof began === "string" && open && open !== began ? Promise.resolve(Response.json({ error: "another workspace is open" }, { status: 409 })) : runningServer(route, init);
+  };
   const placeOf = (picked = chosen()) => (picked ? environments().find((entry) => handSaved(entry) && entry.origin === picked.origin) ?? null : null);
   const owners = new Map();
 
@@ -259,7 +265,7 @@ export function installOwnHome({ localRequest, fetch: fetchImpl, environments, h
       if (!who?.signedIn) throw new Error(t("native.home.signedOut", { name: place.name }));
       if (!who.own) throw new Error(t("native.home.personalServerOnly", { name: place.name }));
       if (!who.takesMove || !who.environmentId) throw new Error(t("native.home.updateServer", { name: place.name }));
-      choice.write({ v: 1, id: place.id, origin: place.origin, environmentId: who.environmentId, name: place.name, at: now() });
+      choice.write({ v: 1, id: place.id, origin: place.origin, environmentId: who.environmentId, name: place.name, at: now(), ...(source() ? { dataDir: source() } : {}) });
       onChange();
       void kick().catch((error) => log(`own home: ${error?.message ?? error}`));
       return { started: true };

@@ -527,6 +527,27 @@ test("the hand-off install opens the staged package instead of quitting", async 
   assert.equal(h.getState().terminalOpened, true);
 });
 
+test("an hourly check that fails while the password install runs does not cancel it: the app still restarts", async () => {
+  const installing = deferred();
+  const { h, calls } = elevatedHarness(() => installing.promise);
+  await downloadInto(h);
+  // A staged update's hourly re-check is still on its way when the person presses Install.
+  const checking = deferred();
+  h.updater.checkForUpdates = () => checking.promise;
+  const check = h.coordinator.check();
+  h.coordinator.install();
+  await settle();
+  assert.equal(h.getState().status, "installing");
+  h.updater.emit("error", new Error("offline"));
+  checking.reject(new Error("offline"));
+  await check;
+  await settle();
+  assert.equal(h.getState().status, "installing");
+  installing.resolve({ ok: true });
+  await settle();
+  assert.equal(calls.relaunch, 1);
+});
+
 test("a failed hand-off is reported instead of leaving the card spinning", async () => {
   const h = harness({ handOffInstall: () => Promise.reject(new Error("no handler for .deb")) });
 

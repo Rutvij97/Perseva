@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import { mkdtemp, mkdir, stat, realpath, writeFile, readFile, rm, symlink, link } from "node:fs/promises";
 import { tmpdir, homedir } from "node:os";
+import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -112,6 +113,43 @@ test("selected folders are read-only; writes require an explicit grant and fresh
   assert.equal(await readFile(path.join(dir, "note.txt"), "utf8"), "ok");
   await run({ action: "write_file", path: "new.txt", content: "new" });
   assert.equal(await readFile(path.join(dir, "new.txt"), "utf8"), "new");
+});
+
+test("a write cut short puts back what was there, and a line another program adds during an append is kept", async t => {
+  const { dir, folder, grant, run } = await fixture(t);
+  folder.write = true;
+  const note = path.join(dir, "note.txt");
+  await writeFile(note, "the original text");
+  const original = payload(await run({ action: "read_file", path: "note.txt" }));
+  // The disk fills after the first few bytes of the new text are down.
+  const open = fs.open;
+  let calls = 0;
+  t.mock.method(fs, "open", async (...args) => {
+    const file = await open(...args);
+    const write = file.write.bind(file);
+    file.write = (data, offset, length, position) => {
+      calls += 1;
+      if (calls === 1) return write(data, offset, 3, position);
+      if (calls === 2) return Promise.reject(Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" }));
+      return write(data, offset, length, position);
+    };
+    return file;
+  });
+  await assert.rejects(run({ action: "write_file", path: "note.txt", content: "NEW TEXT", expected_sha256: original.sha256 }), /ENOSPC/);
+  assert.equal(await readFile(note, "utf8"), "the original text");
+  calls = 0;
+  await assert.rejects(run({ action: "edit_file", path: "note.txt", old_text: "the original", new_text: "A CHANGED AND LONGER" }), /ENOSPC/);
+  assert.equal(await readFile(note, "utf8"), "the original text");
+  calls = 0;
+  await assert.rejects(run({ action: "write_file", path: "fresh.txt", content: "brand new" }), /ENOSPC/);
+  await assert.rejects(stat(path.join(dir, "fresh.txt")), /ENOENT/);
+  t.mock.restoreAll();
+
+  const log = path.join(dir, "log.txt");
+  await writeFile(log, "one\n");
+  const racing = { aborted: false, throwIfAborted: (() => { let seen = 0; return () => { seen += 1; if (seen === 3) appendFileSync(log, "theirs\n"); }; })() };
+  await executeSharedOperation(grant, { folder_id: folder.id, action: "append_file", path: "log.txt", content: "ours\n" }, racing);
+  assert.equal(await readFile(log, "utf8"), "one\ntheirs\nours\n");
 });
 
 test("a passage is edited, lines appended and a file deleted only where writes are lent, guarded like an overwrite", async t => {

@@ -63,8 +63,10 @@ export function createUpdaterCoordinator(
   // unreachable must not leave the app on an old version with no sign of it.
   let quietFailures = 0;
 
-  const routeError = (manual, error) => {
+  const routeError = (manual, error, own) => {
     if (recoveryRequired) return;
+    // An install that asks for the password answers through its own promise: a check still in flight that fails is not about it.
+    if (installOperation?.elevated && own !== installOperation) return;
     const shown = manual || updateErrorNeedsPerson(error);
     actionOwnsState = shown;
     if (error instanceof Error) routedErrors.add(error);
@@ -273,7 +275,7 @@ export function createUpdaterCoordinator(
   }
 
   function elevate() {
-    const operation = { failed: false, timer: null };
+    const operation = { failed: false, timer: null, elevated: true };
     installOperation = operation;
     setState({ status: "installing", ...updateWords("native.update.installing") });
     Promise.resolve()
@@ -285,7 +287,7 @@ export function createUpdaterCoordinator(
           try {
             relaunch?.();
           } catch (error) {
-            routeError(true, error);
+            routeError(true, error, operation);
             return;
           }
           watchSlowRestart(operation);
@@ -307,7 +309,7 @@ export function createUpdaterCoordinator(
       })
       .catch((error) => {
         if (installOperation !== operation) return;
-        routeError(true, error);
+        routeError(true, error, operation);
       });
   }
 

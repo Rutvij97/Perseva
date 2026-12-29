@@ -57,7 +57,7 @@ function world({ cloud = {}, switches = { "routine:r1": true, "routine:r2": fals
             w.server.frozen = true;
             return { frozen: true };
           },
-          async unfreeze() { if (w.server.frozen) w.server.unfreezes++; w.server.frozen = false; },
+          async unfreeze() { if (w.server.stuck) { w.server.stuck -= 1; throw new Error("the server is busy"); } if (w.server.frozen) w.server.unfreezes++; w.server.frozen = false; },
           frozen: async () => w.server.frozen,
           async json(route) {
             if (route === "/api/cloud-connections") return { computer: { label: "MacBook Air" } };
@@ -361,6 +361,21 @@ test("a frozen pass the Admin refused for too many connections lifts the freeze 
   w.advance(COPY_RETRY_MS[0]);
   await w.tick();
   assert.equal(w.journal.phase, "done");
+});
+
+test("a freeze that could not be lifted after a failed pass is tried again within a minute, not when the move next runs", async () => {
+  const w = world({ moves: [undefined, new Error("Cloud request failed.")] });
+  w.server.stuck = 1;
+  await w.home.kick();
+  assert.equal(w.journal.phase, "copy");
+  assert.equal(w.journal.hourly, true, "the move itself waits an hour");
+  assert.equal(w.server.frozen, true, "the first try to lift it failed");
+  assert.deepEqual(w.waits(), [60_000]);
+  w.advance(60_000);
+  await w.tick();
+  assert.equal(w.server.frozen, false);
+  assert.equal(w.journal.thaw, undefined);
+  assert.equal(w.journal.phase, "copy", "the move still waits for its own time");
 });
 
 test("an app killed at any phase goes on from the journal: nothing is switched on twice, and nothing is lifted after the switch", async () => {

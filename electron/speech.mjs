@@ -245,7 +245,10 @@ export function stopSpeech(owner) {
   }
   try {
     writeFileSync(speechSession.stopPath, "stop");
-  } catch {}
+  } catch {
+    // The request could not be written (a full disk): closing the helper's lifeline stops it instead, so nothing keeps listening.
+    speechSession.cleanup();
+  }
 }
 
 export function finishSpeech(owner) {

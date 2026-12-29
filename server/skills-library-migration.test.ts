@@ -24,10 +24,10 @@ beforeEach(() => {
 });
 
 describe("skills library migration", () => {
-  it("rejects missing --data-dir values before importing or migrating", () => {
+  it("rejects missing --data-dir values and anything it does not know before importing or migrating", () => {
     const directory = mkdtempSync(join(tmpdir(), "psv-migration-args-"));
     try {
-      for (const args of [["--data-dir"], ["--data-dir", "--other-option"]]) {
+      for (const args of [["--data-dir"], ["--data-dir", "--other-option"], [`--data-dir=${directory}`], ["--dry-run"], ["--data-dir", directory, "extra"]]) {
         const result = spawnSync(process.execPath, ["--experimental-strip-types",
           fileURLToPath(new URL("../scripts/migrate-skills-library.ts", import.meta.url)), ...args], {
           cwd: directory, env: { ...process.env, HOME: directory, USERPROFILE: directory, PSV_DATA_DIR: directory }, encoding: "utf8",

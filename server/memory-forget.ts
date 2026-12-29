@@ -107,8 +107,8 @@ export const PREFERENCE_CHARS = 300;
 export interface PreferenceTarget {
   /** Their name on a Team Cloud, for the bot's words; none for the one person of a desktop or My Cloud. */
   person?: string;
-  /** Adds the line; 0 when it was there already or the person removed it before. */
-  save(text: string): number;
+  /** Adds the line; 0 when it was there already or the person removed it before, "full" when their About me has no room for it. */
+  save(text: string): number | "full";
 }
 
 /** What the bot's department shares with every bot in it. */
@@ -135,7 +135,9 @@ export function botMemoryUpdate(
     }
     // Said again now, it holds again, even after the person had it forgotten.
     clearForgotten(text, true);
-    return { ok: true, preference: opts.prefer.save(text) > 0 ? "saved" : "known", ...(opts.prefer.person ? { person: opts.prefer.person } : {}) };
+    const saved = opts.prefer.save(text);
+    if (saved === "full") return { ok: false, code: "invalid", error: "Their About me is full, so this was not saved. Tell them so: they can shorten it in Settings, then say the preference again." };
+    return { ok: true, preference: saved > 0 ? "saved" : "known", ...(opts.prefer.person ? { person: opts.prefer.person } : {}) };
   }
   if (body.action === "forget") {
     const passage = typeof body.oldText === "string" ? body.oldText : "";

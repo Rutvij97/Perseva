@@ -26,6 +26,8 @@ export function openServerSession(chosen: OwnHomeChoice, fetchImpl: typeof fetch
 export function installOwnHome(deps: {
   /** This computer's server, as its owner. */
   localRequest(route: string, init?: RequestInit): Promise<Response>;
+  /** The data folder of the local workspace that is open; the move stays with the one it began in. */
+  source?(): string | null;
   /** This window's own requests, with its sign-ins. */
   fetch: typeof fetch;
   environments(): SavedPlace[];

@@ -79,12 +79,9 @@ import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { reviveAfterFailedSwitch, switchLocalEnvironment } from "./environment-switch.mjs";
 import { createManagedDesktopClient, createManagedDesktopRelay, createManagedDesktopStore } from "./managed-desktop.mjs";
 import { isForkedFromLink, NO_HOSTED_CLOUD } from "./edition.mjs";
-import { cloudLinkOpensSheet, colorDotIcons, createCloudLook, lookFile } from "./cloud-buy.mjs";
+import { colorDotIcons, createCloudLook, lookFile } from "./cloud-buy.mjs";
 import { createDesktopText, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
-import { createDesktopIncludedX } from "./included-x.mjs";
 import { cloudPageSenderAllowed, createCloudPowerGate, isCloudHomeEntry, myCloudOrigin, signInCloudSession, withCloudHome } from "./cloud-home.mjs";
-import { createCloudEntry } from "./cloud-entry.mjs";
-import { installTeamJoin } from "./team-join-main.mjs";
 import { createLendingTarget } from "./lending-target.mjs";
 import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs";
 import { cleanWorkspaceDir, createCleanWorkspace, profilesDir } from "./clean-workspace.mjs";
@@ -96,7 +93,6 @@ import { reopenSavedServer, serverOpens } from "./saved-server.mjs";
 import { installTwoPlacesMain } from "./two-places-main.mjs";
 import { openPrivacySettings } from "./privacy-settings.mjs";
 import { createHomeWindow, installHomeWindowIpc } from "./home-window.mjs";
-import { createTeamProfileSeeds } from "./team-profile-seed.mjs";
 import { createHomePlaces } from "./home-places.mjs";
 import { openStartPlace } from "./start-place.mjs";
 import { installCloudRail, railPlaces } from "./cloud-rail.mjs";
@@ -137,28 +133,6 @@ let pendingOrganizationEntry = takeOrganizationDeepLink(process.argv);
 function appWindows() {
   return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win));
 }
-const cloudEntry = createCloudEntry({
-  reveal: () => { if (!desktopTray?.show()) activateExistingWindow(appWindows()); },
-  open: async () => {
-    let delivered = false;
-    await workspaceMenuAction(async () => { delivered = await openCloudEntry(); });
-    return delivered;
-  },
-});
-cloudEntry.fromLaunch(process.argv);
-const teamLinks = installTeamJoin({ argv: process.argv, account: () => null, addAccount: () => Promise.resolve(), openTeam: team => workspaceMenuAction(async () => {
-  homeWindow.cancel();
-  await showHome({ place: { team: team.id, name: team.name } });
-}), confirm: async (message, detail, button) => (await dialog.showMessageBox({
-  type: "question",
-  buttons: [button, nativeT("native.common.cancel")],
-  defaultId: 0,
-  cancelId: 1,
-  message,
-  detail
-})).response === 0, t: (key, params) => nativeT(key, params), reveal: () => {
-  if (!desktopTray?.show()) activateExistingWindow(appWindows());
-}, store: jsonFile(path.join(app.getPath("userData"), "team-landing.json")), ownPlace: () => Boolean(homeWindow.cloudOrigin()) || Boolean(homePlaces.remembered()), log: line => slog(line) });
 let pendingPackageInstallUrl = pendingOrganizationEntry ? null : packageUrlFromCommandLine(process.argv);
 let pendingChatLink = pendingOrganizationEntry ? null : chatLinkFromCommandLine(process.argv);
 let organizationEntryReady = false;
@@ -249,7 +223,7 @@ function queueChatLink(rawLink) {
 }
 
 app.on("open-url", (event, url) => {
-  if (!teamLinks.fromUrl(url) && !queueOrganizationEntry(url) && !cloudEntry.fromUrl(url) && !queuePackageInstall(url) && !queueChatLink(url)) return;
+  if (!queueOrganizationEntry(url) && !queuePackageInstall(url) && !queueChatLink(url)) return;
   event.preventDefault();
 });
 
@@ -258,8 +232,6 @@ app.on("second-instance", (_event, commandLine) => {
     queueOrganizationEntry("perseva://organization");
     return;
   }
-  if (cloudEntry.fromArgs(commandLine)) return;
-  if (teamLinks.fromArgs(commandLine)) return;
   const packageUrl = packageUrlFromCommandLine(commandLine);
   if (packageUrl) pendingPackageInstallUrl = packageUrl;
   const chatLink = chatLinkFromCommandLine(commandLine);
@@ -288,11 +260,6 @@ let companyBackupClientStateRequest = null;
 let companyRestoreCommitting = false;
 let companyBackupConfigurationRevision = 0;
 const managedDesktopRelay = createManagedDesktopRelay();
-const includedX = createDesktopIncludedX({
-  account: () => null,
-  server: () => serverProc,
-  log: slog
-});
 const cloudPower = createCloudPowerGate({ power: () => null, wanted: () => Boolean(computerSharing?.lendingToCloud()) });
 const utilityServerExits = new WeakMap();
 const UTILITY_SERVER_STOP_TIMEOUT_MS = 6_500;
@@ -309,7 +276,6 @@ const serverSupervisor = createServerSupervisor({
     slog(`server ready pid=${proc.pid} port=${SERVER_PORT}`);
     void sendQueuedFailures(`${DESKTOP_CRASH_LOG}.queue`, body => localServerRequest("/api/harness/errors", { method: "POST", headers: { "content-type": "application/json" }, body }).then(response => response.ok));
     syncManagedComposioCredentials();
-    includedX.serverStarted();
     railChanged();
     reportOwnListeners(proc);
     orgLibrary?.runtimeReady();
@@ -1437,25 +1403,6 @@ async function deliverOrganizationEntry() {
   return delivered;
 }
 
-async function openCloudEntry() {
-  if (!app.isPackaged) throw new Error("Perseva Cloud requires the installed desktop app.");
-  if (!serverReady) throw new Error("This installation is unavailable. Restart the app and open My Cloud again.");
-  if ((await homeWindow.refresh()).kind !== "computer") {
-    await showHome({ place: "cloud" });
-    return true;
-  }
-  const active = activeRemote(environmentsState);
-  if (active) persistEnvironments(withActive(environmentsState, LOCAL_ID));
-  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow({ deferNavigation: true });
-  const action = cloudLinkOpensSheet(undefined) ? "cloud-add" : "cloud";
-  if (!win.webContents.isLoadingMainFrame() && senderIsLocal({ sender: win.webContents })) {
-    win.webContents.send("app:open-settings", action);
-  } else {
-    await win.loadURL(`${rendererOrigin()}/?desktop-settings=${action}`);
-  }
-  return true;
-}
-
 function openWorkspaceSettings(computerId) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const id = typeof computerId === "string" ? computerId : null;
@@ -2177,7 +2124,6 @@ const localServerRequest = (route, init = {}) => (serverProc && serverReady ? fe
   credentials: "omit",
   headers: { ...init.headers, [DESKTOP_MUTATION_HEADER]: desktopMutationToken }
 }) : Promise.reject(new Error("not running")));
-const teamProfileSeeds = createTeamProfileSeeds({ teamFetch: (...args) => session.defaultSession.fetch(...args), localRequest: localServerRequest, log: slog });
 const oneHome = installOneHome({
   ipcMain,
   clean: cleanWorkspace,
@@ -2209,7 +2155,7 @@ const oneHome = installOneHome({
   chooses: true,
   t: nativeT
 });
-ownHome = installOwnHome({ t: nativeT, localRequest: localServerRequest, fetch: (...args) => session.defaultSession.fetch(...args), environments: () => environmentsState.environments, handoff: what => oneHome.handoff(what), cloudJournal: () => oneHome.journal(),
+ownHome = installOwnHome({ t: nativeT, localRequest: localServerRequest, source: () => runningDataDir, fetch: (...args) => session.defaultSession.fetch(...args), environments: () => environmentsState.environments, handoff: what => oneHome.handoff(what), cloudJournal: () => oneHome.journal(),
   journal: jsonFile(path.join(app.getPath("userData"), "own-home.json")), choice: jsonFile(path.join(app.getPath("userData"), "own-home-choice.json")), sendState: jsonFile(path.join(app.getPath("userData"), "own-home-send.json")),
   lend: (projects, place) => sharingController().lendProjects(projects, place), openHome: place => void workspaceMenuAction(() => switchEnvironment(place.id)), lastInput: oneHome.lastInput, version: app.getVersion(), log: slog, onChange: () => {
   oneHome.publish();
@@ -2227,8 +2173,6 @@ twoPlaces = installTwoPlacesMain({
   oneHome,
   ownHome,
   dismissed: jsonFile(path.join(app.getPath("userData"), "two-places.json")),
-  account: () => null,
-  teamsRemembered: jsonFile(path.join(app.getPath("userData"), "team-places.json")),
   log: slog,
   tell: () => { if (mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })) mainWindow.webContents.send("two-places:changed"); }
 });
@@ -2239,7 +2183,6 @@ const homePlaces = createHomePlaces({
   persist: persistEnvironments,
   makeId: randomUUID,
   homeOrigin: myCloud,
-  synced: state => teamLinks.changed(state),
   log: slog
 });
 const homeWindow = createHomeWindow({ clean: cleanWorkspace, journal: oneHome.journal, frozen: oneHome.marker, account: () => null, restored: () => Promise.resolve(),
@@ -2254,10 +2197,6 @@ const homeWindow = createHomeWindow({ clean: cleanWorkspace, journal: oneHome.jo
   go: (url, origin, place) => {
     if (place?.kind === "team" || place?.kind === "own") {
     activatePlace(place);
-    if (place.kind === "team") {
-    teamProfileSeeds.opened(place.origin);
-    teamLinks.opened(place.id);
-  }
   } else if (origin) activateCloud(origin); else if (activeEnvironment(environmentsState)) persistEnvironments(withActive(environmentsState, LOCAL_ID));
     return navigateMainWindow(url, true);
   },
@@ -2347,7 +2286,7 @@ function railChanged() {
   chromeRail.refresh();
   rail.changed();
 }
-const rail = installCloudRail({ t: nativeT, ipcMain, openCloud: openOwnCloud, switchAccount: () => Promise.reject(noCloud()), account: () => null,
+const rail = installCloudRail({ t: nativeT, ipcMain, openCloud: openOwnCloud, account: () => null,
   guard: handler => (event, ...args) => (chromeRail.owns(event) ? handler(event, ...args) : workspaceOnly(handler)(event, ...args)),
   lists: event => chromeRail.owns(event), trusted: event => chromeRail.owns(event) || senderIsLocal(event), beside: () => chromeRail.shown(),
   targets: () => [mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null, { send: channel => chromeRail.send(channel), isDestroyed: () => false }],
@@ -2826,9 +2765,7 @@ app.whenReady().then(async () => {
   organizationEntryReady = true;
   // A cold-start action owns its first navigation; a default load started first would be aborted by it.
   const deliveredOrganizationEntry = await deliverOrganizationEntry();
-  const deliveredCloudEntry = await cloudEntry.ready();
-  if (!hiddenStart && !restoredOrganizationEntry && !deliveredOrganizationEntry && !deliveredCloudEntry) await showStartPlace();
-  void Promise.resolve().then(() => teamLinks.ready());
+  if (!hiddenStart && !restoredOrganizationEntry && !deliveredOrganizationEntry) await showStartPlace();
   // Reconcile incomplete setup and resume interrupted sign-out only once the local app is usable.
   // Registering from an unreadable store would mint a second installation identity.
   if (credentialStoreUnavailable) {

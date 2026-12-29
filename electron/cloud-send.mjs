@@ -261,6 +261,8 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
   async function localBytes(route) {
     if (!allowed(route)) throw new CloudSendError("invalid", "Unsupported local request.");
     const response = await local(route);
+    // Refused because another workspace is open (own-home-main.mjs): the pass fails and goes again, never on without the file.
+    if (response.status === 409) throw new CloudSendError("local", "Perseva on this computer did not answer. Try again in a moment.");
     if (!response.ok) return null;
     return new Uint8Array(await response.arrayBuffer());
   }
